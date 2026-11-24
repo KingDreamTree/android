@@ -1,0 +1,77 @@
+/* oxlint-disable react/only-export-components -- Native UI primitives share their immutable theme tokens. */
+import React from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+
+export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95' };
+export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontWeight: '900', letterSpacing: -1.8, fontSize: large ? 48 : 27 }}>RE:<Text style={{ color: colors.accent }}>FIT</Text></Text>; }
+export function Screen({ children, footer, dark = false, refreshing, onRefresh }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void }>) {
+  const insets = useSafeAreaInsets();
+  return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+        {children}
+      </ScrollView>
+      {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
+}
+export function Header({ title, back, right, light = false }: { title: string; back?: () => void; right?: React.ReactNode; light?: boolean }) {
+  return <View style={s.header}>
+    {back && <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="이전 화면" hitSlop={8} style={s.iconButton}><Ionicons name="arrow-back" size={24} color={light ? 'white' : colors.ink} /></Pressable>}
+    <Text style={[s.headerTitle, { color: light ? 'white' : colors.ink }]}>{title}</Text>{right}
+  </View>;
+}
+export function Title({ children, sub, light = false }: React.PropsWithChildren<{ sub?: string; light?: boolean }>) {
+  return <View style={{ gap: 10 }}><Text accessibilityRole="header" style={[s.title, light && { color: 'white' }]}>{children}</Text>{sub && <Text style={[s.body, { color: colors.muted }]}>{sub}</Text>}</View>;
+}
+export function Body({ children, muted = false, style }: React.PropsWithChildren<{ muted?: boolean; style?: StyleProp<import('react-native').TextStyle> }>) { return <Text style={[s.body, { color: muted ? colors.muted : colors.ink }, style]}>{children}</Text>; }
+export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
+export function Card({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.card, style]}>{children}</View>; }
+export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
+export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{children}</Text></View>; }
+export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, destructive && { backgroundColor: '#412E2D' }, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
+    {busy ? <ActivityIndicator color={secondary ? colors.ink : colors.onAccent} /> : icon && <Ionicons name={icon} size={20} color={secondary ? colors.ink : colors.onAccent} />}
+    <Text style={[s.buttonText, secondary && { color: colors.ink }, destructive && { color: colors.danger }]}>{title}</Text>
+  </Pressable>;
+}
+export function ErrorNotice({ message, retry }: { message?: string | null; retry?: () => void }) {
+  if (!message) return null;
+  return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ paddingVertical: 12 }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
+}
+export function Empty({ icon = 'scan-outline', title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: React.ReactNode }) {
+  return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}><View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View><Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
+}
+export function Progress({ value }: { value: number }) {
+  const percent = Math.min(100, Math.max(0, value || 0));
+  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={s.track}><View style={[s.fill, { width: `${percent}%` }]} /></View>;
+}
+export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor="#8E8E8E" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: colors.danger, lineHeight: 18 }}>{hint}</Text>}</View>;
+}
+export const s = StyleSheet.create({
+  screen: { padding: 20, paddingTop: 12, paddingBottom: 24, gap: 22, flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
+  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
+  title: { fontSize: 26, lineHeight: 36, fontWeight: '700', letterSpacing: -0.8, color: colors.ink },
+  subtitle: { fontSize: 18, fontWeight: '600', lineHeight: 27, color: colors.ink },
+  body: { fontSize: 15, lineHeight: 24, color: colors.ink },
+  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.accent },
+  card: { padding: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 16 },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  badge: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 6, paddingVertical: 5, paddingHorizontal: 8 },
+  button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
+  buttonText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: colors.onAccent, flexShrink: 1, textAlign: 'center' },
+  secondary: { backgroundColor: colors.raised },
+  error: { padding: 16, borderRadius: 16, backgroundColor: '#382A29', borderWidth: 1, borderColor: '#67413E' },
+  emptyIcon: { backgroundColor: colors.raised, borderRadius: 14, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 4, backgroundColor: colors.raised, borderRadius: 8, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 8, backgroundColor: colors.accent },
+  footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
+  footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  input: { minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: 10, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
+});

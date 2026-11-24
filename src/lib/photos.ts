@@ -1,0 +1,51 @@
+import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
+import { detectPose } from '../../modules/refit-pose';
+export { comparePhotos } from './pose-evaluation';
+import type { PhotoFile, LocalPhoto } from './api';
+
+const directory = () => `${FileSystem.documentDirectory}refit-photos/`;
+export async function normalizePhoto(photo: PhotoFile, mirror = false, maxSide = 1600): Promise<PhotoFile> {
+  const actions: Parameters<typeof manipulateAsync>[1] = [];
+  if (mirror) actions.push({ flip: FlipType.Horizontal });
+  if (Math.max(photo.width, photo.height) > maxSide) actions.push({ resize: photo.width > photo.height ? { width: maxSide } : { height: maxSide } });
+  const image = await manipulateAsync(photo.uri, actions, { compress: 0.88, format: SaveFormat.JPEG });
+  if (Platform.OS === 'web') return { uri: image.uri, width: image.width, height: image.height };
+  await FileSystem.makeDirectoryAsync(directory(), { intermediates: true });
+  const uri = `${directory()}${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+  await FileSystem.copyAsync({ from: image.uri, to: uri });
+  return { uri, width: image.width, height: image.height };
+}
+export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFile[]> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, selectionLimit: multiple ? limit : 1, quality: 1 });
+  if (result.canceled) return [];
+  const photos: PhotoFile[] = [];
+  for (const asset of result.assets.slice(0, multiple ? limit : 1)) photos.push(await normalizePhoto(asset, false, multiple ? 3200 : 1600));
+  return photos;
+}
+export async function inspectPhoto(photo: PhotoFile, source: LocalPhoto['source']): Promise<LocalPhoto> {
+  try {
+    const poses = await detectPose(photo.uri);
+    if (!poses.length) throw new Error('사람을 찾지 못했어요. 몸 전체가 잘 보이는 사진을 선택해주세요.');
+    if (poses.length > 1) throw new Error('한 사람만 나온 사진을 선택해주세요.');
+    const landmarks = poses[0];
+    if (landmarks.length !== 33 || landmarks.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 10 || Math.abs(p.y) > 10)) throw new Error('자세를 정확히 읽지 못했어요. 다른 사진으로 시도해주세요.');
+    const visible = (indexes: number[]) => indexes.every(i => (landmarks[i].visibility ?? 0) >= 0.5);
+    if (!visible([11, 12, 23, 24]) && !visible([23, 24, 25, 26])) throw new Error('어깨와 골반 또는 골반과 무릎이 잘 보이도록 촬영해주세요.');
+    const xs = landmarks.map(p => p.x); const ys = landmarks.map(p => p.y);
+    const area = Math.min(1, Math.max(0, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))));
+    return { ...photo, landmarks, basis: visible([11, 12, 23, 24]) ? 'TORSO' : 'HIP_KNEE', area, source };
+  } catch (error) { await removePhoto(photo.uri); throw error; }
+}
+export async function removePhoto(uri?: string) {
+  if (Platform.OS === 'web') return;
+  if (uri?.startsWith(directory())) await FileSystem.deleteAsync(uri, { idempotent: true });
+}
+export async function clearPhotos() { if (Platform.OS !== 'web') await FileSystem.deleteAsync(directory(), { idempotent: true }); }
+export async function photoExists(photo?: PhotoFile) {
+  if (!photo) return false;
+  if (Platform.OS === 'web') return false; // Browser object URLs do not survive a fresh app session.
+  return (await FileSystem.getInfoAsync(photo.uri)).exists;
+}

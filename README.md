@@ -1,2 +1,149 @@
-# android
-안드로이드
+# RE:FIT Android
+
+React Native + Expo 기반의 독립 Android 앱 프론트엔드입니다.
+앱 이름은 **RE:FIT**, 패키지명은 **com.kingdreamtree.refit**입니다.
+기존 `kingdreamtree-fe/mobile`에서 분리했으며, 이 저장소만으로 앱을 설치·빌드할 수 있습니다.
+웹 소스 폴더를 참조하거나 WebView로 웹을 감싸지 않습니다.
+
+## 폴더 구조
+
+```text
+android/                         # 이 폴더 자체를 GitHub 저장소 루트로 사용
+├── App.tsx                      # 앱 진입점과 내비게이션
+├── src/screens/                 # 로그인·분석·루틴·운동·코치·마이페이지
+├── src/components/              # 앱 UI와 테마
+├── src/state/                   # 로그인·세션·분석·루틴 상태
+├── src/lib/                     # API, 저장소, 자세 비교 로직
+├── shared/contracts.ts          # 기존 백엔드 API 응답/요청 타입
+├── assets/                      # 기존 웹에서 사용한 브랜드 이미지
+├── modules/refit-pose/          # Android MediaPipe 네이티브 모듈과 모델
+├── scripts/                     # S23 실행, SDK 진단, 로컬 서버 실행
+├── app.config.ts                # 앱 이름·패키지·권한 설정
+└── android/                     # Expo prebuild 시 생성되는 네이티브 빌드 폴더
+```
+
+안쪽 `android/`는 자동 생성되는 Gradle 프로젝트로 Git에서 제외합니다.
+직접 작성한 Kotlin 코드는 `modules/refit-pose/android/src/`에 있으며 반드시 커밋합니다.
+`shared/contracts.ts`와 자세 비교 코드는 이 저장소 안에 포함되어 있습니다.
+서버 API 계약이 바뀌면 이 타입과 `src/lib/api.ts`도 함께 갱신하세요.
+
+## 설치와 Android 실행
+
+Node 22 이상, JDK 17 이상, Android SDK가 필요합니다.
+현재 의존성은 Expo SDK 58 / React Native 0.88이며 정확한 버전은 lockfile로 고정합니다.
+
+```bash
+cd android
+npm ci
+cp .env.example .env
+npm run android:doctor
+# SDK / Galaxy_S23 AVD가 없을 때 최초 한 번
+npm run android:setup
+```
+
+첫 빌드는 다음 명령으로 실행합니다. `.env`의 API 주소를 사용합니다.
+
+```bash
+npm run android:local
+```
+
+네이티브 APK 빌드 → Galaxy_S23 부팅 → 설치 → Metro 연결 순으로 진행합니다.
+자세 인식 모듈이 필요하므로 Expo Go 대신 이 개발 빌드를 사용하세요.
+기존 APK 재실행은 `npm run android:launch`, Kotlin·네이티브 설정 변경 후에는
+`npm run android:local`을 사용합니다. SDK/Gradle/AVD 설치에는 수 GB의 여유 공간이 필요합니다.
+
+기존 `kingdreamtree-fe/mobile`의 Metro가 실행 중이라면 그 터미널에서 Ctrl+C로 종료하고
+이 폴더에서 실행하세요. 두 프로젝트가 같은 8081 포트를 함께 사용하지 않도록 합니다.
+
+## 기존 백엔드 연결
+
+API 계약과 `X-User-Id` 기반 체험 계정 연결을 유지합니다.
+Google 버튼은 요청에 따라 **체험 로그인**만 수행하며 실제 OAuth는 아직 구현하지 않았습니다.
+
+`.env`에서 서버 주소를 설정합니다. 주소에 `/api/v1`을 포함하세요.
+
+```dotenv
+# Android 에뮬레이터 → Mac에서 실행 중인 API
+EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000/api/v1
+# 기존 운영 API를 연결할 때는 위 줄을 해당 HTTPS 주소로 변경
+# EXPO_PUBLIC_API_BASE_URL=https://api.refit.live/api/v1
+
+# PHOTO_PIPELINE=pod인 실제 서버에서만 설정
+EXPO_PUBLIC_POD_BASE_URL=
+REFIT_ALLOW_HTTP=true
+
+# 로컬 서버 실행 스크립트용. 이 앱 폴더 기준 상대 경로 또는 절대 경로
+REFIT_BACKEND_DIR=../KingDreamTree-Backend
+```
+
+에뮬레이터의 `localhost`는 에뮬레이터 자신입니다. Mac의 API는 `10.0.2.2`로 연결합니다.
+실제 휴대폰에서는 접근 가능한 서버 주소를 사용하세요. 배포 빌드에서는 HTTPS 주소를
+설정하고 `REFIT_ALLOW_HTTP=false`를 사용합니다. `EXPO_PUBLIC_*` 값은 앱에 포함되므로
+Supabase service role, OpenAI 키, OAuth secret을 넣지 마세요.
+서버 코드는 이 저장소에 복제하지 않습니다. 실행 중인 원격 API를 사용할 때는 로컬 백엔드
+체크아웃이 필요 없으며, `.env` 설정 후 `npm run android:local`만 실행합니다.
+
+## 키 없이 로컬 체험
+
+현재 워크스페이스에서는 다음과 같이 배치합니다.
+
+```text
+kingdreamtree/
+├── android/                     # 이 앱
+├── KingDreamTree-Backend/        # 기존 백엔드
+└── kingdreamtree-fe/             # 기존 웹
+```
+
+백엔드 가상환경이 없다면 최초 한 번 준비합니다.
+
+```bash
+cd ../KingDreamTree-Backend
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cd ../android
+npm run dev:local
+```
+
+`dev:local`은 `app.local.main` SQLite 체험 서버와 S23 앱을 함께 실행합니다.
+이 명령은 항상 로컬 체험 API(`10.0.2.2:8000`)를 사용합니다.
+홈의 **샘플로 먼저 둘러보기** → 분석 → 루틴 → 운동 완료 → 코치 흐름을 체험할 수 있습니다.
+분석·코치는 고정 샘플, OCR은 수동 입력이며 운동 기록과 루틴 변경은 실제 저장됩니다.
+데이터는 백엔드의 `data/local/refit.sqlite3`, 서버 로그는 이 폴더의 `.expo/local-api.log`에
+저장합니다. 자동 시작한 서버는 터미널 종료 후에도 유지됩니다.
+
+서버만 직접 실행/종료하려면 `npm run backend:local`을 별도 터미널에서 실행하세요.
+실제 Supabase/AI 연결은 백엔드 `.env`와 워커를 준비한 뒤 `npm run backend:service`로
+실행합니다. 백엔드를 다른 위치에 두면 `REFIT_BACKEND_DIR`를 변경하세요.
+
+## 검사
+
+```bash
+npm run typecheck
+npm test
+npm run test:android
+npm run export:android
+```
+
+자세 검사와 카메라는 Android 개발 빌드에서 확인합니다. 브라우저 미리보기(`npm run web`)는
+샘플 경로의 UI 확인용이며, 브라우저에서는 API 주소를 `http://127.0.0.1:8000/api/v1`로 설정합니다.
+
+## GitHub 저장소
+
+저장소: [KingDreamTree/android](https://github.com/KingDreamTree/android).
+이 폴더가 저장소 루트이며 기본 브랜치는 `main`입니다.
+
+다른 환경에서는 다음과 같이 내려받습니다.
+
+```bash
+git clone https://github.com/KingDreamTree/android.git
+cd android
+npm ci
+cp .env.example .env
+```
+
+비공개 저장소이므로 해당 저장소에 접근 가능한 GitHub 계정 인증이 필요합니다.
+백엔드는 별도 저장소이며 위의 백엔드 연결 설정을 따르세요.
+
+`.gitignore`는 node_modules, .env, 빌드 결과, 로컬 SDK 경로와 서명 키를 제외합니다.
+`.env.example`, `package-lock.json`, `assets/`, `shared/`,
+`modules/refit-pose/android/src/main/assets/pose_landmarker_lite.task`는 포함합니다.

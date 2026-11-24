@@ -1,0 +1,22 @@
+node_modules/
+.expo/
+dist/
+# Expo prebuild regenerates these projects; custom native module sources stay tracked.
+/android/
+/ios/
+**/build/
+**/.gradle/
+**/.cxx/
+.env
+.env.*
+!.env.example
+*.log
+*.jks
+*.keystore
+*.pem
+*.key
+credentials.json
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo
