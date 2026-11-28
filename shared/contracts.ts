@@ -11,7 +11,7 @@ export type User = { user_id: string; is_pro_user: boolean; created_at: string }
 
 export type Session = { session_id: string; status: string; reference_source: 'USER_UPLOAD' | 'PRESET'; contraindications?: unknown[]; created_at: string }
 
-export type ActiveSession = Session & { steps: Record<string, unknown> }
+export type ActiveSession = Session & { steps: { reference_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; user_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; inbody?: { count: number; done?: number; pending?: number }; analysis?: { overall_status?: string | null; part_total?: number }; routine?: { active_version?: number | null; status?: string | null } } }
 
 export type PoseScaleBasis = 'TORSO' | 'HIP_KNEE'
 
@@ -22,7 +22,7 @@ export type PoseLandmark = { x: number; y: number; z?: number; visibility?: numb
 export type JobStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED'
 
 /** stalled 는 서버 모니터링용이다 — 프론트는 읽지 않는다. AnalysisProgress.stalled 주석 참고. */
-export type Job = { job_id: string; session_id: string; kind: string; status: JobStatus; attempts: number; stalled?: boolean; result?: Record<string, unknown> | null; error?: string | null }
+export type Job = { job_id: string; session_id: string; kind: string; status: JobStatus; attempts: number; payload?: Record<string, unknown> | null; stalled?: boolean; result?: Record<string, unknown> | null; error?: string | null }
 
 export type JobSummary = { job_id: string; kind: string; status: JobStatus; attempts: number; created_at: string }
 
@@ -54,6 +54,11 @@ export interface AnalysisOverall {
   score_source: string
   score_rationale: string | null
   summary: string | null
+  key_differences?: string[]
+  user_profile?: { summary: string | null; characteristics: string[] } | null
+  reference_profile?: { summary: string | null; characteristics: string[] } | null
+  realistic_direction?: { priority: string | null; reason: string | null; summary: string | null } | null
+  exercise_strategy?: { mode: string | null; mode_reason: string | null; focus: string[]; next_cycle: string | null } | null
   priority_parts: string[]
   strengths: string[]
   cautions: string[]
@@ -127,7 +132,7 @@ export interface SegmentationInfo {
   merged_map_url?: string | null
   map_width: number
   map_height: number
-  photo_url: string
+  photo_url: string | null
   photo_width: number | null
   photo_height: number | null
   person_area_ratio: number
@@ -255,7 +260,7 @@ export interface InbodyDetail {
   verified_at: string | null
 }
 
-export interface CoachChatMessage { role: string; content: string }
+export interface CoachChatMessage { role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; [key: string]: unknown }
 
 export interface CoachFinalized { summary: string; changes: Array<{ what: string; why: string }> }
 
@@ -280,3 +285,9 @@ export type PodUploadResponse = {
   face_masked?: Record<string, boolean>
   photo_size?: Record<string, unknown>
 }
+
+export type RoutineVersion = { month_routine_id: string; version: number; exercise_days_per_week: number; goal: string | null; generation_type: string; is_active: boolean; status: string };
+export type WorkoutLog = { workout_log_id: string; routine_day_id: string; completed_at: string; cycle_no: number; feedback_text?: string | null };
+export type RoutineRevision = { routine_revision_id: string; month_routine_id: string; interpretation: string | null; created_at: string; feedback_text?: string | null; changes: Record<string, unknown>[]; contraindications_added: Record<string, unknown>[] };
+export type BodyPart = { class_name: string; name_ko: string; part_group: string; inbody_segment: string | null; is_comparable: boolean; color_hex: string | null; display_order: number };
+export type SessionPhoto = { photo_id?: string; signed_url?: string | null; signed_url_expires_at?: string | null; crop_box?: PhotoCropBox | null; segmented?: boolean; job_id?: string | null; pose_landmarks?: PoseLandmark[]; width?: number; height?: number };

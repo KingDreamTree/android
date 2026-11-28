@@ -25,7 +25,7 @@ android/                         # 이 폴더 자체를 GitHub 저장소 루트�
 안쪽 `android/`는 자동 생성되는 Gradle 프로젝트로 Git에서 제외합니다.
 직접 작성한 Kotlin 코드는 `modules/refit-pose/android/src/`에 있으며 반드시 커밋합니다.
 `shared/contracts.ts`와 자세 비교 코드는 이 저장소 안에 포함되어 있습니다.
-서버 API 계약이 바뀌면 이 타입과 `src/lib/api.ts`도 함께 갱신하세요.
+서버 API 계약이 바뀌면 이 타입과 `src/lib/api-client.ts`도 함께 갱신하세요.
 
 ## 설치와 Android 실행
 
@@ -58,7 +58,8 @@ npm run android:local
 ## 기존 백엔드 연결
 
 API 계약과 `X-User-Id` 기반 체험 계정 연결을 유지합니다.
-Google 버튼은 요청에 따라 **체험 로그인**만 수행하며 실제 OAuth는 아직 구현하지 않았습니다.
+소셜 로그인은 **카카오만** 사용합니다. 현재 카카오 버튼은 기존 요청대로 **체험 로그인**만
+수행하며 실제 카카오 OAuth 인증·계정 연결은 아직 구현하지 않았습니다.
 
 `.env`에서 서버 주소를 설정합니다. 주소에 `/api/v1`을 포함하세요.
 
@@ -70,6 +71,8 @@ EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000/api/v1
 
 # PHOTO_PIPELINE=pod인 실제 서버에서만 설정
 EXPO_PUBLIC_POD_BASE_URL=
+# /mobile/config가 없는 서버에서는 서버 PHOTO_PIPELINE에 맞춰 지정
+EXPO_PUBLIC_PHOTO_PIPELINE=storage
 REFIT_ALLOW_HTTP=true
 
 # 로컬 서버 실행 스크립트용. 이 앱 폴더 기준 상대 경로 또는 절대 경로
@@ -147,3 +150,8 @@ cp .env.example .env
 `.gitignore`는 node_modules, .env, 빌드 결과, 로컬 SDK 경로와 서명 키를 제외합니다.
 `.env.example`, `package-lock.json`, `assets/`, `shared/`,
 `modules/refit-pose/android/src/main/assets/pose_landmarker_lite.task`는 포함합니다.
+
+## 기존 API 연동 범위
+
+오늘 운동, 루틴 버전 이력과 과거 Day 상세, 분석 세부 결과, 사진 링크 재발급,
+인바디 검증 안내와 재시도 복구를 포함합니다. [API 연결표와 검증 방법](docs/api-integration.md)을 참고하세요.

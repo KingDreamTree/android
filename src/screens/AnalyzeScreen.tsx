@@ -6,6 +6,7 @@ import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { poll, delay } from '../lib/async';
+import { analysisFinished } from '../lib/workflows';
 import { useTask } from '../lib/useTask';
 import type { RootStackParams } from '../navigation';
 
@@ -26,7 +27,13 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
       const running = [...latest.values()].some(j => ['VLM_PART', 'VLM_OVERALL'].includes(j.kind) && ['PENDING', 'PROCESSING'].includes(j.status));
       if (!running) {
         if (!draft.reference || !draft.user) throw new Error('기기에 원본 사진이 없어요. 사진을 다시 등록해주세요.');
-        await api.pod(draft.sessionId, draft.reference, draft.user, draft.mode, signal);
+        const upload = await api.pod(draft.sessionId, draft.reference, draft.user, draft.mode, signal);
+        const jobId = upload?.jobs?.VLM_PART || upload?.jobs?.VLM_OVERALL;
+        if (jobId) { const job = await api.waitJob(jobId, signal); if (typeof job.result?.overall_job_id === 'string') await api.waitJob(job.result.overall_job_id, signal); }
+      } else {
+        const jobId = [...latest.values()].find(j => j.kind === 'VLM_PART' && ['PENDING', 'PROCESSING'].includes(j.status))?.job_id
+          || [...latest.values()].find(j => j.kind === 'VLM_OVERALL' && ['PENDING', 'PROCESSING'].includes(j.status))?.job_id;
+        if (jobId) { const job = await api.waitJob(jobId, signal); if (typeof job.result?.overall_job_id === 'string') await api.waitJob(job.result.overall_job_id, signal); }
       }
     } else {
       if (draft.mode === 'full') {
@@ -37,13 +44,20 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
           return jobs.every(job => job?.status === 'DONE');
         }, { signal });
       }
-      await api.start(draft.sessionId, draft.mode, signal, force);
+      const started = await api.start(draft.sessionId, draft.mode, signal, force);
+      // Wait for this attempt, not an older overall job reported by aggregate progress.
+      const jobId = started.part_job_id || started.overall_job_id || started.job_id;
+      if (jobId) {
+        const job = await api.waitJob(jobId, signal);
+        const overallId = job.result?.overall_job_id;
+        if (typeof overallId === 'string') await api.waitJob(overallId, signal);
+      }
     }
     setStage(1);
     await poll(() => api.progress(draft.sessionId, signal), progress => {
-      if (progress.part.status === 'FAILED' || progress.overall.status === 'FAILED' || progress.part.failed > 0) throw new Error('분석을 마치지 못했어요. 다시 시도할 수 있어요.');
+      const finished = analysisFinished(progress);
       if (progress.part.status === 'DONE') setStage(2);
-      return progress.overall.status === 'DONE';
+      return finished;
     }, { signal, timeout: 480_000 });
     setStage(3); await app.refresh(); await delay(400, signal);
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Analysis' } }] });

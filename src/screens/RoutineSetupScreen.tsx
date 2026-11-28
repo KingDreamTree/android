@@ -12,10 +12,8 @@ export default function RoutineSetupScreen() {
   const [days, setDays] = useState(app.routine?.exercise_days_per_week || 3);
   const create = () => void task.run(async signal => {
     if (!app.session) return;
-    // A resumed screen first follows any existing routine job, avoiding an extra version.
-    const { items } = await api.jobs(app.session.session_id, signal);
-    const running = [...items].reverse().find(j => j.kind === 'ROUTINE_GEN' && ['PENDING', 'PROCESSING'].includes(j.status));
-    const job = running || await api.createRoutine(app.session.session_id, days, signal);
+    // The server deduplicates by selected days, not just by job kind.
+    const job = await api.createRoutine(app.session.session_id, days, signal);
     await api.waitJob(job.job_id, signal); await app.refresh();
     if (!signal.aborted) nav.replace('Workout');
   });

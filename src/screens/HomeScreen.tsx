@@ -10,8 +10,8 @@ import type { RootNavigation } from '../navigation';
 export default function HomeScreen() {
   const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
   const start = (fresh = false) => void task.run(async () => {
-    await app.begin(fresh);
-    nav.navigate(!fresh && app.draft?.started ? 'Analyze' : !fresh && app.draft?.uploaded ? 'Inbody' : 'Intake');
+    const draft = await app.begin(fresh);
+    nav.navigate(!fresh && draft.started ? 'Analyze' : !fresh && draft.uploaded ? 'Inbody' : 'Intake');
   });
   const newAnalysis = () => app.session ? Alert.alert('새 분석을 시작할까요?', '현재 분석을 보관하고 새 사진으로 시작합니다.', [{ text: '취소', style: 'cancel' }, { text: '새로 시작', onPress: () => start(true) }]) : start();
   const progress = app.routine?.progress;

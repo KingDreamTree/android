@@ -11,5 +11,6 @@ export type RootStackParams = {
   Workout: undefined;
   Coach: undefined;
   History: undefined;
+  RoutineVersion: { version: import('../shared/contracts').RoutineVersion };
 };
 export type RootNavigation = NativeStackNavigationProp<RootStackParams>;

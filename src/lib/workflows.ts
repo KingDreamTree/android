@@ -1,0 +1,48 @@
+import { ApiError, type createApi } from './api-client.ts';
+import type { ActiveSession, AnalysisProgress, CoachChatMessage, RoutineRevision } from '../../shared/contracts.ts';
+import type { Draft } from '../state/AppState';
+import type { PendingCompletion } from './completion.ts';
+
+type Api = ReturnType<typeof createApi>;
+export async function loadRoutineVersions(api: Api, sessionId: string, localDemo: boolean, signal?: AbortSignal) {
+  try { return await api.versions(sessionId, signal); }
+  catch (error) {
+    // The demo has POST /routines but no GET on that path, hence FastAPI returns 405.
+    if (localDemo && error instanceof ApiError && [404, 405].includes(error.status)) return [];
+    throw error;
+  }
+}
+export function analysisFinished(progress: AnalysisProgress) {
+  if (progress.overall.status === 'DONE') return true;
+  if (progress.part.status === 'FAILED' || progress.overall.status === 'FAILED') throw new Error('분석을 마치지 못했어요. 사진을 확인한 후 다시 시도해주세요.');
+  return false;
+}
+
+export async function restoreDraft(api: Api, active: ActiveSession, saved: Draft | null): Promise<Draft> {
+  if (saved?.sessionId === active.session_id) return saved;
+  const id = active.session_id;
+  const [jobs, inbodies] = await Promise.all([api.jobs(id), api.inbodies(id)]);
+  const analysisJob = [...jobs.items].reverse().find(j => j.kind === 'VLM_PART');
+  const job = analysisJob ? await api.job(analysisJob.job_id) : null;
+  return { sessionId: id, mode: job?.payload?.mode === 'quick' ? 'quick' : 'full',
+    uploaded: Boolean(active.steps.reference_photo?.uploaded && active.steps.user_photo?.uploaded),
+    started: jobs.items.some(j => ['VLM_PART', 'VLM_OVERALL'].includes(j.kind)) || Boolean(active.steps.analysis?.overall_status),
+    inbodyId: inbodies[0]?.inbody_id };
+}
+
+type ApiClient = ReturnType<typeof createApi>;
+// Check server state first: older servers may ignore month_routine_id.
+export async function completionState(api: ApiClient, pending: PendingCompletion) {
+  const [today, logs] = await Promise.all([api.today(pending.sessionId), api.logs(pending.sessionId)]);
+  if (pending.logIds && logs.some(log => !pending.logIds!.includes(log.workout_log_id))) return 'recorded' as const;
+  const body = pending.body;
+  if (today.month_routine_id !== body.month_routine_id || today.progress.is_completed || today.cycle_no !== body.cycle_no || today.day.day_order !== body.day_order) return 'changed' as const;
+  return 'retry' as const;
+}
+export function isDefinitiveRejection(error: unknown) {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
+}
+export type PendingCoachApply = { sessionId: string; routineId: string; routineVersion?: number; revisionIds: string[]; summary: string; messages: CoachChatMessage[] };
+export function findAppliedRevision(pending: PendingCoachApply, revisions: RoutineRevision[]) {
+  return revisions.find(r => !pending.revisionIds.includes(r.routine_revision_id) && r.interpretation === pending.summary);
+}

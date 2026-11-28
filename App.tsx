@@ -21,6 +21,7 @@ import RoutineSetupScreen from './src/screens/RoutineSetupScreen';
 import WorkoutScreen from './src/screens/WorkoutScreen';
 import CoachScreen from './src/screens/CoachScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import RoutineVersionScreen from './src/screens/RoutineVersionScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParams>();
@@ -37,7 +38,7 @@ function Navigation() {
   if (!app.ready) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.accent} /></View>;
   return <><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Capture" component={CaptureScreen} options={{ presentation: 'fullScreenModal' }} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} />
+      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Capture" component={CaptureScreen} options={{ presentation: 'fullScreenModal' }} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
     </Stack.Navigator>}
   </NavigationContainer></>;
 }

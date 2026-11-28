@@ -18,6 +18,7 @@ export default function RoutineScreen() {
       {day && <><Row><Text style={[s.subtitle, { flex: 1 }]}>{day.title || `Day ${day.day_order}`}</Text>{day.estimated_duration_min && <Badge>약 {day.estimated_duration_min}분</Badge>}</Row>{day.exercises.map(e => <ExerciseCard key={`${day.day_order}:${e.order_index}`} exercise={e} />)}</>}
       {(routine.notices?.length ? routine.notices : routine.notice ? [{ title: '운동 안내', body: routine.notice }] : []).map((notice, i) => <Card key={i}><Text style={s.subtitle}>{notice.title}</Text><Body muted>{notice.body}</Body></Card>)}
       <Button secondary title="코치에게 루틴 조정 요청" icon="chatbubble-ellipses-outline" onPress={() => nav.navigate('Coach')} />
+      <Button secondary title="루틴 버전과 변경 이력" onPress={() => nav.navigate('History')} />
       <Button secondary title="운동 횟수 다시 설정" onPress={() => nav.navigate('RoutineSetup')} />
       <Body muted style={{ fontSize: 12 }}>{routine.disclaimer}</Body>
     </>}

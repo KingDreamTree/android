@@ -3,17 +3,18 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState as NativeAppState } from 'react-native';
 import { api, ApiError, errorMessage, type LocalPhoto, type MobileConfig } from '../lib/api';
 import { storage, identity } from '../lib/storage';
+import { restoreDraft } from '../lib/workflows';
 import { clearPhotos, removePhoto } from '../lib/photos';
-import type { ActiveSession, AnalysisResult, RoutineDetail, CoachChatResponse } from '../../shared/contracts';
+import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse } from '../../shared/contracts';
 
 export type Draft = { sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
 type State = {
   ready: boolean; signedIn: boolean; busy: boolean; error: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
-  analysis: AnalysisResult | null; routine: RoutineDetail | null; coach: CoachChatResponse | null;
+  analysis: AnalysisResult | null; routine: RoutineDetail | null; today: TodayRoutine | null; coach: CoachChatResponse | null;
   login(): Promise<void>; logout(): Promise<void>; deleteAccount(): Promise<void>;
   loadSample(): Promise<void>;
-  refresh(): Promise<void>; begin(fresh?: boolean): Promise<void>;
+  refresh(): Promise<void>; begin(fresh?: boolean): Promise<Draft>;
   updateDraft(patch: Partial<Draft>): Promise<void>; setPhoto(kind: 'reference' | 'user', photo: LocalPhoto): Promise<void>;
   saveCoach(value: CoachChatResponse | null): Promise<void>;
 };
@@ -28,6 +29,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const [draft, setDraft] = useState<Draft | null>(null); const draftRef = useRef<Draft | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [routine, setRoutine] = useState<RoutineDetail | null>(null);
+  const [today, setToday] = useState<TodayRoutine | null>(null);
   const [coach, setCoach] = useState<CoachChatResponse | null>(null);
   const refreshing = useRef<Promise<void> | null>(null); const epoch = useRef(0);
 
@@ -49,15 +51,17 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         const active = await api.active();
         if (generation !== epoch.current) return;
         setConfig(capabilities); setSession(active);
-        if (!active) { setAnalysis(null); setRoutine(null); return; }
+        if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
         const optional = async <T,>(fn: () => Promise<T>) => {
           try { return await fn(); } catch (err) { if (err instanceof ApiError && err.status === 404) return null; throw err; }
         };
-        const [result, plan] = await Promise.all([optional(() => api.analysis(active.session_id)), optional(() => api.routine(active.session_id))]);
+        const [result, plan, daily] = await Promise.all([optional(() => api.analysis(active.session_id)), optional(() => api.routine(active.session_id)), optional(() => api.today(active.session_id))]);
         if (generation !== epoch.current) return;
-        setAnalysis(result?.overall?.status === 'DONE' ? result : null); setRoutine(plan);
+        setAnalysis(result?.overall?.status === 'DONE' ? result : null); setRoutine(plan); setToday(daily);
         if (draftRef.current?.sessionId !== active.session_id) {
-          draftRef.current = { sessionId: active.session_id, mode: 'full' };
+          const recovered = await restoreDraft(api, active, null);
+          if (generation !== epoch.current) return;
+          draftRef.current = recovered;
           setDraft(draftRef.current); setCoach(null);
           await storage.set('draft', draftRef.current); await storage.remove('coach');
         }
@@ -86,7 +90,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const loadSample = async () => {
     await api.ensureUser();
     const created = await api.sample();
-    await clearPhotos(); await storage.remove('pendingCompletion'); await saveCoach(null);
+    await clearPhotos(); await storage.remove('pendingCompletion'); await storage.remove('pendingCoachApply'); await saveCoach(null);
     draftRef.current = null;
     await updateDraft({ sessionId: created.session_id, mode: 'quick', started: true });
     await refresh();
@@ -98,22 +102,27 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const deleteAccount = async () => {
     await api.deleteUser(); epoch.current++;
     await identity.clear(); await clearPhotos();
-    await Promise.all(['draft', 'coach', 'pendingCompletion', 'signedIn'].map(storage.remove));
-    setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setSignedIn(false);
+    await Promise.all(['draft', 'coach', 'pendingCompletion', 'pendingCoachApply', 'signedIn'].map(storage.remove));
+    setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setToday(null); setSignedIn(false);
   };
   const begin = async (fresh = false) => {
     await api.ensureUser(); const capabilities = await api.config(); setConfig(capabilities);
     const active = await api.active();
     if (active && !fresh) {
       setSession(active);
-      if (draftRef.current?.sessionId !== active.session_id) await updateDraft({ sessionId: active.session_id, mode: 'full' });
-      return;
+      const next = await restoreDraft(api, active, draftRef.current);
+      draftRef.current = null; await updateDraft(next);
+      return next;
     }
     if (active) await api.archive(active.session_id);
-    const created = await api.createSession();
-    await clearPhotos(); await storage.remove('pendingCompletion'); await saveCoach(null);
+    const created = await api.createSession().catch(async error => {
+      if (error instanceof ApiError && error.status === 409) { const existing = await api.active(); if (existing) return existing; }
+      throw error;
+    });
+    await clearPhotos(); await storage.remove('pendingCompletion'); await storage.remove('pendingCoachApply'); await saveCoach(null);
     draftRef.current = null; await updateDraft({ sessionId: created.session_id, mode: 'full' });
-    setSession({ ...created, steps: {} }); setAnalysis(null); setRoutine(null);
+    setSession({ ...created, steps: {} }); setAnalysis(null); setRoutine(null); setToday(null);
+    return draftRef.current!;
   };
   const setPhoto = async (kind: 'reference' | 'user', photo: LocalPhoto) => {
     const previous = draftRef.current;
@@ -122,5 +131,5 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ ready, signedIn, busy, error, config, session, draft, analysis, routine, coach, login, logout, deleteAccount, loadSample, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, loadSample, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }

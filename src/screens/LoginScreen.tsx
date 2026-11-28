@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Body, ErrorNotice, Screen, Wordmark, colors } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
@@ -8,10 +9,10 @@ export default function LoginScreen() {
   const { login } = useApp(); const task = useTask();
   const { height } = useWindowDimensions();
   return <Screen footer={<View style={{ gap: 12 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Google로 시작하기, 체험 로그인" disabled={task.busy} onPress={() => void task.run(login)} style={({ pressed }) => [styles.google, pressed && { opacity: 0.8 }]}>
-      <Text style={styles.googleMark}>G</Text><Text style={styles.googleText}>{task.busy ? '시작하는 중…' : 'Google로 시작하기'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="카카오로 시작하기, 체험 로그인" accessibilityState={{ disabled: task.busy, busy: task.busy }} disabled={task.busy} onPress={() => void task.run(login)} style={({ pressed }) => [styles.kakao, (pressed || task.busy) && { opacity: 0.8 }]}>
+      <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}><Path fill="#000000" d="M12 3C5.92 3 1 6.81 1 11.5c0 3.02 2.04 5.67 5.1 7.17l-1.02 3.7c-.09.32.27.57.54.38l4.37-2.9c.65.1 1.32.15 2.01.15 6.08 0 11-3.81 11-8.5S18.08 3 12 3Z" /></Svg><Text style={styles.kakaoText}>{task.busy ? '시작하는 중…' : '카카오로 시작하기'}</Text>
     </Pressable>
-    <Text style={styles.note}>지금은 Google 계정 연결 없이 체험 로그인으로 시작합니다.</Text>
+    <Text style={styles.note}>지금은 카카오 계정 연결 없이 체험 로그인으로 시작합니다.</Text>
   </View>}>
     <View style={{ paddingTop: 16 }}><Wordmark /></View>
     <View style={{ gap: 14, paddingTop: 16 }}>
@@ -26,8 +27,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   headline: { fontSize: 30, lineHeight: 42, fontWeight: '700', color: colors.ink, letterSpacing: -1 },
   steps: { flexDirection: 'row', paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
-  google: { backgroundColor: colors.white, borderRadius: 12, minHeight: 52, padding: 14, flexDirection: 'row', gap: 16, alignItems: 'center', justifyContent: 'center' },
-  googleMark: { fontSize: 22, fontWeight: '800', color: '#4285F4' },
-  googleText: { color: colors.onAccent, fontSize: 15, fontWeight: '600' },
+  kakao: { backgroundColor: '#FEE500', borderRadius: 12, minHeight: 52, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
+  kakaoText: { color: 'rgba(0, 0, 0, 0.85)', fontSize: 15, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 11, textAlign: 'center', lineHeight: 17 },
 });

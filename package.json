@@ -20,7 +20,8 @@
     "backend:local": "node scripts/backend.mjs",
     "backend:service": "node scripts/backend.mjs --service",
     "dev:local": "node scripts/local.mjs",
-    "android:setup": "node scripts/android.mjs setup"
+    "android:setup": "node scripts/android.mjs setup",
+    "test:api": "node scripts/test-api.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
