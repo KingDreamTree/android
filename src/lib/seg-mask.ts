@@ -89,6 +89,14 @@ export function overlayLayout(map: { width: number; height: number }, photo?: { 
   return { aspect, viewBox: `0 0 ${map.width} ${map.height}`, preserveAspectRatio: 'none' as const };
 }
 
+/**
+ * Whether the displayed photo is in the map's coordinate space (R4). Server photos are already cropped/mirrored;
+ * a local original matches only after its crop_box (and flip) was applied. A failed crop must hide the overlay.
+ */
+export function overlayAligned(photo: { source: 'server' } | { source: 'local'; crop: boolean; cropApplied: boolean }) {
+  return photo.source === 'server' || !photo.crop || photo.cropApplied;
+}
+
 /** Where a map pixel lands on the displayed photo (for checks and hit-testing). */
 export function mapToPhoto(point: { x: number; y: number }, map: { width: number; height: number }, photo: { width: number; height: number }) {
   return { x: point.x * photo.width / map.width, y: point.y * photo.height / map.height };

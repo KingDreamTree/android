@@ -82,3 +82,10 @@ test('[2] unreadable maps fail (bbox fallback) and are fetched again next time',
   const first = await loadLabelMap('https://storage/map-b.png', good); const second = await loadLabelMap('https://storage/map-b.png', good);
   assert.equal(first, second); assert.equal(calls, 3);
 });
+test('[R4] a local original whose crop failed is not in map coordinates: no overlay', async () => {
+  const { overlayAligned } = await import('./seg-mask.ts');
+  assert.equal(overlayAligned({ source: 'server' }), true);
+  assert.equal(overlayAligned({ source: 'local', crop: false, cropApplied: false }), true, 'no crop_box: the original is the map frame');
+  assert.equal(overlayAligned({ source: 'local', crop: true, cropApplied: true }), true);
+  assert.equal(overlayAligned({ source: 'local', crop: true, cropApplied: false }), false);
+});

@@ -6,7 +6,7 @@ import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
-import { MASK_OPACITY, loadLabelMap, maskPath, overlayLayout, parseHex } from '../lib/seg-mask';
+import { MASK_OPACITY, loadLabelMap, maskPath, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';
 import { blockedBadge, displayPartName, hasScore, judgedParts, priorityHeadline } from '../lib/analysis-format';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
@@ -23,8 +23,11 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
   const [size, setSize] = useState<Size | null>(info?.photo_url && info.photo_width && info.photo_height ? { width: info.photo_width, height: info.photo_height } : null);
   const retried = useRef(false); const [photoFailed, setPhotoFailed] = useState(false);
   const [mask, setMask] = useState<{ key: string; path: string } | null>(null); const [maskFailed, setMaskFailed] = useState(false);
+  // False while/if a local original could not be cropped into the map's coordinate space: photo only, no overlay.
+  const [aligned, setAligned] = useState(true);
   useEffect(() => { let alive = true; setPhotoFailed(false); retried.current = false;
     void (async () => {
+      setAligned(overlayAligned(info?.photo_url || fallback ? { source: 'server' } : { source: 'local', crop: Boolean(local && info?.crop_box), cropApplied: false }));
       if (info?.photo_url || fallback) {
         setSource(info?.photo_url || fallback);
         setSize(info?.photo_url && info.photo_width && info.photo_height ? { width: info.photo_width, height: info.photo_height } : null);
@@ -37,8 +40,8 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
       if (crop.flipped) actions.push({ flip: FlipType.Horizontal });
       actions.push({ crop: { originX: Math.round(crop.x * scaleX), originY: Math.round(crop.y * scaleY), width: Math.round(crop.w * scaleX), height: Math.round(crop.h * scaleY) } });
       const result = await manipulateAsync(local.uri, actions, { format: SaveFormat.JPEG });
-      if (alive) { setSource(result.uri); setSize({ width: result.width, height: result.height }); }
-    })().catch(() => { if (alive) { setSource(local?.uri); setSize(local ? { width: local.width, height: local.height } : null); } });
+      if (alive) { setSource(result.uri); setSize({ width: result.width, height: result.height }); setAligned(overlayAligned({ source: 'local', crop: true, cropApplied: true })); }
+    })().catch(() => { if (alive) { setSource(local?.uri); setSize(local ? { width: local.width, height: local.height } : null); setAligned(overlayAligned({ source: 'local', crop: true, cropApplied: false })); } });
     return () => { alive = false; };
   }, [info, local, fallback]);
   const entry = info?.palette.find(p => p.class_name === selected) ?? null;
@@ -66,8 +69,8 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
   };
   const layout = info ? overlayLayout({ width: info.map_width, height: info.map_height }, size) : { aspect: size ? size.width / size.height : 3 / 4, viewBox: '', preserveAspectRatio: 'none' as const };
   const color = parseHex(entry?.color_hex);
-  const showMask = Boolean(info && entry && source && !maskFailed && mask?.key === maskKey);
-  const showBox = Boolean(info && entry && source && maskFailed);
+  const showMask = Boolean(aligned && info && entry && source && !maskFailed && mask?.key === maskKey);
+  const showBox = Boolean(aligned && info && entry && source && maskFailed);
   return <View style={{ flex: 1, gap: 8 }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{title}</Text><View style={{ width: '100%', aspectRatio: layout.aspect, borderRadius: 14, overflow: 'hidden', backgroundColor: '#333333' }}>
     {source ? <Image onError={() => void refreshImage()} onLoad={event => { const loaded = event.nativeEvent.source; if (!size && loaded?.width && loaded?.height) setSize({ width: loaded.width, height: loaded.height }); }} source={{ uri: source }} accessibilityLabel={entry ? `${title}, ${entry.name_ko} 표시` : title} resizeMode="stretch" style={{ width: '100%', height: '100%' }} /> : <View style={{ padding: 12, flex: 1, justifyContent: 'center' }}><Body muted style={{ fontSize: 12 }}>이 기기에 원본이 없어요.</Body></View>}
     {(showMask || showBox) && <Svg pointerEvents="none" viewBox={layout.viewBox} preserveAspectRatio={layout.preserveAspectRatio} style={{ position: 'absolute', width: '100%', height: '100%' }}>
