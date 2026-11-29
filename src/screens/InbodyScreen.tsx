@@ -126,7 +126,7 @@ export default function InbodyScreen() {
         return <Field key={metric} label={name} accessibilityLabel={`${label} ${name}`} keyboardType="decimal-pad" value={segmentValues[k] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [k]: v }))} hint={error || warning} hintTone={error ? 'error' : 'warning'} />; })}</Card>)}
       {Object.entries(fieldErrors).filter(([key]) => !attached(key) && key !== 'measured_at').map(([key, message]) => <Body key={key} style={{ color: colors.danger }}>{message}</Body>)}
       {Object.entries(detail.validation).filter(([key]) => !attached(key)).map(([key, check]) => <Body key={key} style={{ color: colors.warning, fontSize: 13 }}>확인 필요 · {check.message}</Body>)}
-      {detail.smi != null && <Body muted>현재 입력 기준 SMI {detail.smi.toFixed(2)} · 서버 계산값</Body>}
+      {detail.smi != null && <Card><Text style={{ color: colors.ink, fontWeight: '600' }}>골격근량 지수(SMI) {detail.smi.toFixed(2)}</Text><Body muted style={{ fontSize: 13 }}>키에 비해 근육이 얼마나 있는지 보여주는 지표예요. 입력한 키와 골격근량으로 계산해요.</Body></Card>}
     </>}
   </Screen>;
 }
