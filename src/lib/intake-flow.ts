@@ -1,10 +1,11 @@
 // Photo upload outcome classification (web App.tsx uploadUser: pose-unavailable vs pose-failure). Pure.
 import { ApiError } from './api-error.ts';
 
-export const SCREENING_UNAVAILABLE_TITLE = '사진 확인을 잠시 진행할 수 없어요.';
-export const SCREENING_UNAVAILABLE_HINT = '사진은 문제없어요. 같은 사진으로 잠시 후 다시 시도해주세요.';
+// The photo was not judged at all: do not say it is fine (R8).
+export const SCREENING_UNAVAILABLE_TITLE = '지금은 사진을 확인할 수 없어요.';
+export const SCREENING_UNAVAILABLE_HINT = '같은 사진으로 잠시 후 다시 시도해주세요.';
 /**
- * 503 (SCREENING_UNAVAILABLE or any 503): the photo is fine, retry the same photo.
+ * 503 (SCREENING_UNAVAILABLE or any 503): the photo could not be checked, retry the same photo.
  * 422 and other errors: the photo needs to change.
  */
 export function uploadFailure(error: unknown): { kind: 'unavailable' | 'photo'; message: string } {

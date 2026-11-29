@@ -14,12 +14,15 @@ export default function IntakeScreen() {
   const [step, setStep] = useState<'reference' | 'user'>(app.draft?.reference ? 'user' : 'reference');
   const photo = app.draft?.[step]; const isRef = step === 'reference';
   const [score, setScore] = useState<number | null>(null); const [unavailable, setUnavailable] = useState(false);
+  // Passed and uploaded: show the pose score before moving on (web pose-success).
+  const [passedState, setPassed] = useState(false);
+  const passed = passedState && Boolean(app.draft?.uploaded); // a newly chosen photo resets uploaded
   const pick = () => void task.run(async () => {
     const [chosen] = await choosePhotos(); if (!chosen) return;
     await app.setPhoto(step, await inspectPhoto(chosen, 'UPLOAD'));
   });
   const next = () => void task.run(async signal => {
-    setUnavailable(false); setScore(null);
+    setUnavailable(false); setScore(null); setPassed(false);
     if (isRef) { if (!photo || !await photoExists(photo)) throw new Error('사진을 다시 선택해주세요.'); setStep('user'); return; }
     const { reference, user } = app.draft || {};
     if (!reference || !user || !await photoExists(reference) || !await photoExists(user)) throw new Error('비교할 사진 두 장을 다시 선택해주세요.');
@@ -36,9 +39,9 @@ export default function IntakeScreen() {
       throw new Error(failure.message);
     }
     if (signal.aborted) return;
-    await app.updateDraft({ uploaded: true }); nav.navigate('Inbody');
+    await app.updateDraft({ uploaded: true }); setPassed(true);
   });
-  return <Screen footer={<Button title={isRef ? '이 사진으로 비교할게요' : '자세 확인하고 다음으로'} disabled={!photo} busy={task.busy} onPress={next} />}>
+  return <Screen footer={passed && !isRef ? <Button title="다음" onPress={() => nav.navigate('Inbody')} /> : <Button title={isRef ? '이 사진으로 비교할게요' : '자세 확인하고 다음으로'} disabled={!photo} busy={task.busy} onPress={next} />}>
     <Header title="내 몸 분석" back={() => isRef ? nav.goBack() : setStep('reference')} right={<Badge>{isRef ? '1' : '2'} / 3</Badge>} />
     <Progress value={isRef ? 33 : 66} />
     {app.config?.local_demo && <Body muted style={{ fontSize: 12 }}>로컬 체험에서는 사진을 등록해도 결과는 샘플로 표시됩니다. 실제 AI 분석은 실행하지 않습니다.</Body>}
@@ -50,6 +53,7 @@ export default function IntakeScreen() {
       {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333' }} resizeMode="contain" /> : <View style={{ aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333', alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ fontSize: 54, color: '#B0B0B0' }}>＋</Text><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted>밝은 곳에서 원하는 부위가 잘 보이도록</Body></View>}
       <Row><View style={{ flex: 1 }}><Button secondary title="사진 선택" icon="images-outline" disabled={task.busy} onPress={pick} /></View><View style={{ flex: 1 }}><Button secondary title="직접 촬영" icon="camera-outline" disabled={task.busy} onPress={() => nav.navigate('Capture', { kind: step })} /></View></Row>
     </Card>
+    {!isRef && passed && score != null && <Card style={{ borderColor: colors.accent }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진이 등록됐어요</Text><Body>자세 일치도 {poseScoreText(score)}</Body><Body muted style={{ fontSize: 12 }}>다른 사진으로 바꾸려면 사진을 다시 선택해주세요.</Body></Card>}
     {!isRef && score != null && task.error && !unavailable && <Body muted>자세 일치도 {poseScoreText(score)}</Body>}
     <ErrorNotice message={task.error} retry={unavailable ? next : undefined} />
     <Body muted style={{ fontSize: 12 }}>몸의 윤곽이 잘 보이는 옷을 입고, 다른 사람이 나오지 않게 촬영해주세요. 자세가 많이 다르면 다시 촬영하도록 안내해요.</Body>
