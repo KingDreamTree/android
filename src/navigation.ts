@@ -3,7 +3,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type MainTabParams = { Home: undefined; Analysis: undefined; Routine: undefined; Profile: undefined };
 export type RootStackParams = {
   Main: NavigatorScreenParams<MainTabParams> | undefined;
-  Intake: undefined;
+  /** replace: same-session photo replacement target; notice: shown on top (e.g. the reference must be picked again) */
+  Intake: { replace?: 'reference' | 'user'; notice?: string } | undefined;
   Inbody: undefined;
   Analyze: { force?: boolean } | undefined;
   RoutineSetup: undefined;

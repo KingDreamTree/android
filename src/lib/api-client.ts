@@ -103,9 +103,10 @@ const api = {
   // Bearer only. On 204 the server has removed every session of this account.
   async deleteUser() { await request<void>('/users/me', { method: 'DELETE' }); await auth.clear(); },
   criteria: () => request<import('./pose-score').PoseCriteria>('/pose-criteria', {}, undefined, true),
-  async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal) {
+  /** `kinds`: only these photos are (re)posted. Re-posting one makes the server discard its old version and diagnoses. */
+  async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal, kinds: ('reference' | 'user')[] = ['reference', 'user']) {
     if (config.photo_pipeline === 'pod' && !POD_URL) throw new Error('사진 처리 서버 주소가 설정되지 않았어요. EXPO_PUBLIC_POD_BASE_URL을 확인해주세요.');
-    for (const [kind, photo] of [['reference', reference], ['user', user]] as const) {
+    for (const [kind, photo] of ([['reference', reference], ['user', user]] as const).filter(([k]) => kinds.includes(k))) {
       const form = new FormData();
       if (config.photo_pipeline === 'storage') appendFile(form, 'file', photo);
       form.append('pose_landmarks', JSON.stringify(photo.landmarks));
