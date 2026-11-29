@@ -8,13 +8,13 @@ import { api, ApiError } from '../lib/api';
 import { delay } from '../lib/async';
 import { RetryLaterError, runAnalysis } from '../lib/analysis-run';
 import { useTask } from '../lib/useTask';
-import { useStartAnalysis } from '../state/useStartAnalysis';
+import { usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 import type { RootStackParams } from '../navigation';
 
 const MODE_UNKNOWN = '이전 분석 방식을 확인하지 못했어요. 분석을 다시 시작해주세요.';
 
 export default function AnalyzeScreen({ navigation, route }: NativeStackScreenProps<RootStackParams, 'Analyze'>) {
-  const app = useApp(); const task = useTask(); const startFresh = useStartAnalysis(task.run); const retryAt = useRef(0); const [stage, setStage] = useState(0); const [notice, setNotice] = useState<string | null>(null);
+  const app = useApp(); const task = useTask(); const startFresh = useStartAnalysis(task.run); const replacePhotos = usePhotoReplace(task.run); const retryAt = useRef(0); const [stage, setStage] = useState(0); const [notice, setNotice] = useState<string | null>(null);
   // 'resume' (entering, coming back, manual retry) reuses a finished or running analysis; 'force' re-runs on purpose.
   const execute = (mode: 'resume' | 'force' = 'resume') => void task.run(async signal => {
     const draft = app.draft; if (!draft) throw new Error('홈에서 분석을 시작해주세요.');
@@ -94,7 +94,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     {notice && !task.error && <Body muted>{notice}</Body>}
     <ErrorNotice message={task.error} />
     {task.error === MODE_UNKNOWN ? <Button title="새로 분석 시작" onPress={() => startFresh(true)} />
-      : task.error && <><Button title="분석 다시 시도" onPress={() => execute('resume')} /><Button secondary title="사진 다시 선택" onPress={() => navigation.replace('Intake')} /></>}
+      : task.error && <><Button title="분석 다시 시도" onPress={() => execute('resume')} /><Button secondary title="사진 바꾸기" onPress={replacePhotos} /></>}
     <Body muted style={{ textAlign: 'center', fontSize: 12 }}>진행 표시는 처리 단계를 나타내요.{ '\n' }네트워크와 사진에 따라 몇 분 정도 걸릴 수 있어요.</Body>
   </Screen>;
 }

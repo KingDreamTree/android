@@ -11,7 +11,7 @@ import { blockedBadge, displayPartName, hasScore, judgedParts, priorityHeadline 
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
-import { useStartAnalysis } from '../state/useStartAnalysis';
+import { useMeasureOptions, useNewMeasurement, usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 
 type Size = { width: number; height: number };
 const fetchBytes = async (url: string) => { const response = await fetch(url); if (!response.ok) throw new Error(`map ${response.status}`); return response.arrayBuffer(); };
@@ -80,7 +80,7 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
 }
 
 export default function AnalysisScreen() {
-  const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask(); const start = useStartAnalysis(task.run);
+  const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask(); const start = useStartAnalysis(task.run); const options = useMeasureOptions(); const replacePhotos = usePhotoReplace(task.run); const newMeasurement = useNewMeasurement(task.run);
   const [selected, setSelected] = useState<string | null>(null);
   const [segmentation, setSegmentation] = useState<SessionSegmentation | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -125,6 +125,9 @@ export default function AnalysisScreen() {
         </View>}
         <View style={{ flex: 1, gap: 6 }}><Badge>한 줄 요약</Badge><Body>{oneLine}</Body></View>
       </Card>
+      {/* Before a routine: replace photos in this session. After: a new measurement (keeps this one in history). */}
+      {options.replacePhotos ? <Button secondary title="사진 바꾸기" icon="swap-horizontal-outline" busy={task.busy} onPress={replacePhotos} />
+        : options.newMeasurement ? <Button secondary title="새로 측정하기" icon="camera-reverse-outline" busy={task.busy} onPress={newMeasurement} /> : null}
       <ErrorNotice message={mediaError} retry={() => void app.refresh()} />
       {pickable.length > 0 && <><Label>부위별 비교</Label><Text style={s.subtitle}>{priorityHeadline(result.overall?.priority_parts, result.parts)}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{pickable.map(p => <Pressable key={p.class_name} accessibilityRole="button" accessibilityState={{ selected: selected === p.class_name }} onPress={() => setSelected(p.class_name)} style={{ minHeight: 48, justifyContent: "center", paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: selected === p.class_name ? colors.accent : colors.surface, borderWidth: 1, borderColor: colors.line }}><Text style={{ color: selected === p.class_name ? colors.onAccent : colors.ink, fontWeight: '600' }}>{partName(p)}</Text></Pressable>)}</ScrollView></>}

@@ -89,3 +89,14 @@ test('[R4] a local original whose crop failed is not in map coordinates: no over
   assert.equal(overlayAligned({ source: 'local', crop: true, cropApplied: true }), true);
   assert.equal(overlayAligned({ source: 'local', crop: true, cropApplied: false }), false);
 });
+test('[re-upload] clearing the overlay cache after a photo replacement fetches the map again', async () => {
+  const { clearLabelMapCache } = await import('./seg-mask.ts');
+  let calls = 0;
+  const fetcher = async () => { calls++; const bytes = png(W, H, PIXELS); return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer; };
+  await loadLabelMap('https://storage/map-replace.png', fetcher);
+  await loadLabelMap('https://storage/map-replace.png', fetcher);
+  assert.equal(calls, 1, 'cached');
+  clearLabelMapCache();
+  await loadLabelMap('https://storage/map-replace.png', fetcher);
+  assert.equal(calls, 2, 'the old decoded map is gone');
+});

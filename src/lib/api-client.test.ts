@@ -499,3 +499,15 @@ test('[23] without a local draft, a quick analysis is restored as quick', async 
   const notUploaded = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: false } } } as never;
   assert.equal((await restoreDraft(noJobs, notUploaded, null)).modeUnknown, undefined, 'photos still to come: the mode is set on upload');
 });
+test('[re-upload] replacing only the current photo posts only photos/user', async () => {
+  const OriginalFormData = globalThis.FormData;
+  class NativeFormData { fields = new Map(); append(key: string, value: unknown) { this.fields.set(key, value); } }
+  globalThis.FormData = NativeFormData as unknown as typeof FormData;
+  try {
+    const paths: string[] = [];
+    const api = client(path => { paths.push(path); return json({ photo_id: 'p' }, 201); });
+    const photo = { uri: 'file:///local.jpg', width: 100, height: 120, landmarks: [], basis: 'TORSO' as const, area: .4, source: 'UPLOAD' as const };
+    await api.photos('s', photo, photo, { pose_similarity: 90, framing_score: 1, facing_delta: 0, oks: .9 }, 'full', { auth_mode: 'bearer', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 }, undefined, ['user']);
+    assert.deepEqual(paths, ['/api/v1/sessions/s/photos/user']);
+  } finally { globalThis.FormData = OriginalFormData; }
+});
