@@ -5,6 +5,7 @@ import type { User } from '../../shared/contracts';
 export type StartResult<C> =
   | { kind: 'signedOut' }
   | { kind: 'stale' } // a sign-out arrived while starting; the sign-out handler already owns the state
+  | { kind: 'unavailable'; error: unknown } // login state unknown: show the error, restore nothing, keep tokens
   | { kind: 'signedIn'; cache: C; user: User | null; error: unknown };
 
 /**
@@ -15,6 +16,7 @@ export async function startSession<C>(deps: { restore(): Promise<RestoredSession
   const start = deps.epoch();
   const restored = await deps.restore();
   if (restored.status === 'signedOut') return deps.epoch() === start ? { kind: 'signedOut' } : { kind: 'stale' };
+  if (restored.status === 'unavailable') return { kind: 'unavailable', error: restored.error };
   const cache = await deps.loadCache();
   if (deps.epoch() !== start) return { kind: 'stale' };
   const stillSignedIn = await deps.hasSession();

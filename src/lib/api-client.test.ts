@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, NetworkError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
+import { ApiError, NetworkError, StorageError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
 import { LOGOUT_FAILED, logoutOrKeep, overlayRetryToken, startSession } from './auth-flows.ts';
 import { analysisFinished, loadRoutineVersions, completionState, findAppliedRevision, restoreDraft } from './workflows.ts';
 
@@ -371,17 +371,73 @@ test('[6] overlay image retries once with a renewed token, then gives up', async
   assert.equal(await overlayRetryToken('old', 0, async () => { throw new Error('offline'); }), null);
 });
 test('[7] retry_after_sec above 30s fails immediately and keeps tokens; up to 30s is waited exactly', async () => {
-  const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const waited: number[] = []; let refreshes = 0;
+  const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const waited: number[] = []; let refreshes = 0; let clock = NOW;
   const api = authClient(tokens, path => {
     if (path !== '/api/v1/auth/refresh') return json(loginBody(2).user);
     refreshes++;
     return refreshes === 1 ? json({ error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후', detail: { retry_after_sec: 60 } } }, 429)
       : refreshes === 2 ? json({ error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후', detail: { retry_after_sec: 30 } } }, 429) : json(loginBody(2));
-  }, { wait: async (ms: number) => { waited.push(ms); } });
+  }, { wait: async (ms: number) => { waited.push(ms); }, now: () => clock });
   await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
   assert.equal(refreshes, 1); assert.deepEqual(waited, []);
   assert.deepEqual(tokens.value, { ...signedIn(), expires_at: later(-10), pending_request_id: 'request-1' });
+  // [C] Calls before retry_after_sec elapses return the same 429 without touching /auth/refresh.
+  for (let i = 0; i < 3; i++) await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
+  clock = NOW + 59_000;
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
+  assert.equal(refreshes, 1);
+  clock = NOW + 60_000;
   await api.me();
   assert.deepEqual(waited, [30_000]);
+  assert.equal(refreshes, 3);
   assert.equal(tokens.value?.access_token, 'access-2');
+});
+test('[A] a failed request_id write is not sent and the next refresh persists it first', async () => {
+  const value: { current: AuthTokens | null } = { current: { ...signedIn(), expires_at: later(-10) } }; let failWrites = 1; const sent: unknown[] = [];
+  const tokens: SecretStore<AuthTokens> = { get: async () => value.current, clear: async () => { value.current = null; },
+    set: async next => { if (failWrites > 0) { failWrites--; throw new Error('keystore busy'); } value.current = next; } };
+  const api = createApi({ baseUrl: 'http://test/api/v1', tokens, now: () => NOW, wait: async () => {}, uuid: (() => { let n = 0; return () => `request-${++n}`; })(),
+    fetch: async (url, init = {}) => { const path = new URL(String(url)).pathname; if (path === '/api/v1/auth/refresh') { sent.push(JSON.parse(init.body as string)); assert.equal(value.current?.pending_request_id, (sent.at(-1) as { request_id: string }).request_id, 'request_id is on disk before sending'); return json(loginBody(2)); } return json(loginBody(2).user); } });
+  await assert.rejects(api.me(), (e: unknown) => e instanceof StorageError);
+  assert.deepEqual(sent, [], 'nothing sent while the request_id is not persisted');
+  assert.equal(value.current?.pending_request_id, null);
+  await api.me();
+  assert.deepEqual(sent, [{ refresh_token: 'refresh-1', request_id: 'request-2' }]);
+  assert.equal(value.current?.access_token, 'access-2');
+});
+test('[A] a failed write of the refreshed pair keeps the persisted request_id for an identical retry', async () => {
+  const value: { current: AuthTokens | null } = { current: { ...signedIn(), expires_at: later(-10) } }; const sent: unknown[] = [];
+  const tokens: SecretStore<AuthTokens> = { get: async () => value.current, clear: async () => { value.current = null; },
+    set: async next => { if (next.access_token === 'access-2' && sent.length === 1) throw new Error('keystore busy'); value.current = next; } };
+  const api = createApi({ baseUrl: 'http://test/api/v1', tokens, now: () => NOW, wait: async () => {}, uuid: (() => { let n = 0; return () => `request-${++n}`; })(),
+    fetch: async (url, init = {}) => { const path = new URL(String(url)).pathname; if (path === '/api/v1/auth/refresh') { sent.push(JSON.parse(init.body as string)); return json(loginBody(2)); } return json(loginBody(2).user); } });
+  await assert.rejects(api.me(), (e: unknown) => e instanceof StorageError);
+  await api.me();
+  assert.deepEqual(sent, [{ refresh_token: 'refresh-1', request_id: 'request-1' }, { refresh_token: 'refresh-1', request_id: 'request-1' }]);
+  assert.equal(value.current?.access_token, 'access-2');
+});
+test('[A] if secure storage cannot delete the tokens, logout still ends the local session', async () => {
+  const value: { current: AuthTokens | null } = { current: signedIn() }; const pendingLogout = memory<string[]>();
+  const tokens: SecretStore<AuthTokens> = { get: async () => value.current, set: async next => { value.current = next; }, clear: async () => { throw new Error('keystore'); } };
+  const api = createApi({ baseUrl: 'http://test/api/v1', tokens, pendingLogout, now: () => NOW, wait: async () => {}, fetch: async () => { throw new TypeError('offline'); } });
+  assert.equal(await logoutOrKeep(api.auth.logout), 'pending');
+  assert.equal(await api.auth.hasSession(), false);
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.code === 'NOT_SIGNED_IN');
+  // The undeleted token is in the logout queue, so the next app start treats it as an interrupted logout.
+  const restarted = createApi({ baseUrl: 'http://test/api/v1', tokens: memory(value.current), pendingLogout, now: () => NOW, wait: async () => {}, fetch: async () => { throw new TypeError('offline'); } });
+  assert.deepEqual(await restarted.restoreSession(), { status: 'signedOut' });
+});
+test('[B] unreadable secure storage at start restores nothing and keeps the tokens', async () => {
+  const tokens = memory(signedIn()); const calls: string[] = [];
+  const pendingLogout: SecretStore<string[]> = { get: async () => { throw new Error('keystore locked'); }, set: async () => {}, clear: async () => {} };
+  const api = authClient(tokens, path => { calls.push(path); return json(loginBody(1).user); }, { pendingLogout });
+  const restored = await api.restoreSession();
+  assert.equal(restored.status, 'unavailable');
+  assert.equal(tokens.value?.refresh_token, 'refresh-1');
+  assert.equal(calls.filter(p => p !== '/api/v1/auth/logout').length, 0, 'no /users/me or /auth/refresh');
+  const started = await startSession({ restore: async () => restored, loadCache: async () => { throw new Error('cache must not load'); }, hasSession: async () => true, epoch: () => 0 });
+  assert.equal(started.kind, 'unavailable');
+  // Token store unreadable is handled the same way.
+  const broken = createApi({ baseUrl: 'http://test/api/v1', tokens: { get: async () => { throw new Error('keystore'); }, set: async () => {}, clear: async () => {} }, now: () => NOW, fetch: async () => json({}) });
+  assert.equal((await broken.restoreSession()).status, 'unavailable');
 });

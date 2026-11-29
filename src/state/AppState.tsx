@@ -55,6 +55,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       });
       if (started.kind === 'signedOut') { await clearUserData(); return; }
       if (started.kind === 'stale') return;
+      // Secure storage unreadable: stay on the login screen with the error; caches and tokens are untouched.
+      if (started.kind === 'unavailable') { setError(errorMessage(started.error)); return; }
       const [saved, history] = started.cache;
       draftRef.current = saved; setDraft(saved); setCoach(history);
       // Offline/429/503 at startup is not a logout: enter with the stored login and retry later.

@@ -1,6 +1,6 @@
 // RE:FIT Bearer session manager. Contract: KingDreamTree-Backend docs/app-auth.md.
 // Platform-independent (no React Native imports) so the refresh rules are tested in Node.
-import { ApiError, NetworkError, networkMessage, toApiError } from './api-error.ts';
+import { ApiError, NetworkError, StorageError, networkMessage, storageMessage, toApiError } from './api-error.ts';
 import type { LoginResponse, User } from '../../shared/contracts';
 
 /** One secure-storage object: the token pair, its expiry and the refresh request awaiting a response. */
@@ -58,6 +58,10 @@ export function createAuth(options: AuthOptions) {
   let loggingOut: Promise<'revoked' | 'pending'> | null = null;
   let revokeQueue: Promise<unknown> = Promise.resolve();
   let writes: Promise<unknown> = Promise.resolve(); // secure-store writes run in order
+  // What the newest generation wants on disk. Differs from `cache` only while its write is in flight.
+  let desired: AuthTokens | null = null;
+  // 429 with retry_after_sec > 30: no refresh request before this time (same error is returned).
+  let retryNotBefore = 0; let retryLater: ApiError | null = null;
   const signedOutListeners = new Set<() => void>();
 
   const notSignedIn = () => new ApiError(401, 'NOT_SIGNED_IN', '로그인이 필요해요.');
@@ -66,7 +70,7 @@ export function createAuth(options: AuthOptions) {
   async function load() {
     if (cache === undefined) {
       const loaded = await store.get();
-      if (cache === undefined) cache = loaded && loaded.access_token && loaded.refresh_token ? loaded : null;
+      if (cache === undefined) { cache = loaded && loaded.access_token && loaded.refresh_token ? loaded : null; desired = cache; }
     }
     return cache;
   }
@@ -75,18 +79,34 @@ export function createAuth(options: AuthOptions) {
     writes = next.catch(() => undefined);
     return next;
   }
-  // Writes whatever session is current when the write runs (used to undo a stale write).
-  const persistCurrent = () => write(() => cache ? store.set(cache) : store.clear());
-  /** Saves `next` only while `gen` is still the current session; a stale refresh never overwrites a newer login or logout. */
+  // Rewrites the newest generation's session when the write runs (used to undo a stale write).
+  const persistCurrent = () => write(() => desired ? store.set(desired) : store.clear());
+  /**
+   * Saves `next` only while `gen` is still the current session; a stale refresh never overwrites a newer login or logout.
+   * The in-memory session changes only after the secure store confirmed the write, so a request_id is never
+   * sent before it is persisted. On failure the previous session stays and the error is thrown.
+   */
   async function save(gen: number, next: AuthTokens) {
     if (gen !== generation) throw notSignedIn();
+    desired = next;
+    try { await write(() => store.set(next)); }
+    catch {
+      if (gen === generation && desired === next) desired = cache ?? null;
+      throw new StorageError(storageMessage);
+    }
+    if (gen !== generation) { await persistCurrent().catch(() => undefined); throw notSignedIn(); }
     cache = next;
-    await write(() => store.set(next));
-    if (gen !== generation) { await persistCurrent(); throw notSignedIn(); }
   }
   /** Starts a new session generation: in-flight refreshes of the old one can no longer save or sign out. */
-  function nextGeneration() { generation++; refreshing = null; }
-  async function clear() { nextGeneration(); cache = null; await write(() => store.clear()); }
+  function nextGeneration() { generation++; refreshing = null; retryNotBefore = 0; retryLater = null; }
+  /**
+   * Ends the local session. This always succeeds in memory (API and UI agree: signed out). If the secure store
+   * cannot delete the tokens it returns false; a later start removes them (interrupted logout) or the server rejects them.
+   */
+  async function clear(): Promise<boolean> {
+    nextGeneration(); cache = null; desired = null;
+    try { await write(() => store.clear()); return true; } catch { return false; }
+  }
 
   async function post(path: string, body: unknown): Promise<Response> {
     const controller = new AbortController();
@@ -133,6 +153,11 @@ export function createAuth(options: AuthOptions) {
         failure = error;
       }
       const delay = retryDelay(failure instanceof ApiError ? failure : null, attempt);
+      if (delay === null && failure instanceof ApiError) {
+        // Server asked for a long pause: remember it so following calls do not hit /auth/refresh again early.
+        retryNotBefore = now() + Number((failure.detail as { retry_after_sec: number }).retry_after_sec) * 1000;
+        retryLater = failure;
+      }
       if (attempt >= attempts || delay === null) throw failure;
       await wait(delay);
       if (gen !== generation) throw notSignedIn();
@@ -141,6 +166,7 @@ export function createAuth(options: AuthOptions) {
 
   async function runRefresh(): Promise<AuthTokens> {
     const gen = generation;
+    if (retryLater && now() < retryNotBefore) throw retryLater;
     let current = await load();
     if (!current) throw notSignedIn();
     // A recovered pair can already be expired (expires_in=0): refresh again with the new refresh_token.

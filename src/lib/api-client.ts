@@ -1,17 +1,19 @@
 import { poll } from './async.ts';
-import { ApiError, NetworkError, networkMessage, toApiError } from './api-error.ts';
+import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from './api-error.ts';
 import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
   SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse } from '../../shared/contracts';
 
-export { ApiError, NetworkError } from './api-error.ts';
+export { ApiError, NetworkError, StorageError } from './api-error.ts';
 export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
 export type MobileConfig = { auth_mode: 'demo' | 'bearer'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
 export type PhotoFile = { uri: string; width: number; height: number };
 export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' };
 export type Completion = { month_routine_id: string; day_order: number; cycle_no: number; feedback_text?: null };
-export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown };
+export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown }
+  // Secure storage could not be read, so an interrupted logout cannot be ruled out: nothing is restored, tokens are kept.
+  | { status: 'unavailable'; error: unknown };
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '잠시 후 다시 시도해주세요.';
 
 export type ClientOptions = {
@@ -47,7 +49,7 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
       return response.status === 204 ? undefined as T : await response.json() as T;
     }
   } catch (error) {
-    if (error instanceof ApiError || error instanceof NetworkError) throw error;
+    if (error instanceof ApiError || error instanceof NetworkError || error instanceof StorageError) throw error;
     if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
     throw new NetworkError(networkMessage);
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
@@ -61,9 +63,11 @@ function appendFile(form: FormData, key: string, file: PhotoFile) {
 const me = (signal?: AbortSignal) => request<User>('/users/me', {}, signal);
 /** App start: restore stored tokens, refresh if needed, then confirm with GET /users/me. */
 async function restoreSession(timeoutMs = 15_000): Promise<RestoredSession> {
-  const interrupted = await auth.finishInterruptedLogout().catch(() => false);
+  let interrupted: boolean; let stored: boolean;
+  try { interrupted = await auth.finishInterruptedLogout(); stored = interrupted ? false : await auth.hasSession(); }
+  catch { return { status: 'unavailable', error: new Error('로그인 정보를 확인하지 못했어요. 앱을 다시 실행해주세요.') }; }
   void auth.retryPendingLogout(); // only after the interrupted-logout check above
-  if (interrupted || !(await auth.hasSession())) return { status: 'signedOut' };
+  if (interrupted || !stored) return { status: 'signedOut' };
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<RestoredSession>(resolve => { timer = setTimeout(() => { controller.abort(); resolve({ status: 'unverified', error: new NetworkError('연결 시간이 초과됐어요. 로그인 정보는 유지돼요.') }); }, timeoutMs); });
