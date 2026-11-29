@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text, illustrations } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text, illustrations, radius } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { choosePhotos, comparePhotos, inspectPhoto, photoExists } from '../lib/photos';
@@ -55,9 +55,9 @@ export default function IntakeScreen() {
     <Label>{isRef ? 'STEP 01 · 레퍼런스' : 'STEP 02 · 현재 사진'}</Label>
     <Title sub={isRef ? '원하는 체형의 사진을 선택해주세요. 한 사람의 어깨부터 다리까지 보이면 좋아요.' : '레퍼런스와 비슷한 방향·자세의 사진을 선택해주세요. 촬영 후 자세를 확인해드려요.'}>{isRef ? '어떤 모습에\n가까워지고 싶나요?' : '지금의 나를\n담아주세요.'}</Title>
     {isRef && <Card style={{ borderColor: '#FFE250' }}><Text style={{ color: colors.ink, fontWeight: '700' }}>레퍼런스 주의 사항</Text><Body muted style={{ fontSize: 13 }}>레퍼런스 사진에 나온 부위에 대해서만 루틴을 만들어요. 원하는 부위가 모두 보이는 사진으로 신중하게 골라주세요.</Body>{['배경과 인물이 잘 구분되는 사진을 권장해요.', '저해상도 이미지는 분석 정확도가 낮아질 수 있어요.', '여러 명이 함께 나온 사진은 피해주세요.'].map(text => <Body key={text} muted style={{ fontSize: 12 }}>• {text}</Body>)}</Card>}
-    {!isRef && app.draft?.reference && <Row><Image source={{ uri: app.draft.reference.uri }} style={{ width: 52, height: 64, borderRadius: 10 }} resizeMode="cover" /><View style={{ flex: 1 }}><Body>이 자세와 비슷하게 맞춰주세요</Body><Body muted style={{ fontSize: 12 }}>레퍼런스에 나온 부위가 잘 보이도록 맞춰주세요</Body></View></Row>}
+    {!isRef && app.draft?.reference && <Row><Image source={{ uri: app.draft.reference.uri }} style={{ width: 52, height: 64, borderRadius: radius.sm }} resizeMode="cover" /><View style={{ flex: 1 }}><Body>이 자세와 비슷하게 맞춰주세요</Body><Body muted style={{ fontSize: 12 }}>레퍼런스에 나온 부위가 잘 보이도록 맞춰주세요</Body></View></Row>}
     <Card style={{ padding: 12 }}>
-      {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333' }} resizeMode="contain" /> : <View style={{ aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333', alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ fontSize: 54, color: '#B0B0B0' }}>＋</Text><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted>밝은 곳에서 원하는 부위가 잘 보이도록</Body></View>}
+      {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: '#333333' }} resizeMode="contain" /> : <View style={{ aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: '#333333', alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ fontSize: 54, color: '#B0B0B0' }}>＋</Text><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted>밝은 곳에서 원하는 부위가 잘 보이도록</Body></View>}
       <Button secondary title={photo ? '다른 사진 선택' : '앨범에서 사진 선택'} icon="images-outline" disabled={task.busy} onPress={pick} />
     </Card>
     {!isRef && passed && score != null && <Card style={{ borderColor: colors.accent }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진이 등록됐어요</Text><Body>자세 일치도 {poseScoreText(score)}</Body><Body muted style={{ fontSize: 12 }}>다른 사진으로 바꾸려면 사진을 다시 선택해주세요.</Body></Card>}

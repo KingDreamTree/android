@@ -4,9 +4,9 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Re
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970', success: '#6FD39A', info: '#7CC4F2' };
+export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970', success: '#6FD39A', info: '#7CC4F2', successSurface: '#243A2D', warningSurface: '#3A2E1C', dangerSurface: '#382A29' };
 /** Corner radius scale (chips/inputs → cards → pills). */
-export const radius = { sm: 10, md: 14, lg: 16, xl: 20, pill: 24 } as const;
+export const radius = { xs: 8, sm: 12, md: 14, lg: 16, xl: 20, pill: 24 } as const;
 /** Bundled fonts (assets/fonts, loaded in App.tsx). Android does not synthesize weights for custom fonts, so each weight is its own family. */
 export const fonts = { regular: 'Pretendard-Regular', semibold: 'Pretendard-SemiBold', bold: 'Pretendard-Bold', brand: 'GongGothic-Bold' } as const;
 export const fontAssets = {
@@ -102,18 +102,18 @@ export const s = StyleSheet.create({
   subtitle: { fontSize: 18, fontWeight: '600', lineHeight: 27, color: colors.ink },
   body: { fontSize: 15, lineHeight: 24, color: colors.ink },
   label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.accent },
-  card: { padding: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 16 },
+  card: { padding: 18, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 16 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  badge: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 6, paddingVertical: 5, paddingHorizontal: 8 },
-  button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
+  badge: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: radius.xs, paddingVertical: 5, paddingHorizontal: 8 },
+  button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: radius.sm, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
   buttonText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: colors.onAccent, flexShrink: 1, textAlign: 'center' },
   secondary: { backgroundColor: colors.raised },
-  error: { padding: 16, borderRadius: 16, backgroundColor: '#382A29', borderWidth: 1, borderColor: '#67413E' },
-  emptyIcon: { backgroundColor: colors.raised, borderRadius: 14, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 4, backgroundColor: colors.raised, borderRadius: 8, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 8, backgroundColor: colors.accent },
+  error: { padding: 16, borderRadius: radius.lg, backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: '#67413E' },
+  emptyIcon: { backgroundColor: colors.raised, borderRadius: radius.md, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 4, backgroundColor: colors.raised, borderRadius: radius.xs, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.xs, backgroundColor: colors.accent },
   footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
   footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
   fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  input: { fontFamily: 'Pretendard-Regular', minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: 10, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
+  input: { fontFamily: 'Pretendard-Regular', minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: radius.sm, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
 });

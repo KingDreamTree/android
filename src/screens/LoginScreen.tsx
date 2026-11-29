@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Body, ErrorNotice, Screen, Wordmark, colors, Text, illustrations } from '../components/ui';
+import { Body, ErrorNotice, Screen, Wordmark, colors, Text, illustrations, radius } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
 import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';
@@ -23,14 +23,14 @@ export default function LoginScreen() {
     </View>
     <Image source={illustrations.onboardingHero} resizeMode="contain" style={{ width: '100%', height: Math.min(250, Math.max(160, height * 0.25)), marginVertical: 4 }} />
     <View style={styles.steps}>{['체형 비교', '맞춤 루틴', '운동 피드백'].map((label, index) => <View key={label} style={{ flex: 1, gap: 8 }}><Text style={{ color: colors.accent, fontSize: 12 }}>0{index + 1}</Text><Text style={{ color: colors.ink, fontSize: 13 }}>{label}</Text></View>)}</View>
-    {notice && !task.error && <View accessibilityRole="alert" style={{ padding: 16, borderRadius: 16, backgroundColor: '#2A3A2F', borderWidth: 1, borderColor: '#3F6B4E' }}><Text style={{ color: colors.success, lineHeight: 22 }}>{notice}</Text></View>}
+    {notice && !task.error && <View accessibilityRole="alert" style={{ padding: 16, borderRadius: radius.lg, backgroundColor: colors.successSurface, borderWidth: 1, borderColor: colors.success }}><Text style={{ color: colors.success, lineHeight: 22 }}>{notice}</Text></View>}
     <ErrorNotice message={task.error ?? error} />
   </Screen>;
 }
 const styles = StyleSheet.create({
   headline: { fontSize: 30, lineHeight: 42, fontWeight: '700', color: colors.ink, letterSpacing: -1 },
   steps: { flexDirection: 'row', paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
-  kakao: { backgroundColor: '#FEE500', borderRadius: 12, minHeight: 52, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
+  kakao: { backgroundColor: '#FEE500', borderRadius: radius.sm, minHeight: 52, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
   kakaoText: { color: 'rgba(0, 0, 0, 0.85)', fontSize: 15, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 11, textAlign: 'center', lineHeight: 17 },
 });
