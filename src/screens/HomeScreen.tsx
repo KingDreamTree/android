@@ -15,11 +15,6 @@ export default function HomeScreen() {
   });
   const newAnalysis = () => app.session ? Alert.alert('새 분석을 시작할까요?', '현재 분석을 보관하고 새 사진으로 시작합니다.', [{ text: '취소', style: 'cancel' }, { text: '새로 시작', onPress: () => start(true) }]) : start();
   const progress = app.routine?.progress;
-  const sample = () => {
-    const load = () => void task.run(async () => { await app.loadSample(); nav.navigate('Main', { screen: 'Analysis' }); });
-    if (app.session) Alert.alert('샘플 분석을 열까요?', '현재 분석을 보관하고 예시 데이터로 새 분석을 만듭니다.', [{ text: '취소', style: 'cancel' }, { text: '샘플 열기', onPress: load }]);
-    else load();
-  };
   const day = app.routine?.days.find(d => d.day_order === progress?.next_day_order);
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
     <Row style={{ minHeight: 48 }}><Wordmark /><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel="나의 기록" onPress={() => nav.navigate('History')} style={{ padding: 10 }}><Ionicons name="time-outline" size={22} color={colors.ink} /></Pressable></Row>
@@ -34,7 +29,6 @@ export default function HomeScreen() {
       <Row style={{ alignItems: 'center' }}><View style={{ flex: 1, gap: 10 }}><Badge>01 · 체형 비교</Badge><Text style={s.subtitle}>현재와 목표를{ '\n' }나란히 확인하세요</Text><Body muted style={{ fontSize: 13 }}>사진 등록 → 분석 → 루틴</Body></View><Image source={require('../../assets/routine-figure.png')} style={{ width: 100, height: 135 }} resizeMode="contain" /></Row>
       <Button title={app.analysis ? '분석 결과 확인' : app.session ? '분석 이어하기' : '체형 분석 시작'} busy={task.busy} onPress={() => app.analysis ? nav.navigate('Main', { screen: 'Analysis' }) : start()} />
     </Card>}
-    {app.config?.local_demo && !app.analysis && <Pressable accessibilityRole="button" disabled={task.busy} onPress={sample} style={{ paddingVertical: 12, gap: 8 }}><Row><Ionicons name="play-circle-outline" size={22} color={colors.accent} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15, fontWeight: '600' }}>샘플로 먼저 둘러보기</Text><Ionicons name="arrow-forward" size={18} color={colors.accent} /></Row><Body muted style={{ fontSize: 12 }}>사진 없이 분석 결과부터 운동 기록까지 체험하세요.</Body></Pressable>}
     <View style={{ gap: 6 }}><Row><Text style={[s.subtitle, { flex: 1 }]}>나의 활동</Text><Text style={{ fontSize: 12, color: colors.muted }}>RE:FIT</Text></Row>
       {[
         { icon: 'scan-outline' as const, title: '체형 비교 분석', detail: app.analysis ? '부위별 결과 확인' : '분석 전', onPress: () => app.analysis ? nav.navigate('Main', { screen: 'Analysis' }) : start() },

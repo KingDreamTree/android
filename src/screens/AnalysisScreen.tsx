@@ -6,16 +6,15 @@ import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { API_URL, api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
-import { identity } from '../lib/storage';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 
 function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind }: { sessionId: string; kind: 'reference' | 'user'; title: string; info?: SegmentationInfo | null; local?: LocalPhoto; fallback?: string; selected: string | null }) {
   const [source, setSource] = useState<string | undefined>(info?.photo_url || fallback || local?.uri);
   const retried = useRef(false); const [photoFailed, setPhotoFailed] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null); const [overlayFailed, setOverlayFailed] = useState(false);
+  const [token, setToken] = useState<string | null>(null); const [overlayFailed, setOverlayFailed] = useState(false);
   useEffect(() => { let alive = true; setOverlayFailed(false); setPhotoFailed(false); retried.current = false;
-    void identity.get().then(id => { if (alive) setUserId(id); });
+    void api.auth.accessToken().then(value => { if (alive) setToken(value); }, () => undefined);
     void (async () => {
       if (info?.photo_url || fallback) { setSource(info?.photo_url || fallback); return; }
       const crop = info?.crop_box;
@@ -44,7 +43,7 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
   };
   return <View style={{ flex: 1, gap: 8 }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{title}</Text><View style={{ width: '100%', aspectRatio: info ? info.map_width / info.map_height : 3 / 4, borderRadius: 14, overflow: 'hidden', backgroundColor: '#333333' }}>
     {source ? <Image onError={() => void refreshImage()} source={{ uri: source }} accessibilityLabel={title} resizeMode="contain" style={{ width: '100%', height: '100%' }} /> : <View style={{ padding: 12, flex: 1, justifyContent: 'center' }}><Body muted style={{ fontSize: 12 }}>이 기기에 원본이 없어요.</Body></View>}
-    {info && userId && source && valid && !overlayFailed && <Image key={selected} pointerEvents="none" onError={() => setOverlayFailed(true)} source={{ uri: `${API_URL}/photos/${info.photo_id}/segmentation/overlay?class_name=${encodeURIComponent(selected!)}`, headers: { 'X-User-Id': userId } }} resizeMode="contain" style={{ position: 'absolute', width: '100%', height: '100%' }} />}
+    {info && token && source && valid && !overlayFailed && <Image key={selected} pointerEvents="none" onError={() => setOverlayFailed(true)} source={{ uri: `${API_URL}/photos/${info.photo_id}/segmentation/overlay?class_name=${encodeURIComponent(selected!)}`, headers: { Authorization: `Bearer ${token}` } }} resizeMode="contain" style={{ position: 'absolute', width: '100%', height: '100%' }} />}
     {overlayFailed && info && entry && source && <Svg pointerEvents="none" viewBox={`0 0 ${info.map_width} ${info.map_height}`} style={{ position: 'absolute', width: '100%', height: '100%' }}><Rect x={entry.bbox.x} y={entry.bbox.y} width={entry.bbox.w} height={entry.bbox.h} fill="transparent" stroke={entry.color_hex || colors.accent} strokeWidth={3} strokeDasharray="8 4" /></Svg>}
   </View>{photoFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{overlayFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
 }

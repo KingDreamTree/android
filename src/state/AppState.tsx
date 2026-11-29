@@ -2,18 +2,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState as NativeAppState } from 'react-native';
 import { api, ApiError, errorMessage, type LocalPhoto, type MobileConfig } from '../lib/api';
-import { storage, identity } from '../lib/storage';
+import { storage, removeLegacyGuest } from '../lib/storage';
+import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
 import { restoreDraft } from '../lib/workflows';
 import { clearPhotos, removePhoto } from '../lib/photos';
-import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse } from '../../shared/contracts';
+import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse, User } from '../../shared/contracts';
 
 export type Draft = { sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
 type State = {
-  ready: boolean; signedIn: boolean; busy: boolean; error: string | null;
+  ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
   analysis: AnalysisResult | null; routine: RoutineDetail | null; today: TodayRoutine | null; coach: CoachChatResponse | null;
   login(): Promise<void>; logout(): Promise<void>; deleteAccount(): Promise<void>;
-  loadSample(): Promise<void>;
   refresh(): Promise<void>; begin(fresh?: boolean): Promise<Draft>;
   updateDraft(patch: Partial<Draft>): Promise<void>; setPhoto(kind: 'reference' | 'user', photo: LocalPhoto): Promise<void>;
   saveCoach(value: CoachChatResponse | null): Promise<void>;
@@ -23,6 +23,7 @@ export const useApp = () => { const value = useContext(Context); if (!value) thr
 
 export function AppProvider({ children }: React.PropsWithChildren) {
   const [ready, setReady] = useState(false); const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<MobileConfig | null>(null);
   const [session, setSession] = useState<ActiveSession | null>(null);
@@ -33,13 +34,33 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const [coach, setCoach] = useState<CoachChatResponse | null>(null);
   const refreshing = useRef<Promise<void> | null>(null); const epoch = useRef(0);
 
+  // Per-account caches. Cleared on logout, account deletion and an expired login.
+  const clearUserData = useCallback(async () => {
+    epoch.current++;
+    setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setToday(null); setUser(null); setBusy(false);
+    await Promise.allSettled([clearPhotos(), ...['draft', 'coach', 'pendingCompletion', 'pendingCoachApply'].map(storage.remove)]);
+  }, []);
+
   useEffect(() => { void (async () => {
     try {
-      const [loggedIn, saved, history] = await Promise.all([storage.get<boolean>('signedIn'), storage.get<Draft>('draft'), storage.get<CoachChatResponse>('coach')]);
-      draftRef.current = saved; setDraft(saved); setCoach(history); setSignedIn(Boolean(loggedIn));
+      await removeLegacyGuest().catch(() => undefined);
+      // Restore the stored token pair (refreshing if needed) and confirm it with GET /users/me.
+      const restored = await api.restoreSession();
+      if (restored.status === 'signedOut') { await clearUserData(); return; }
+      const [saved, history] = await Promise.all([storage.get<Draft>('draft'), storage.get<CoachChatResponse>('coach')]);
+      draftRef.current = saved; setDraft(saved); setCoach(history);
+      // Offline/429/503 at startup is not a logout: enter with the stored login and retry later.
+      if (restored.status === 'signedIn') setUser(restored.user); else setError(errorMessage(restored.error));
+      setSignedIn(true);
     } catch (err) { setError(errorMessage(err)); }
     finally { setReady(true); }
-  })(); }, []);
+  })(); }, [clearUserData]);
+
+  // /auth/refresh answered 401 INVALID_REFRESH_TOKEN: tokens are already gone, ask for Kakao login again.
+  useEffect(() => api.auth.onSignedOut(() => {
+    setSignedIn(false); setError('로그인이 만료됐어요. 카카오로 다시 로그인해주세요.');
+    void clearUserData(); void kakaoLogout();
+  }), [clearUserData]);
 
   const refresh = useCallback(async () => {
     if (refreshing.current) return refreshing.current;
@@ -47,8 +68,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     const work = (async () => {
       setBusy(true); setError(null);
       try {
-        const [, capabilities] = await Promise.all([api.ensureUser(), api.config()]);
-        const active = await api.active();
+        const [capabilities, active] = await Promise.all([api.config(), api.active()]);
         if (generation !== epoch.current) return;
         setConfig(capabilities); setSession(active);
         if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
@@ -86,27 +106,25 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await storage.set('draft', next); draftRef.current = next; setDraft(next);
   };
   const saveCoach = async (value: CoachChatResponse | null) => { await storage.set('coach', value); setCoach(value); };
-  const login = async () => { await storage.set('signedIn', true); setSignedIn(true); };
-  const loadSample = async () => {
-    await api.ensureUser();
-    const created = await api.sample();
-    await clearPhotos(); await storage.remove('pendingCompletion'); await storage.remove('pendingCoachApply'); await saveCoach(null);
-    draftRef.current = null;
-    await updateDraft({ sessionId: created.session_id, mode: 'quick', started: true });
-    await refresh();
+  const login = async () => {
+    const kakaoToken = await kakaoAccessToken();
+    const me = await api.auth.login(kakaoToken);
+    await clearUserData();
+    setUser(me); setError(null); setSignedIn(true);
   };
   const logout = async () => {
-    epoch.current++; await storage.set('signedIn', false); setSignedIn(false); setBusy(false);
-    // Keep this device's guest ID: another demo login resumes the same account.
+    // POST /auth/logout, then local cleanup even if the server is unreachable (the revoke is retried later).
+    await api.auth.logout().catch(() => api.auth.clear());
+    await clearUserData(); setSignedIn(false); setError(null);
+    await kakaoLogout();
   };
   const deleteAccount = async () => {
-    await api.deleteUser(); epoch.current++;
-    await identity.clear(); await clearPhotos();
-    await Promise.all(['draft', 'coach', 'pendingCompletion', 'pendingCoachApply', 'signedIn'].map(storage.remove));
-    setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setToday(null); setSignedIn(false);
+    await api.deleteUser();
+    await clearUserData(); setSignedIn(false); setError(null);
+    await kakaoLogout();
   };
   const begin = async (fresh = false) => {
-    await api.ensureUser(); const capabilities = await api.config(); setConfig(capabilities);
+    const capabilities = await api.config(); setConfig(capabilities);
     const active = await api.active();
     if (active && !fresh) {
       setSession(active);
@@ -131,5 +149,5 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ ready, signedIn, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, loadSample, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }
