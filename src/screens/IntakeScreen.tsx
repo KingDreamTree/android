@@ -51,12 +51,11 @@ export default function IntakeScreen() {
     {!isRef && app.draft?.reference && <Row><Image source={{ uri: app.draft.reference.uri }} style={{ width: 52, height: 64, borderRadius: 10 }} resizeMode="cover" /><View style={{ flex: 1 }}><Body>이 자세와 비슷하게 맞춰주세요</Body><Body muted style={{ fontSize: 12 }}>레퍼런스에 나온 부위가 잘 보이도록 맞춰주세요</Body></View></Row>}
     <Card style={{ padding: 12 }}>
       {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333' }} resizeMode="contain" /> : <View style={{ aspectRatio: 3 / 4, borderRadius: 16, backgroundColor: '#333333', alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ fontSize: 54, color: '#B0B0B0' }}>＋</Text><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted>밝은 곳에서 원하는 부위가 잘 보이도록</Body></View>}
-      <Row><View style={{ flex: 1 }}><Button secondary title="사진 선택" icon="images-outline" disabled={task.busy} onPress={pick} /></View><View style={{ flex: 1 }}><Button secondary title="직접 촬영" icon="camera-outline" disabled={task.busy} onPress={() => nav.navigate('Capture', { kind: step })} /></View></Row>
+      <Button secondary title={photo ? '다른 사진 선택' : '앨범에서 사진 선택'} icon="images-outline" disabled={task.busy} onPress={pick} />
     </Card>
     {!isRef && passed && score != null && <Card style={{ borderColor: colors.accent }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진이 등록됐어요</Text><Body>자세 일치도 {poseScoreText(score)}</Body><Body muted style={{ fontSize: 12 }}>다른 사진으로 바꾸려면 사진을 다시 선택해주세요.</Body></Card>}
     {!isRef && score != null && task.error && !unavailable && <Body muted>자세 일치도 {poseScoreText(score)}</Body>}
     <ErrorNotice message={task.error} retry={unavailable ? next : undefined} />
-    <Body muted style={{ fontSize: 12 }}>몸의 윤곽이 잘 보이는 옷을 입고, 다른 사람이 나오지 않게 촬영해주세요. 자세가 많이 다르면 다시 촬영하도록 안내해요.</Body>
-    {!isRef && <Badge>{app.draft?.mode === 'quick' ? '카메라 사진 · 빠른 비교 (부위별 점수 없음)' : '앨범 사진 · 부위별 정밀 비교'}</Badge>}
+    <Card><Text style={{ color: colors.ink, fontWeight: '700' }}>사진 선택 팁</Text>{['혼자 나온 사진을 골라주세요.', '밝은 조명에서 찍은 사진이 좋아요.', '몸의 윤곽이 보이는 옷을 입은 사진이 정확해요.'].map(text => <Body key={text} muted style={{ fontSize: 13 }}>• {text}</Body>)}</Card>
   </Screen>;
 }

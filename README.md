@@ -160,7 +160,7 @@ npm run test:android
 npm run export:android
 ```
 
-자세 검사와 카메라는 Android 개발 빌드에서 확인합니다. 브라우저 미리보기(`npm run web`)는
+자세 검사는 Android 개발 빌드에서 확인합니다. 사진은 앨범 업로드만 지원합니다(실시간·직접 촬영 없음, CAMERA 권한 없음). 브라우저 미리보기(`npm run web`)는
 샘플 경로의 UI 확인용이며, 브라우저에서는 API 주소를 `http://127.0.0.1:8000/api/v1`로 설정합니다.
 
 ## GitHub 저장소

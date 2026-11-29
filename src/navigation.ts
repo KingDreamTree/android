@@ -4,7 +4,6 @@ export type MainTabParams = { Home: undefined; Analysis: undefined; Routine: und
 export type RootStackParams = {
   Main: NavigatorScreenParams<MainTabParams> | undefined;
   Intake: undefined;
-  Capture: { kind: 'reference' | 'user' };
   Inbody: undefined;
   Analyze: { force?: boolean } | undefined;
   RoutineSetup: undefined;

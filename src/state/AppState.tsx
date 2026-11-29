@@ -166,7 +166,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const setPhoto = async (kind: 'reference' | 'user', photo: LocalPhoto) => {
     const previous = draftRef.current;
     await updateDraft({ [kind]: photo, uploaded: false, started: false, modeUnknown: false,
-      ...(kind === 'reference' ? { user: undefined } : { mode: photo.source === 'CAPTURE' ? 'quick' : 'full' }) });
+      // Photo upload only (no live capture): a new analysis is always the full pipeline.
+      ...(kind === 'reference' ? { user: undefined } : { mode: 'full' }) });
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
