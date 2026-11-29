@@ -62,6 +62,16 @@ export function ErrorNotice({ message, retry }: { message?: string | null; retry
   if (!message) return null;
   return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
 }
+/** Collapsed section with a 48dp header; used to keep long reports scannable. */
+export function Collapsible({ title, children, initiallyOpen = false }: React.PropsWithChildren<{ title: string; initiallyOpen?: boolean }>) {
+  const [open, setOpen] = React.useState(initiallyOpen);
+  return <View style={{ gap: 12 }}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${open ? '접기' : '펼치기'}`} onPress={() => setOpen(!open)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+      <Text style={{ flex: 1, color: colors.ink, fontSize: 15, fontWeight: '600' }}>{title}</Text><Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+    </Pressable>
+    {open && children}
+  </View>;
+}
 export function Empty({ icon = 'scan-outline', title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: React.ReactNode }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}><View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View><Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
 }
