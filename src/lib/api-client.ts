@@ -3,14 +3,15 @@ import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from
 import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
-  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse } from '../../shared/contracts';
+  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, UserPhotoUploadResponse, PodUploadResponse, AnalysisStartResponse, InbodyListItem } from '../../shared/contracts';
 
 export { ApiError, NetworkError, StorageError } from './api-error.ts';
 export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
 export type MobileConfig = { auth_mode: 'demo' | 'bearer'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
 export type PhotoFile = { uri: string; width: number; height: number };
 export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' };
-export type Completion = { month_routine_id: string; day_order: number; cycle_no: number; feedback_text?: null };
+/** WorkoutLogCreateRequest. month_routine_id is filled by the server from the active version: never sent. */
+export type Completion = { day_order: number; cycle_no: number; feedback_text?: null };
 export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown }
   // Secure storage could not be read, so an interrupted logout cannot be ruled out: nothing is restored, tokens are kept.
   | { status: 'unavailable'; error: unknown };
@@ -108,7 +109,7 @@ const api = {
       const form = new FormData();
       if (config.photo_pipeline === 'storage') appendFile(form, 'file', photo);
       form.append('pose_landmarks', JSON.stringify(photo.landmarks));
-      form.append('pose_scale_basis', reference.basis);
+      form.append('pose_scale_basis', photo.basis); // each photo's own basis (#10)
       form.append('pose_person_area_ratio', String(photo.area));
       form.append('multi_person', 'false');
       form.append('is_mirrored', 'false');
@@ -120,7 +121,8 @@ const api = {
         form.append('facing_delta', String(scores.facing_delta));
         form.append('pose_oks', String(scores.oks));
       }
-      await request(`/sessions/${id}/photos/${kind}`, { method: 'POST', body: form }, signal);
+      if (kind === 'reference') await request<SessionPhoto>(`/sessions/${id}/photos/reference`, { method: 'POST', body: form }, signal);
+      else await request<UserPhotoUploadResponse>(`/sessions/${id}/photos/user`, { method: 'POST', body: form }, signal);
     }
   },
   async pod(id: string, reference: LocalPhoto, user: LocalPhoto, mode: 'full' | 'quick', signal: AbortSignal) {
@@ -134,15 +136,17 @@ const api = {
       if (signal.aborted) cancel();
       const timer = setTimeout(cancel, 120_000);
       try {
-        const response = await fetch(`${POD_URL}/upload`, { method: 'POST', headers: { 'X-Upload-Token': token }, body: form, signal: controller.signal });
-        const data = await response.json();
+        let response: Response;
+        try { response = await fetch(`${POD_URL}/upload`, { method: 'POST', headers: { 'X-Upload-Token': token }, body: form, signal: controller.signal }); }
+        catch { if (signal.aborted) throw new Error('작업이 취소됐어요.'); throw new NetworkError(networkMessage); }
+        const data = await response.json().catch(() => ({}));
         if (response.ok || (response.status === 409 && data.error?.code === 'ANALYSIS_IN_PROGRESS')) return data as PodUploadResponse;
         if (response.status === 401 && attempt === 0) continue;
-        throw new ApiError(response.status, data.error?.code, data.error?.message || '사진 전송을 다시 시도해주세요.');
+        throw new ApiError(response.status, data.error?.code || 'HTTP_ERROR', data.error?.message || '사진 전송을 다시 시도해주세요.', data.error?.detail);
       } finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
     }
   },
-  start: (id: string, mode: 'full' | 'quick', signal: AbortSignal, force = false) => request<{ part_job_id?: string | null; overall_job_id?: string | null; job_id?: string }>(`/sessions/${id}/analysis?mode=${mode}&force=${force}`, json('POST'), signal),
+  start: (id: string, mode: 'full' | 'quick', signal: AbortSignal, force = false) => request<AnalysisStartResponse>(`/sessions/${id}/analysis?mode=${mode}&force=${force}`, json('POST'), signal),
   progress: (id: string, signal?: AbortSignal) => request<AnalysisProgress>(`/sessions/${id}/analysis/progress`, {}, signal),
   analysis: (id: string, signal?: AbortSignal) => request<AnalysisResult>(`/sessions/${id}/analysis`, {}, signal),
   segmentation: (id: string) => request<SessionSegmentation>(`/sessions/${id}/segmentation`),
@@ -155,7 +159,7 @@ const api = {
       return job.status === 'DONE';
     }, { signal });
   },
-  inbodies: (id: string) => request<{ inbody_id: string; status: string }[]>(`/sessions/${id}/inbody`),
+  inbodies: (id: string) => request<InbodyListItem[]>(`/sessions/${id}/inbody`),
   async uploadInbody(id: string, files: PhotoFile[], signal?: AbortSignal) {
     const form = new FormData(); files.forEach(f => appendFile(form, 'files', f));
     return request<{ inbody_id: string; job_id: string }>(`/sessions/${id}/inbody`, { method: 'POST', body: form }, signal);
@@ -170,7 +174,7 @@ const api = {
   day: (id: string, day: number, signal?: AbortSignal) => request<RoutineDay>(`/routines/${id}/days/${day}`, {}, signal),
   photoSegmentation: (id: string) => request<import('../../shared/contracts').SegmentationInfo>(`/photos/${id}/segmentation`),
   signedUrls: (items: { bucket: string; path: string }[]) => request<{ items: { bucket: string; path: string; url: string; expires_at: string }[] }>('/storage/signed-urls', json('POST', { items })),
-  complete: (id: string, body: Completion) => request(`/sessions/${id}/workout-logs`, json('POST', body)),
+  complete: (id: string, body: Completion) => request(`/sessions/${id}/workout-logs`, json('POST', { day_order: body.day_order, cycle_no: body.cycle_no, feedback_text: body.feedback_text ?? null })),
   logs: (id: string) => request<WorkoutLog[]>(`/sessions/${id}/workout-logs`),
   revisions: (id: string) => request<RoutineRevision[]>(`/sessions/${id}/revisions`),
   coach: (id: string, messages: CoachChatMessage[], signal?: AbortSignal) => request<CoachChatResponse>(`/sessions/${id}/coach-chat`, json('POST', { messages }), signal),

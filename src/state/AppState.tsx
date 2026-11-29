@@ -6,10 +6,15 @@ import { storage, removeLegacyGuest } from '../lib/storage';
 import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
 import { logoutOrKeep, startSession } from '../lib/auth-flows';
 import { restoreDraft } from '../lib/workflows';
+import { loadSessionViews } from '../lib/session-views';
 import { clearPhotos, removePhoto } from '../lib/photos';
 import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse, User } from '../../shared/contracts';
 
-export type Draft = { sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
+const NEW_SESSION_STEPS: ActiveSession['steps'] = {
+  reference_photo: { uploaded: false, segmented: false, job_status: null }, user_photo: { uploaded: false, segmented: false, job_status: null },
+  inbody: { count: 0, done: 0, failed: 0, pending: 0 }, analysis: { part_done: 0, part_total: 0, overall_status: null }, routine: { active_version: null, status: null },
+};
+export type Draft = { /** restored without a known analysis mode: ask to restart, never guess */ modeUnknown?: boolean; sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; /** an inbody was uploaded in this draft at least once (R2) */ inbodyUploaded?: boolean; started?: boolean };
 type State = {
   ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
@@ -18,6 +23,8 @@ type State = {
   refresh(): Promise<void>; begin(fresh?: boolean): Promise<Draft>;
   updateDraft(patch: Partial<Draft>): Promise<void>; setPhoto(kind: 'reference' | 'user', photo: LocalPhoto): Promise<void>;
   saveCoach(value: CoachChatResponse | null): Promise<void>;
+  /** A DONE result already in hand (Analyze screen) is shown even if a later refresh read fails. */
+  adoptAnalysis(result: AnalysisResult): void;
 };
 const Context = createContext<State | null>(null);
 export const useApp = () => { const value = useContext(Context); if (!value) throw new Error('Missing AppProvider'); return value; };
@@ -82,12 +89,15 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         if (generation !== epoch.current) return;
         setConfig(capabilities); setSession(active);
         if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
-        const optional = async <T,>(fn: () => Promise<T>) => {
-          try { return await fn(); } catch (err) { if (err instanceof ApiError && err.status === 404) return null; throw err; }
-        };
-        const [result, plan, daily] = await Promise.all([optional(() => api.analysis(active.session_id)), optional(() => api.routine(active.session_id)), optional(() => api.today(active.session_id))]);
-        if (generation !== epoch.current) return;
-        setAnalysis(result?.overall?.status === 'DONE' ? result : null); setRoutine(plan); setToday(daily);
+        // Each view is stored on its own: a failing today/routine must not hide a finished analysis.
+        const current = () => generation === epoch.current;
+        const views = await loadSessionViews({ analysis: () => api.analysis(active.session_id), routine: () => api.routine(active.session_id), today: () => api.today(active.session_id) }, {
+          analysis: value => { if (current()) setAnalysis(value?.overall?.status === 'DONE' ? value : null); },
+          routine: value => { if (current()) setRoutine(value); },
+          today: value => { if (current()) setToday(value); },
+        });
+        if (!current()) return;
+        if (views.error) setError(errorMessage(views.error));
         if (draftRef.current?.sessionId !== active.session_id) {
           const recovered = await restoreDraft(api, active, null);
           if (generation !== epoch.current) return;
@@ -150,15 +160,15 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     });
     await clearPhotos(); await storage.remove('pendingCompletion'); await storage.remove('pendingCoachApply'); await saveCoach(null);
     draftRef.current = null; await updateDraft({ sessionId: created.session_id, mode: 'full' });
-    setSession({ ...created, steps: {} }); setAnalysis(null); setRoutine(null); setToday(null);
+    setSession({ ...created, steps: NEW_SESSION_STEPS }); setAnalysis(null); setRoutine(null); setToday(null);
     return draftRef.current!;
   };
   const setPhoto = async (kind: 'reference' | 'user', photo: LocalPhoto) => {
     const previous = draftRef.current;
-    await updateDraft({ [kind]: photo, uploaded: false, started: false,
+    await updateDraft({ [kind]: photo, uploaded: false, started: false, modeUnknown: false,
       ...(kind === 'reference' ? { user: undefined } : { mode: photo.source === 'CAPTURE' ? 'quick' : 'full' }) });
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ adoptAnalysis: setAnalysis, ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }

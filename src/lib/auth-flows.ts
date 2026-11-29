@@ -32,9 +32,3 @@ export const LOGOUT_FAILED = '로그아웃하지 못했어요. 다시 시도해�
 export async function logoutOrKeep(logout: () => Promise<'revoked' | 'pending'>): Promise<'revoked' | 'pending'> {
   try { return await logout(); } catch { throw new Error(LOGOUT_FAILED); }
 }
-
-/** Authenticated overlay image failed: renew once and retry; the second failure (or a failed renew) gives up. */
-export async function overlayRetryToken(used: string, failures: number, renew: (used: string) => Promise<string>): Promise<string | null> {
-  if (failures > 0) return null;
-  try { return await renew(used); } catch { return null; }
-}

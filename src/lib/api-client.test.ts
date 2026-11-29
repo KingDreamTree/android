@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, NetworkError, StorageError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
-import { LOGOUT_FAILED, logoutOrKeep, overlayRetryToken, startSession } from './auth-flows.ts';
+import { LOGOUT_FAILED, logoutOrKeep, startSession } from './auth-flows.ts';
 import { analysisFinished, loadRoutineVersions, completionState, findAppliedRevision, restoreDraft } from './workflows.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -68,12 +68,12 @@ test('resume restores capture mode and latest inbody using server state', async 
   assert.equal(restored.mode, 'quick'); assert.equal(restored.started, true); assert.equal(restored.uploaded, true); assert.equal(restored.inbodyId, 'new');
 });
 test('completion response loss reconciles from existing logs without another write', async () => {
-  const pending = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: ['before'] };
+  const pending = { sessionId: 's', routineId: 'v1', body: { day_order: 1, cycle_no: 1 }, logIds: ['before'] };
   const api = client(path => path.endsWith('/workout-logs') ? json([{ workout_log_id: 'before' }, { workout_log_id: 'saved' }]) : json({ month_routine_id: 'v1', cycle_no: 1, day: { day_order: 2 }, progress: {} }));
   assert.equal(await completionState(api, pending), 'recorded');
 });
 test('changed routine or day requires refreshed confirmation; stable state can retry', async () => {
-  const pending = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: [] };
+  const pending = { sessionId: 's', routineId: 'v1', body: { day_order: 1, cycle_no: 1 }, logIds: [] };
   for (const [version, day, expected] of [['v2', 1, 'changed'], ['v1', 2, 'changed'], ['v1', 1, 'retry']] as const) {
     const api = client(path => path.endsWith('/workout-logs') ? json([]) : json({ month_routine_id: version, cycle_no: 1, day: { day_order: day }, progress: {} }));
     assert.equal(await completionState(api, pending), expected);
@@ -95,7 +95,7 @@ test('native multipart upload uses the existing reference/user field names', asy
   try {
     const api = client((path, init) => { seen.push({ path, fields: (init.body as unknown as NativeFormData).fields }); return json({ photo_id: 'photo' }, 201); });
     const photo = { uri: 'file:///local.jpg', width: 100, height: 120, landmarks: Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: 1 })), basis: 'TORSO' as const, area: .4, source: 'UPLOAD' as const };
-    await api.photos('s', photo, photo, { pose_similarity: 91, framing_score: .95, facing_delta: .1, oks: .9 }, 'full', { auth_mode: 'demo', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 });
+    await api.photos('s', photo, { ...photo, basis: 'HIP_KNEE' as const }, { pose_similarity: 91, framing_score: .95, facing_delta: .1, oks: .9 }, 'full', { auth_mode: 'demo', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 });
     assert.equal(seen[0].path, '/api/v1/sessions/s/photos/reference');
     assert.equal(seen[1].path, '/api/v1/sessions/s/photos/user');
     assert.equal((seen[0].fields.get('file') as { uri: string }).uri, photo.uri);
@@ -103,6 +103,8 @@ test('native multipart upload uses the existing reference/user field names', asy
     assert.equal(seen[1].fields.get('capture_source'), 'UPLOAD');
     assert.equal(seen[1].fields.get('pose_oks'), '0.9');
     assert.equal(seen[1].fields.get('pipeline'), 'full');
+    assert.equal(seen[0].fields.get('pose_scale_basis'), 'TORSO');
+    assert.equal(seen[1].fields.get('pose_scale_basis'), 'HIP_KNEE', '[10] the user photo sends its own basis');
     await api.uploadInbody('s', [photo]);
     assert(seen[2].fields.has('files'));
   } finally { globalThis.FormData = OriginalFormData; }
@@ -362,14 +364,6 @@ test('[5] if the revoke cannot be recorded, logout fails and the login is kept',
   assert.equal(await logoutOrKeep(offline.auth.logout), 'pending');
   assert.equal(await offline.auth.hasSession(), false);
 });
-test('[6] overlay image retries once with a renewed token, then gives up', async () => {
-  const renewed: string[] = [];
-  const renew = async (used: string) => { renewed.push(used); return 'fresh'; };
-  assert.equal(await overlayRetryToken('old', 0, renew), 'fresh');
-  assert.equal(await overlayRetryToken('fresh', 1, renew), null);
-  assert.deepEqual(renewed, ['old']);
-  assert.equal(await overlayRetryToken('old', 0, async () => { throw new Error('offline'); }), null);
-});
 test('[7] retry_after_sec above 30s fails immediately and keeps tokens; up to 30s is waited exactly', async () => {
   const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const waited: number[] = []; let refreshes = 0; let clock = NOW;
   const api = authClient(tokens, path => {
@@ -479,4 +473,29 @@ test('[last 429] a 429 on the final attempt also blocks refresh until retry_afte
   clock = NOW + 10_000;
   assert.equal((await api.me()).user_id, 'u');
   assert.equal(refreshes, 4);
+});
+test('[15] the completion request follows the contract: no month_routine_id, even from an old saved entry', async () => {
+  const bodies: unknown[] = [];
+  const api = client((_path, init) => { bodies.push(JSON.parse(init.body as string)); return json({ workout_log_id: 'w' }, 201); });
+  await api.complete('s', { day_order: 2, cycle_no: 1, feedback_text: null });
+  await api.complete('s', { month_routine_id: 'v1', day_order: 2, cycle_no: 1 } as never);
+  assert.deepEqual(bodies, [{ day_order: 2, cycle_no: 1, feedback_text: null }, { day_order: 2, cycle_no: 1, feedback_text: null }]);
+});
+test('[15] an old pending entry (routine id inside body) still gets the local version check', async () => {
+  const old = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: [] };
+  const api = client(path => path.endsWith('/workout-logs') ? json([]) : json({ month_routine_id: 'v2', cycle_no: 1, day: { day_order: 1 }, progress: {} }));
+  assert.equal(await completionState(api, old), 'changed');
+});
+test('[23] without a local draft, a quick analysis is restored as quick', async () => {
+  const active = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: true } } } as never;
+  // Only a VLM_OVERALL job (no VLM_PART): its payload decides.
+  const overallOnly = client(path => path.endsWith('/jobs') ? json({ items: [{ job_id: 'o', kind: 'VLM_OVERALL' }] }) : path.endsWith('/inbody') ? json([]) : json({ payload: { mode: 'quick' } }));
+  assert.equal((await restoreDraft(overallOnly, active, null)).mode, 'quick');
+  // [R6] No analysis job yet: GET photos is a ReferencePhotoResponse without capture_source, so the mode is unknown.
+  const photo = { photo_id: 'p', kind: 'USER', width: 750, height: 1000, pose_scale_basis: 'TORSO', was_mirrored: false, crop_box: null, created_at: 'now', job_id: null, pose_landmarks: [], signed_url: null, signed_url_expires_at: null, segmented: false };
+  const noJobs = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json(photo));
+  const restored = await restoreDraft(noJobs, active, null);
+  assert.equal(restored.modeUnknown, true, 'not guessed as full');
+  const notUploaded = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: false } } } as never;
+  assert.equal((await restoreDraft(noJobs, notUploaded, null)).modeUnknown, undefined, 'photos still to come: the mode is set on upload');
 });
