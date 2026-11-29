@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
 import { poll } from '../lib/async';
 import { useTask } from '../lib/useTask';
-import { removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
+import { inbodySettled, needsExpand, normalizeMeasuredAt, removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
 import type { InbodyDetail, InbodySegmentKey } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 
@@ -17,6 +17,12 @@ const fields = [
   ['bmr_kcal', '기초대사량 (kcal)'], ['fat_free_mass', '제지방량 (kg)'],
 ] as const;
 const segments: [InbodySegmentKey, string][] = [['LEFT_ARM', '왼팔'], ['RIGHT_ARM', '오른팔'], ['TRUNK', '몸통'], ['LEFT_LEG', '왼다리'], ['RIGHT_LEG', '오른다리']];
+// Server keys for segment values may be "LEFT_ARM.lean_mass" or "segments.LEFT_ARM.lean_mass".
+function segmentHint<T extends string | { message: string }>(source: Record<string, T>, key: string) {
+  const value = source[key] ?? source[`segments.${key}`];
+  return value == null ? undefined : typeof value === 'string' ? value : value.message;
+}
+const attached = (key: string) => fields.some(([f]) => f === key) || segments.some(([seg]) => [`${seg}.lean_mass`, `${seg}.fat_mass`].some(k => key === k || key === `segments.${k}`));
 function numberValue(value: string) {
   if (!value.trim()) return null;
   const n = Number(value.replace(',', '.')); if (!Number.isFinite(n) || n < 0) throw new Error('수치는 0 이상의 숫자로 입력해주세요.'); return n;
@@ -31,12 +37,14 @@ export default function InbodyScreen() {
   const [expanded, setExpanded] = useState(false); const [status, setStatus] = useState('');
   const inbodyId = app.draft?.inbodyId; const { run } = task;
   const load = (result: InbodyDetail) => {
+    // A warning on a field hidden by the collapsed form must be visible.
+    if (needsExpand(Object.keys(result.validation), fields.slice(0, 6).map(([key]) => key))) setExpanded(true);
     setDetail(result); setValues(Object.fromEntries(Object.entries(result.fields).map(([k, v]) => [k, v == null ? '' : String(v)])));
     setSegmentValues(Object.fromEntries(result.segments.flatMap(seg => [['lean_mass', seg.lean_mass], ['fat_mass', seg.fat_mass]].map(([key, val]) => [`${seg.segment}.${key}`, val == null ? '' : String(val)]))));
   };
   useEffect(() => {
     if (inbodyId) void run(async signal => {
-      const result = await poll(() => api.inbody(inbodyId, signal), d => d.status !== 'PENDING', { signal });
+      const result = await poll(() => api.inbody(inbodyId, signal), d => inbodySettled(d.status), { signal });
       if (!signal.aborted) load(result);
     });
   }, [inbodyId, run]);
@@ -63,7 +71,11 @@ export default function InbodyScreen() {
       const patch: Record<string, unknown> = {};
       for (const [key] of fields) if (key in values) patch[key] = numberValue(values[key]);
       if ('gender' in values) patch.gender = values.gender || null;
-      if ('measured_at' in values) patch.measured_at = values.measured_at || null;
+      if ('measured_at' in values) {
+        const date = normalizeMeasuredAt(values.measured_at);
+        if ('error' in date) { setFieldErrors({ measured_at: date.error }); throw new Error(date.error); }
+        patch.measured_at = date.value;
+      }
       const segmentPatch = segments.map(([segment]) => ({ segment, lean_mass: numberValue(segmentValues[`${segment}.lean_mass`] || ''), fat_mass: numberValue(segmentValues[`${segment}.fat_mass`] || '') }));
       setFieldErrors({});
       let updated: InbodyDetail;
@@ -92,19 +104,20 @@ export default function InbodyScreen() {
     <Label>인바디 입력 · 선택</Label><Title sub="인바디 결과지가 있다면 더 구체적인 운동 방향을 찾을 수 있어요. 없어도 괜찮아요.">숫자로 더 알아보는{ '\n' }나의 몸</Title>
     <Card><Body>결과지 전체가 선명하게 나오도록 선택해주세요. 여러 페이지는 한 번에 올릴 수 있어요.</Body><Button secondary title={detail ? '결과지 다시 선택' : '인바디 결과지 선택'} icon="document-text-outline" busy={task.busy} onPress={upload} />{status && <Body muted>{status}</Body>}</Card>
     <ErrorNotice message={task.error} retry={app.draft?.inbodyId ? () => void task.run(async signal => {
-      const parsed = await poll(() => api.inbody(app.draft!.inbodyId!, signal), d => d.status !== 'PENDING', { signal });
+      const parsed = await poll(() => api.inbody(app.draft!.inbodyId!, signal), d => inbodySettled(d.status), { signal });
       load(parsed);
     }) : undefined} />
     {detail && <>
       <Title sub="잘못 읽힌 수치는 직접 수정해주세요. 빈칸은 모르는 값으로 남겨둘 수 있어요.">읽어온 수치를 확인해요</Title>
       <Card><Text style={{ fontWeight: '700', color: colors.ink }}>성별</Text><Row>{[['MALE', '남성'], ['FEMALE', '여성']].map(([key, label]) => <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: values.gender === key }} onPress={() => setValues(v => ({ ...v, gender: v.gender === key ? '' : key }))} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: values.gender === key ? colors.accent : '#333333' }}><Text style={{ color: values.gender === key ? colors.onAccent : colors.ink }}>{label}</Text></Pressable>)}</Row>
-        {fields.slice(0, expanded ? fields.length : 6).map(([key, label]) => <Field key={key} label={label} keyboardType="decimal-pad" value={values[key] || ''} onChangeText={value => setValues(v => ({ ...v, [key]: value }))} hint={fieldErrors[key] || detail.validation[key]?.message} />)}
-        <Field label="측정일 (YYYY-MM-DD)" hint={fieldErrors.measured_at} placeholder="2026-11-23" value={values.measured_at ?? detail.measured_at ?? ''} onChangeText={value => setValues(v => ({ ...v, measured_at: value }))} />
+        {fields.slice(0, expanded ? fields.length : 6).map(([key, label]) => <Field key={key} label={label} keyboardType="decimal-pad" value={values[key] || ''} onChangeText={value => setValues(v => ({ ...v, [key]: value }))} hint={fieldErrors[key] || detail.validation[key]?.message} hintTone={fieldErrors[key] ? 'error' : 'warning'} />)}
+         <Field label="측정일 (YYYY-MM-DD)" hint={fieldErrors.measured_at} placeholder="2026-11-23" keyboardType="numbers-and-punctuation" onBlur={() => { const date = normalizeMeasuredAt(values.measured_at); if ('value' in date && date.value) setValues(v => ({ ...v, measured_at: date.value! })); }} value={values.measured_at ?? detail.measured_at ?? ''} onChangeText={value => setValues(v => ({ ...v, measured_at: value }))} />
         <Button secondary title={expanded ? '간단히 보기' : 'BMI · 부위별 수치 더 보기'} onPress={() => setExpanded(!expanded)} />
       </Card>
-      {expanded && segments.map(([key, label]) => <Card key={key}><Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink }}>{label}</Text><Field label="근육량 (kg)" keyboardType="decimal-pad" value={segmentValues[`${key}.lean_mass`] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [`${key}.lean_mass`]: v }))} /><Field label="지방량 (kg)" keyboardType="decimal-pad" value={segmentValues[`${key}.fat_mass`] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [`${key}.fat_mass`]: v }))} /></Card>)}
-      {Object.entries(fieldErrors).filter(([key]) => !fields.some(([f]) => f === key) && key !== 'measured_at').map(([key, message]) => <Body key={key} style={{ color: colors.danger }}>{message}</Body>)}
-      {Object.entries(detail.validation).filter(([key]) => !fields.some(([f]) => f === key)).map(([key, check]) => <Body key={key} style={{ color: colors.danger, fontSize: 13 }}>{check.message}</Body>)}
+      {expanded && segments.map(([key, label]) => <Card key={key}><Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink }}>{label}</Text>{(['lean_mass', 'fat_mass'] as const).map(metric => { const k = `${key}.${metric}`; const name = metric === 'lean_mass' ? '근육량 (kg)' : '지방량 (kg)'; const error = segmentHint(fieldErrors, k); const warning = segmentHint(detail.validation, k);
+        return <Field key={metric} label={name} accessibilityLabel={`${label} ${name}`} keyboardType="decimal-pad" value={segmentValues[k] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [k]: v }))} hint={error || warning} hintTone={error ? 'error' : 'warning'} />; })}</Card>)}
+      {Object.entries(fieldErrors).filter(([key]) => !attached(key) && key !== 'measured_at').map(([key, message]) => <Body key={key} style={{ color: colors.danger }}>{message}</Body>)}
+      {Object.entries(detail.validation).filter(([key]) => !attached(key)).map(([key, check]) => <Body key={key} style={{ color: colors.warning, fontSize: 13 }}>확인 필요 · {check.message}</Body>)}
       {detail.smi != null && <Body muted>현재 입력 기준 SMI {detail.smi.toFixed(2)} · 서버 계산값</Body>}
     </>}
   </Screen>;

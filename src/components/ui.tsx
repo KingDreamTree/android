@@ -4,7 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshCo
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95' };
+export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970' };
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontWeight: '900', letterSpacing: -1.8, fontSize: large ? 48 : 27 }}>RE:<Text style={{ color: colors.accent }}>FIT</Text></Text>; }
 export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
   const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
@@ -48,8 +48,9 @@ export function Progress({ value }: { value: number }) {
   const percent = Math.min(100, Math.max(0, value || 0));
   return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={s.track}><View style={[s.fill, { width: `${percent}%` }]} /></View>;
 }
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
-  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor="#8E8E8E" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: colors.danger, lineHeight: 18 }}>{hint}</Text>}</View>;
+/** hintTone: 'error' blocks saving (danger), 'warning' only asks to double-check (amber). */
+export function Field({ label, hint, hintTone = 'error', ...props }: TextInputProps & { label: string; hint?: string; hintTone?: 'error' | 'warning' }) {
+  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor="#A0A0A0" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: hintTone === 'error' ? colors.danger : colors.warning, lineHeight: 18 }}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
 }
 export const s = StyleSheet.create({
   screen: { padding: 20, paddingTop: 12, paddingBottom: 24, gap: 22, flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },

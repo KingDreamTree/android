@@ -19,3 +19,24 @@ test('[3] cleanup of older results after saving never throws', async () => {
   assert.deepEqual(deleted, ['old', 'older']);
   await removeOtherInbodies('new', async () => { throw new Error('offline'); }, async () => {});
 });
+import { hintTone, inbodySettled, needsExpand, normalizeMeasuredAt } from './inbody-flow.ts';
+test('[14] polling stops only on DONE or FAILED', () => {
+  assert.deepEqual(['PENDING', 'PROCESSING', 'DONE', 'FAILED', undefined].map(inbodySettled), [false, false, true, true, false]);
+});
+test('[14] measured date is normalized to YYYY-MM-DD and impossible dates are rejected', () => {
+  assert.deepEqual(normalizeMeasuredAt('2026-11-23'), { value: '2026-11-23' });
+  assert.deepEqual(normalizeMeasuredAt('2026.11.9'), { value: '2026-11-09' });
+  assert.deepEqual(normalizeMeasuredAt('2026/1/5'), { value: '2026-01-05' });
+  assert.deepEqual(normalizeMeasuredAt('20261123'), { value: '2026-11-23' });
+  assert.deepEqual(normalizeMeasuredAt('  '), { value: null });
+  assert.ok('error' in normalizeMeasuredAt('2026-02-31'));
+  assert.ok('error' in normalizeMeasuredAt('2024-13-01'));
+  assert.deepEqual(normalizeMeasuredAt('2024-02-29'), { value: '2024-02-29' });
+  assert.ok('error' in normalizeMeasuredAt('지난주'));
+});
+test('[14] a warning on a collapsed field opens the form; warnings and errors look different', () => {
+  const visible = ['height', 'weight'];
+  assert.equal(needsExpand(['bmi'], visible), true);
+  assert.equal(needsExpand(['height'], visible), false);
+  assert.equal(hintTone('WARN'), 'warning'); assert.equal(hintTone('ERROR'), 'error');
+});
