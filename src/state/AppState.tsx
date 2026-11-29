@@ -18,6 +18,8 @@ type State = {
   refresh(): Promise<void>; begin(fresh?: boolean): Promise<Draft>;
   updateDraft(patch: Partial<Draft>): Promise<void>; setPhoto(kind: 'reference' | 'user', photo: LocalPhoto): Promise<void>;
   saveCoach(value: CoachChatResponse | null): Promise<void>;
+  /** A DONE result already in hand (Analyze screen) is shown even if a later refresh read fails. */
+  adoptAnalysis(result: AnalysisResult): void;
 };
 const Context = createContext<State | null>(null);
 export const useApp = () => { const value = useContext(Context); if (!value) throw new Error('Missing AppProvider'); return value; };
@@ -160,5 +162,5 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ adoptAnalysis: setAnalysis, ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }
