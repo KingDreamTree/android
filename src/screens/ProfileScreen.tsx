@@ -22,7 +22,7 @@ export default function ProfileScreen() {
       { title: '루틴 피드백', icon: 'chatbubble-outline' as const, action: () => nav.navigate('Coach') },
     ].map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}><Ionicons name={item.icon} size={20} color={colors.ink} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15 }}>{item.title}</Text><Ionicons name="chevron-forward" size={16} color={colors.muted} /></Pressable>)}
     <Label>연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button secondary title="서버 연결 확인" busy={task.busy} onPress={checkConnection} /></Card>
-    <Label>계정</Label><Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃하면 이 기기의 로그인 정보와 임시 기록이 지워집니다. 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={task.busy} onPress={() => void task.run(app.logout)} /></Card>
+    <Label>계정</Label><Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃하면 이 기기의 로그인 정보와 임시 기록이 지워져요. 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={task.busy} onPress={() => void task.run(app.logout)} /></Card>
     <Pressable accessibilityRole="button" disabled={task.busy} onPress={remove} style={{ paddingVertical: 14 }}><Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' }}>계정 및 데이터 삭제</Text></Pressable><ErrorNotice message={task.error} />
     <Body muted style={{ textAlign: 'center', fontSize: 11 }}>RE:FIT · Version 1.0.0</Body>
   </Screen>;

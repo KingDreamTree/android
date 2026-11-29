@@ -4,13 +4,13 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshCo
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95' };
+export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970' };
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontWeight: '900', letterSpacing: -1.8, fontSize: large ? 48 : 27 }}>RE:<Text style={{ color: colors.accent }}>FIT</Text></Text>; }
-export function Screen({ children, footer, dark = false, refreshing, onRefresh }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void }>) {
-  const insets = useSafeAreaInsets();
+export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
+  const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+      <ScrollView ref={scroll as never} onContentSizeChange={followContent ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
@@ -28,7 +28,7 @@ export function Title({ children, sub, light = false }: React.PropsWithChildren<
 }
 export function Body({ children, muted = false, style }: React.PropsWithChildren<{ muted?: boolean; style?: StyleProp<import('react-native').TextStyle> }>) { return <Text style={[s.body, { color: muted ? colors.muted : colors.ink }, style]}>{children}</Text>; }
 export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
-export function Card({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.card, style]}>{children}</View>; }
+export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
 export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{children}</Text></View>; }
 export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean }) {
@@ -39,7 +39,7 @@ export function Button({ title, onPress, busy = false, disabled = false, seconda
 }
 export function ErrorNotice({ message, retry }: { message?: string | null; retry?: () => void }) {
   if (!message) return null;
-  return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ paddingVertical: 12 }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
+  return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
 }
 export function Empty({ icon = 'scan-outline', title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: React.ReactNode }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}><View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View><Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
@@ -48,8 +48,9 @@ export function Progress({ value }: { value: number }) {
   const percent = Math.min(100, Math.max(0, value || 0));
   return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={s.track}><View style={[s.fill, { width: `${percent}%` }]} /></View>;
 }
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
-  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor="#8E8E8E" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: colors.danger, lineHeight: 18 }}>{hint}</Text>}</View>;
+/** hintTone: 'error' blocks saving (danger), 'warning' only asks to double-check (amber). */
+export function Field({ label, hint, hintTone = 'error', ...props }: TextInputProps & { label: string; hint?: string; hintTone?: 'error' | 'warning' }) {
+  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor="#A0A0A0" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: hintTone === 'error' ? colors.danger : colors.warning, lineHeight: 18 }}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
 }
 export const s = StyleSheet.create({
   screen: { padding: 20, paddingTop: 12, paddingBottom: 24, gap: 22, flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },

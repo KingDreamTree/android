@@ -28,7 +28,7 @@ export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFi
 export async function inspectPhoto(photo: PhotoFile, source: LocalPhoto['source']): Promise<LocalPhoto> {
   try {
     const poses = await detectPose(photo.uri);
-    if (!poses.length) throw new Error('사람을 찾지 못했어요. 몸 전체가 잘 보이는 사진을 선택해주세요.');
+    if (!poses.length) throw new Error('사람을 찾지 못했어요. 사람이 잘 보이는 사진을 선택해주세요.');
     if (poses.length > 1) throw new Error('한 사람만 나온 사진을 선택해주세요.');
     const landmarks = poses[0];
     if (landmarks.length !== 33 || landmarks.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 10 || Math.abs(p.y) > 10)) throw new Error('자세를 정확히 읽지 못했어요. 다른 사진으로 시도해주세요.');
