@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, NetworkError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
+import { LOGOUT_FAILED, logoutOrKeep, overlayRetryToken, startSession } from './auth-flows.ts';
 import { analysisFinished, loadRoutineVersions, completionState, findAppliedRevision, restoreDraft } from './workflows.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -250,7 +251,9 @@ test('logout waits for an in-flight refresh and revokes the newest refresh_token
   await new Promise(resolve => setTimeout(resolve, 0));
   const logout = api.auth.logout();
   release();
-  await request; assert.equal(await logout, 'revoked');
+  // The request that was waiting on the refresh is not sent once logout started.
+  await assert.rejects(request, (e: unknown) => e instanceof ApiError && e.code === 'LOGGING_OUT');
+  assert.equal(await logout, 'revoked');
   assert.deepEqual(order, ['refresh', 'logout refresh-2']);
   assert.equal(tokens.value, null);
 });
@@ -263,4 +266,122 @@ test('account deletion uses Bearer only and clears local tokens after 204', asyn
   });
   await api.deleteUser();
   assert.equal(tokens.value, null);
+});
+
+// ---- Review fixes: races between refresh, login, logout and app start ----
+const deferred = () => { let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; }); return { gate, release }; };
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('[1] app start does not enter signed-in state when a sign-out arrives during restore', async () => {
+  let epoch = 0; let session = true;
+  const result = await startSession({
+    restore: async () => ({ status: 'signedIn', user: loginBody(1).user }),
+    loadCache: async () => { epoch++; session = false; return 'cache'; }, // INVALID_REFRESH_TOKEN handler ran meanwhile
+    hasSession: async () => session, epoch: () => epoch,
+  });
+  assert.deepEqual(result, { kind: 'stale' });
+  // Tokens gone without an epoch bump is also not signed in.
+  assert.deepEqual(await startSession({ restore: async () => ({ status: 'unverified', error: new Error('x') }), loadCache: async () => 1, hasSession: async () => false, epoch: () => 0 }), { kind: 'stale' });
+  const ok = await startSession({ restore: async () => ({ status: 'unverified', error: 'offline' }), loadCache: async () => 1, hasSession: async () => true, epoch: () => 0 });
+  assert.deepEqual(ok, { kind: 'signedIn', cache: 1, user: null, error: 'offline' });
+});
+test('[2] a stored refresh_token already queued for logout means the app exited mid-logout', async () => {
+  const tokens = memory(signedIn()); const pendingLogout = memory<string[]>(['refresh-1']); const calls: string[] = [];
+  const api = authClient(tokens, (path, body) => { calls.push(`${path} ${JSON.stringify(body)}`); return new Response(null, { status: 204 }); }, { pendingLogout });
+  assert.deepEqual(await api.restoreSession(), { status: 'signedOut' });
+  assert.equal(tokens.value, null);
+  await tick();
+  assert.deepEqual(calls, ['/api/v1/auth/logout {"refresh_token":"refresh-1"}'], 'no /users/me or refresh; only the revoke retry');
+  assert.equal(pendingLogout.value, null);
+});
+test('[3] a late INVALID_REFRESH_TOKEN for an old session does not sign out a newer login', async () => {
+  const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const { gate, release } = deferred(); let signedOut = 0;
+  const api = authClient(tokens, async path => {
+    if (path === '/api/v1/auth/refresh') { await gate; return json({ error: { code: 'INVALID_REFRESH_TOKEN', message: '폐기' } }, 401); }
+    if (path === '/api/v1/auth/kakao') return json(loginBody(9));
+    return new Response(null, { status: 204 });
+  });
+  api.auth.onSignedOut(() => { signedOut++; });
+  const stale = api.me(); await tick();
+  await api.auth.login('kakao');
+  release();
+  await assert.rejects(stale, (e: unknown) => e instanceof ApiError && e.code === 'NOT_SIGNED_IN');
+  assert.equal(signedOut, 0);
+  assert.equal(tokens.value?.access_token, 'access-9');
+});
+test('[3] a late refresh success for an old session neither overwrites a new login nor resurrects a logout', async () => {
+  for (const next of ['login', 'logout'] as const) {
+    const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const { gate, release } = deferred();
+    const api = authClient(tokens, async path => {
+      if (path === '/api/v1/auth/refresh') { await gate; return json(loginBody(2)); }
+      if (path === '/api/v1/auth/kakao') return json(loginBody(9));
+      return new Response(null, { status: 204 });
+    });
+    const stale = api.me().catch(e => e); await tick();
+    if (next === 'login') await api.auth.login('kakao'); else await api.auth.clear();
+    release(); await stale; await tick();
+    assert.equal(tokens.value?.access_token ?? null, next === 'login' ? 'access-9' : null, next);
+    assert.equal(await api.auth.hasSession(), next === 'login', next);
+  }
+});
+test('[3] a save whose write finishes after a newer login restores the newer session in storage', async () => {
+  const value: { current: AuthTokens | null } = { current: { ...signedIn(), expires_at: later(-10) } }; const { gate, release } = deferred(); let slow = true;
+  const tokens: SecretStore<AuthTokens> = { get: async () => value.current, clear: async () => { value.current = null; },
+    set: async next => { if (slow && next.pending_request_id) { slow = false; await gate; } value.current = next; } };
+  const api = createApi({ baseUrl: 'http://test/api/v1', tokens, now: () => NOW, wait: async () => {}, uuid: () => 'request-1',
+    fetch: async url => new URL(String(url)).pathname === '/api/v1/auth/kakao' ? json(loginBody(9)) : json(loginBody(2)) });
+  const stale = api.me().catch(e => e); await tick();
+  const login = api.auth.login('kakao'); await tick();
+  release(); await stale; await login; await tick();
+  assert.equal(value.current?.access_token, 'access-9');
+  assert.equal(value.current?.pending_request_id, null);
+});
+test('[4] a request waiting on renew after a 401 is not sent once logout starts', async () => {
+  const tokens = memory(signedIn()); const { gate, release } = deferred(); let protectedCalls = 0;
+  const api = authClient(tokens, async path => {
+    if (path === '/api/v1/auth/refresh') { await gate; return json(loginBody(2)); }
+    if (path === '/api/v1/auth/logout') return new Response(null, { status: 204 });
+    protectedCalls++; return json({ error: { code: 'INVALID_ACCESS_TOKEN', message: '만료' } }, 401);
+  });
+  const request = api.me(); await tick();
+  const logout = api.auth.logout(); release();
+  await assert.rejects(request, (e: unknown) => e instanceof ApiError && e.code === 'LOGGING_OUT');
+  assert.equal(await logout, 'revoked');
+  assert.equal(protectedCalls, 1, 'the original request is not retried after logout started');
+});
+test('[5] if the revoke cannot be recorded, logout fails and the login is kept', async () => {
+  const tokens = memory(signedIn()); const calls: string[] = [];
+  const pendingLogout: SecretStore<string[]> = { get: async () => null, set: async () => { throw new Error('keystore'); }, clear: async () => {} };
+  const api = authClient(tokens, path => { calls.push(path); return json(loginBody(1).user); }, { pendingLogout });
+  await assert.rejects(logoutOrKeep(api.auth.logout), (e: unknown) => e instanceof Error && e.message === LOGOUT_FAILED);
+  assert.equal(tokens.value?.refresh_token, 'refresh-1');
+  assert.equal((await api.me()).user_id, 'u', 'still signed in after the failed logout');
+  assert.deepEqual(calls, ['/api/v1/users/me']);
+  // Server unreachable is still a completed local logout.
+  const offline = authClient(memory(signedIn()), () => { throw new TypeError('offline'); }, { pendingLogout: memory<string[]>() });
+  assert.equal(await logoutOrKeep(offline.auth.logout), 'pending');
+  assert.equal(await offline.auth.hasSession(), false);
+});
+test('[6] overlay image retries once with a renewed token, then gives up', async () => {
+  const renewed: string[] = [];
+  const renew = async (used: string) => { renewed.push(used); return 'fresh'; };
+  assert.equal(await overlayRetryToken('old', 0, renew), 'fresh');
+  assert.equal(await overlayRetryToken('fresh', 1, renew), null);
+  assert.deepEqual(renewed, ['old']);
+  assert.equal(await overlayRetryToken('old', 0, async () => { throw new Error('offline'); }), null);
+});
+test('[7] retry_after_sec above 30s fails immediately and keeps tokens; up to 30s is waited exactly', async () => {
+  const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const waited: number[] = []; let refreshes = 0;
+  const api = authClient(tokens, path => {
+    if (path !== '/api/v1/auth/refresh') return json(loginBody(2).user);
+    refreshes++;
+    return refreshes === 1 ? json({ error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후', detail: { retry_after_sec: 60 } } }, 429)
+      : refreshes === 2 ? json({ error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후', detail: { retry_after_sec: 30 } } }, 429) : json(loginBody(2));
+  }, { wait: async (ms: number) => { waited.push(ms); } });
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
+  assert.equal(refreshes, 1); assert.deepEqual(waited, []);
+  assert.deepEqual(tokens.value, { ...signedIn(), expires_at: later(-10), pending_request_id: 'request-1' });
+  await api.me();
+  assert.deepEqual(waited, [30_000]);
+  assert.equal(tokens.value?.access_token, 'access-2');
 });
