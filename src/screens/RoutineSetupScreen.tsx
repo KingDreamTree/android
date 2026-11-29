@@ -19,7 +19,7 @@ export default function RoutineSetupScreen() {
   });
   return <Screen footer={app.analysis ? <Button title={task.busy ? '나에게 맞는 루틴 구성 중…' : `주 ${days}일 루틴 만들기`} busy={task.busy} onPress={create} /> : undefined}>
     <Header title="운동 루틴 설정" back={() => nav.goBack()} />
-    {!app.analysis ? <Empty title="몸의 특징을 먼저 알아볼까요?" text="사진 분석을 마치면 결과에 맞는 루틴을 만들 수 있어요." action={<Button title="홈에서 분석 시작" onPress={() => nav.navigate('Main')} />} /> : <>
+    {!app.analysis ? <Empty title="몸의 특징을 먼저 알아볼까요?" text="사진 분석을 마치면 결과에 맞는 루틴을 만들 수 있어요." action={<Button title="홈에서 분석 시작" onPress={() => nav.navigate('Main', { screen: 'Home' })} />} /> : <>
       <Label>운동 횟수</Label><Title sub="꾸준히 지킬 수 있는 횟수면 충분해요. 4주기 동안 나에게 맞는 리듬을 만들어가요.">일주일에 몇 번{ '\n' }운동할 수 있나요?</Title>
       <Card style={{ paddingVertical: 20, alignItems: 'center' }}><Text style={{ fontSize: 64, lineHeight: 80, fontWeight: '800', color: colors.accent }}>{days}<Text style={{ fontSize: 24, color: colors.muted }}> 일</Text></Text><Badge>일주일에 나를 위한 시간</Badge></Card>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5, 6, 7].map(n => <Pressable key={n} accessibilityRole="radio" accessibilityState={{ checked: n === days }} accessibilityLabel={`주 ${n}일`} disabled={task.busy} onPress={() => setDays(n)} style={{ minWidth: 64, flexGrow: 1, padding: 18, borderRadius: 16, alignItems: 'center', backgroundColor: n === days ? colors.accent : '#333333', borderWidth: 1, borderColor: n === days ? colors.accent : colors.line }}><Text style={{ fontWeight: '700', fontSize: 17, color: n === days ? colors.onAccent : colors.ink }}>{n}일</Text></Pressable>)}</View>

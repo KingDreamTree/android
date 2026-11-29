@@ -5,14 +5,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
+import { useStartAnalysis } from '../state/useStartAnalysis';
 import type { RootNavigation } from '../navigation';
 
 export default function HomeScreen() {
   const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
-  const start = (fresh = false) => void task.run(async () => {
-    const draft = await app.begin(fresh);
-    nav.navigate(!fresh && draft.started ? 'Analyze' : !fresh && draft.uploaded ? 'Inbody' : 'Intake');
-  });
+  const start = useStartAnalysis(task.run);
   const newAnalysis = () => app.session ? Alert.alert('새 분석을 시작할까요?', '현재 분석을 보관하고 새 사진으로 시작합니다.', [{ text: '취소', style: 'cancel' }, { text: '새로 시작', onPress: () => start(true) }]) : start();
   const progress = app.routine?.progress;
   const day = app.routine?.days.find(d => d.day_order === progress?.next_day_order);

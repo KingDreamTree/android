@@ -9,6 +9,8 @@ import { API_URL, api, ApiError, errorMessage, type LocalPhoto } from '../lib/ap
 import { overlayRetryToken } from '../lib/auth-flows';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
+import { useTask } from '../lib/useTask';
+import { useStartAnalysis } from '../state/useStartAnalysis';
 
 function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind }: { sessionId: string; kind: 'reference' | 'user'; title: string; info?: SegmentationInfo | null; local?: LocalPhoto; fallback?: string; selected: string | null }) {
   const [source, setSource] = useState<string | undefined>(info?.photo_url || fallback || local?.uri);
@@ -62,7 +64,7 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
 }
 
 export default function AnalysisScreen() {
-  const app = useApp(); const nav = useNavigation<RootNavigation>();
+  const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask(); const start = useStartAnalysis(task.run);
   const [selected, setSelected] = useState<string | null>(null);
   const [segmentation, setSegmentation] = useState<SessionSegmentation | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -91,8 +93,8 @@ export default function AnalysisScreen() {
     return () => { active = false; };
   }, [sessionId, result]);
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
-    <Header title="나의 분석" /><ErrorNotice message={app.error} retry={() => void app.refresh()} />
-    {!result ? <Empty title="변화의 방향을 찾아볼까요?" text="목표 사진과 현재 사진을 비교하면 나에게 필요한 운동 방향을 확인할 수 있어요." action={<Button title={app.draft?.started ? '분석 진행 확인' : '분석 시작하기'} onPress={() => { if (app.draft?.started) nav.navigate('Analyze'); else nav.navigate('Main'); }} />} /> : <>
+    <Header title="나의 분석" /><ErrorNotice message={app.error} retry={() => void app.refresh()} /><ErrorNotice message={task.error} />
+    {!result ? <Empty title="변화의 방향을 찾아볼까요?" text="목표 사진과 현재 사진을 비교하면 나에게 필요한 운동 방향을 확인할 수 있어요." action={<Button title={app.draft?.started ? '분석 진행 확인' : '분석 시작하기'} busy={task.busy} onPress={() => { if (app.draft?.started) nav.navigate('Analyze'); else start(); }} />} /> : <>
       <Label>{result.overall?.score_source === 'LOCAL_SAMPLE' ? '샘플 리포트 · 실제 체형 평가가 아닙니다' : '분석 결과'}</Label><Title sub={result.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.'}>체형 비교 분석</Title>
       <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
         <Badge>체형 유사도</Badge>

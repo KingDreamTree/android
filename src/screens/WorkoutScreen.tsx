@@ -55,7 +55,7 @@ export default function WorkoutScreen() {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
   });
   const confirm = () => pending || checked.length === day?.exercises.length ? complete() : Alert.alert('오늘 운동을 완료했나요?', '운동 기록에 오늘의 완료를 남겨요.', [{ text: '아직 운동 중', style: 'cancel' }, { text: '완료 기록', onPress: complete }]);
-  if (done) return <Screen><Header title="오늘의 운동" back={() => nav.goBack()} /><Empty icon="checkmark-circle-outline" title="오늘의 나에게, 잘했어요!" text="작은 실천이 하나 더 쌓였어요. 운동 중 느낀 점을 코치에게 알려주세요." action={<Button title="코치에게 피드백 남기기" onPress={() => nav.replace('Coach')} />} /><Button secondary title="홈으로 돌아가기" onPress={() => nav.navigate('Main')} /></Screen>;
+  if (done) return <Screen><Header title="오늘의 운동" back={() => nav.goBack()} /><Empty icon="checkmark-circle-outline" title="오늘의 나에게, 잘했어요!" text="작은 실천이 하나 더 쌓였어요. 운동 중 느낀 점을 코치에게 알려주세요." action={<Button title="코치에게 피드백 남기기" onPress={() => nav.replace('Coach')} />} /><Button secondary title="홈으로 돌아가기" onPress={() => nav.navigate('Main', { screen: 'Home' })} /></Screen>;
   return <Screen refreshing={task.busy} onRefresh={load} footer={ready && day && (!progress?.is_completed || pending) ? <Button title={pending ? '저장 중인 완료 기록 다시 보내기' : '오늘 운동 완료'} busy={task.busy} onPress={confirm} /> : undefined}>
     <Header title="오늘의 운동" back={() => nav.goBack()} />
     {!day && <ErrorNotice message={task.error} retry={load} />}
