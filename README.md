@@ -57,9 +57,10 @@ npm run android:local
 
 ## 기존 백엔드 연결
 
-API 계약과 `X-User-Id` 기반 체험 계정 연결을 유지합니다.
-소셜 로그인은 **카카오만** 사용합니다. 현재 카카오 버튼은 기존 요청대로 **체험 로그인**만
-수행하며 실제 카카오 OAuth 인증·계정 연결은 아직 구현하지 않았습니다.
+로그인은 **카카오만** 사용합니다. 앱은 카카오 SDK(`@react-native-kakao/core`·`user`)로
+카카오 액세스 토큰을 받아 `POST /auth/kakao`로 교환합니다. 이후 보호된 API에는
+리핏 토큰을 `Authorization: Bearer`로 보냅니다. `X-User-Id` 체험 계정은 더 이상 사용하지 않습니다.
+토큰 저장·자동 갱신·로그아웃 규칙은 [API 연결 문서](docs/api-integration.md#인증)를 참고하세요.
 
 `.env`에서 서버 주소를 설정합니다. 주소에 `/api/v1`을 포함하세요.
 
@@ -75,9 +76,24 @@ EXPO_PUBLIC_POD_BASE_URL=
 EXPO_PUBLIC_PHOTO_PIPELINE=storage
 REFIT_ALLOW_HTTP=true
 
+# 카카오 Developers의 네이티브 앱 키. 두 값은 같아야 합니다.
+KAKAO_NATIVE_APP_KEY=
+EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY=
+
 # 로컬 서버 실행 스크립트용. 이 앱 폴더 기준 상대 경로 또는 절대 경로
 REFIT_BACKEND_DIR=../KingDreamTree-Backend
 ```
+
+카카오 키는 코드에 넣지 않고 빌드 환경변수로만 전달합니다.
+- `KAKAO_NATIVE_APP_KEY`: prebuild 시 `app.config.ts`가 `@react-native-kakao/core` 플러그인에 넘깁니다.
+  Android 매니페스트에 `kakao{키}://oauth` 콜백과 `AuthCodeHandlerActivity`가 추가됩니다.
+- `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`: JS에서 SDK를 초기화할 때 씁니다. 번들에 포함되며 네이티브 앱 키는 비밀값이 아닙니다.
+- 두 값이 다르면 `app.config.ts`가 오류를 냅니다. 키가 없으면 플러그인을 건너뛰고,
+  앱은 크래시 없이 로그인 화면에 **카카오 설정 없음**을 표시합니다.
+- 키를 바꾸면 `npm run android:local`로 prebuild·네이티브 빌드를 다시 해야 합니다.
+  JS 키만 바꿀 때는 Metro를 `--clear`로 재시작합니다.
+- Kakao Android SDK는 Kakao Maven 저장소에서 받습니다. `expo-build-properties`의 `extraMavenRepos`로 추가합니다.
+- Android 패키지는 `com.kingdreamtree.refit`입니다. 카카오 Developers에 등록한 패키지명·키 해시와 같아야 합니다.
 
 에뮬레이터의 `localhost`는 에뮬레이터 자신입니다. Mac의 API는 `10.0.2.2`로 연결합니다.
 실제 휴대폰에서는 접근 가능한 서버 주소를 사용하세요. 배포 빌드에서는 HTTPS 주소를
@@ -86,7 +102,12 @@ Supabase service role, OpenAI 키, OAuth secret을 넣지 마세요.
 서버 코드는 이 저장소에 복제하지 않습니다. 실행 중인 원격 API를 사용할 때는 로컬 백엔드
 체크아웃이 필요 없으며, `.env` 설정 후 `npm run android:local`만 실행합니다.
 
-## 키 없이 로컬 체험
+## 키 없이 로컬 체험 (현재 사용 불가)
+
+> `dev:local`·`test:api`·`backend:local`은 레포에 없는 로컬 체험 서버(`app.local.main`) 전용이라
+> 현재 사용할 수 없습니다. 이 서버는 새 Bearer 인증을 지원하지 않습니다.
+> 앱에서도 `X-User-Id` 게스트 계정과 **샘플로 먼저 둘러보기**(`/local/sample`) 경로를 제거했습니다.
+> 아래 내용은 기록용으로 남겨 둡니다.
 
 현재 워크스페이스에서는 다음과 같이 배치합니다.
 
