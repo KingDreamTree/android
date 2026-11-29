@@ -61,6 +61,7 @@ npm run android:local
 카카오 액세스 토큰을 받아 `POST /auth/kakao`로 교환합니다. 이후 보호된 API에는
 리핏 토큰을 `Authorization: Bearer`로 보냅니다. `X-User-Id` 체험 계정은 더 이상 사용하지 않습니다.
 토큰 저장·자동 갱신·로그아웃 규칙은 [API 연결 문서](docs/api-integration.md#인증)를 참고하세요.
+오프라인에서 로그아웃하면 로컬 로그인 정보는 즉시 정리하고, 서버 폐기는 다음 실행 때 재시도합니다.
 
 `.env`에서 서버 주소를 설정합니다. 주소에 `/api/v1`을 포함하세요.
 
