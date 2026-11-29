@@ -3,6 +3,9 @@ import type { LocalPhoto } from './api';
 
 // Partial-body references are allowed, so "전신" is wrong (web App.tsx overrides the same message).
 MESSAGES.NOT_ENOUGH_JOINTS = '레퍼런스에 나온 부위가 보이도록 서주세요.';
+// Same meaning as the shared web table, in the app's 해요체 (#22). pose-score.js stays identical to the web.
+MESSAGES.FRAMING = '레퍼런스와 촬영 거리가 너무 달라요.';
+MESSAGES.OK = '좋아요. 그대로 유지해주세요.';
 /** The server rejects a different scale basis (SCALE_BASIS_MISMATCH); catch it before uploading (web). */
 export const SCALE_BASIS_GUIDE = '레퍼런스와 같은 부위가 나오도록 촬영해주세요. 계속 어려우면 레퍼런스를 다시 등록해주세요.';
 

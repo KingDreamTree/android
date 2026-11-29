@@ -59,3 +59,7 @@ test('poll has a bounded deadline', async () => {
 test('aborted delay never continues', async () => {
   const controller = new AbortController(); controller.abort(); await assert.rejects(delay(1, controller.signal), /취소/);
 });
+test('[22] pose messages shown in the app use 해요체', () => {
+  assert.equal(MESSAGES.FRAMING, '레퍼런스와 촬영 거리가 너무 달라요.');
+  assert.ok(!Object.values(MESSAGES).some(text => /니다[.!]?$/.test(text)));
+});
