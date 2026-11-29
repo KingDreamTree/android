@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { comparePhotos } from './pose-evaluation.ts';
+import { comparePhotos, SCALE_BASIS_GUIDE } from './pose-evaluation.ts';
+import { MESSAGES } from './pose-score.js';
 import { completionFor } from './completion.ts';
 import { poll, delay } from './async.ts';
 import type { LocalPhoto } from './api.ts';
@@ -13,7 +14,7 @@ function photo(): LocalPhoto {
   return { uri: 'file:///test.jpg', width: 100, height: 100, landmarks, basis: 'TORSO', area: .4, source: 'UPLOAD' };
 }
 test('same pose passes server criteria', () => assert.equal(comparePhotos(photo(), photo(), criteria).blocked, false));
-test('one large arm mismatch is blocked even when average score is high', () => {
+test('[7] one large arm mismatch follows the web/server decision: a high score passes', () => {
   const ref = photo(); const user = photo(); const angle = 80 * Math.PI / 180;
   const dx = -.1, dy = .15;
   const x = .4 + dx * Math.cos(angle) - dy * Math.sin(angle);
@@ -22,7 +23,24 @@ test('one large arm mismatch is blocked even when average score is high', () => 
   user.landmarks[13] = { x, y, visibility: 1 };
   const result = comparePhotos(ref, user, criteria);
   assert.equal(result.detail.poseReason, 'JOINT_TOO_FAR');
-  assert.equal(result.blocked, true); assert.equal(result.pass, false);
+  assert.ok(result.pose_similarity >= criteria.threshold, `score ${result.pose_similarity}`);
+  assert.equal(result.blocked, false); assert.equal(result.pass, true);
+});
+test('[7] a low pose score is still blocked by evaluate (POSE)', () => {
+  const ref = photo(); const user = photo();
+  // arms raised overhead and knees spread: many angles differ, score ~30
+  for (const [i, x, y] of [[13, .3, .1], [14, .7, .1], [15, .3, -.05], [16, .7, -.05], [25, .3, .7], [26, .7, .7]] as const) user.landmarks[i] = { x, y, visibility: 1 };
+  const result = comparePhotos(ref, user, criteria);
+  assert.equal(result.blocked, true); assert.equal(result.blockReason, 'POSE');
+});
+test('[10] a different scale basis is caught before upload with the web guide', () => {
+  const user = photo(); user.basis = 'HIP_KNEE';
+  const result = comparePhotos(photo(), user, criteria);
+  assert.equal(result.blocked, true); assert.equal(result.scaleBasisMismatch, true);
+  assert.equal(result.message, SCALE_BASIS_GUIDE);
+});
+test('[19] NOT_ENOUGH_JOINTS asks for the reference parts, not the full body', () => {
+  assert.equal(MESSAGES.NOT_ENOUGH_JOINTS, '레퍼런스에 나온 부위가 보이도록 서주세요.');
 });
 test('completion retry stays on the original routine version', () => {
   const original = { sessionId: 'a', body: { month_routine_id: 'v1', cycle_no: 1, day_order: 1 } };
