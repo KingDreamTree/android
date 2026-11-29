@@ -7,7 +7,7 @@ import { useTask } from '../lib/useTask';
 import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';
 
 export default function LoginScreen() {
-  const { login, error } = useApp(); const task = useTask();
+  const { login, error, notice } = useApp(); const task = useTask();
   const start = () => void task.run(async () => { if (!kakaoConfigured) throw new Error(KAKAO_NOT_CONFIGURED); await login(); });
   const { height } = useWindowDimensions();
   return <Screen footer={<View style={{ gap: 12 }}>
@@ -23,6 +23,7 @@ export default function LoginScreen() {
     </View>
     <Image source={require('../../assets/onboarding-hero-phone.png')} resizeMode="contain" style={{ width: '100%', height: Math.min(250, Math.max(160, height * 0.25)), marginVertical: 4 }} />
     <View style={styles.steps}>{['체형 비교', '맞춤 루틴', '운동 피드백'].map((label, index) => <View key={label} style={{ flex: 1, gap: 8 }}><Text style={{ color: colors.accent, fontSize: 12 }}>0{index + 1}</Text><Text style={{ color: colors.ink, fontSize: 13 }}>{label}</Text></View>)}</View>
+    {notice && !task.error && <View accessibilityRole="alert" style={{ padding: 16, borderRadius: 16, backgroundColor: '#2A3A2F', borderWidth: 1, borderColor: '#3F6B4E' }}><Text style={{ color: colors.success, lineHeight: 22 }}>{notice}</Text></View>}
     <ErrorNotice message={task.error ?? error} />
   </Screen>;
 }

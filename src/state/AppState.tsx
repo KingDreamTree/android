@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState as NativeAppState } from 'react-native';
 import { api, ApiError, errorMessage, type LocalPhoto, type MobileConfig } from '../lib/api';
 import { storage, removeLegacyGuest } from '../lib/storage';
-import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
+import { kakaoAccessToken, kakaoLogout, kakaoUnlink } from '../lib/kakao';
 import { logoutOrKeep, startSession } from '../lib/auth-flows';
 import { restoreDraft } from '../lib/workflows';
 import { loadSessionViews } from '../lib/session-views';
@@ -16,7 +16,7 @@ const NEW_SESSION_STEPS: ActiveSession['steps'] = {
 };
 export type Draft = { /** restored without a known analysis mode: ask to restart, never guess */ modeUnknown?: boolean; sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; /** an inbody was uploaded in this draft at least once (R2) */ inbodyUploaded?: boolean; started?: boolean };
 type State = {
-  ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null;
+  ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null; notice: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
   analysis: AnalysisResult | null; routine: RoutineDetail | null; today: TodayRoutine | null; coach: CoachChatResponse | null;
   login(): Promise<void>; logout(): Promise<void>; deleteAccount(): Promise<void>;
@@ -32,6 +32,8 @@ export const useApp = () => { const value = useContext(Context); if (!value) thr
 export function AppProvider({ children }: React.PropsWithChildren) {
   const [ready, setReady] = useState(false); const [signedIn, setSignedIn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  // One-off success message for the login screen (e.g. after account deletion).
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<MobileConfig | null>(null);
   const [session, setSession] = useState<ActiveSession | null>(null);
@@ -130,7 +132,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     const kakaoToken = await kakaoAccessToken();
     const me = await api.auth.login(kakaoToken);
     await clearUserData();
-    setUser(me); setError(null); setSignedIn(true);
+    setUser(me); setError(null); setNotice(null); setSignedIn(true);
   };
   const logout = async () => {
     // POST /auth/logout, then local cleanup even if the server is unreachable (the revoke is retried later).
@@ -142,7 +144,9 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const deleteAccount = async () => {
     await api.deleteUser();
     await clearUserData(); setSignedIn(false); setError(null);
-    await kakaoLogout();
+    setNotice('계정과 모든 데이터를 삭제했어요. 그동안 RE:FIT과 함께해주셔서 고마워요.');
+    // Disconnect the Kakao account from this app; never blocks the deletion result.
+    await kakaoUnlink();
   };
   const begin = async (fresh = false) => {
     const capabilities = await api.config(); setConfig(capabilities);
@@ -171,5 +175,5 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ adoptAnalysis: setAnalysis, ready, signedIn, user, busy, error, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ adoptAnalysis: setAnalysis, ready, signedIn, user, busy, error, notice, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }

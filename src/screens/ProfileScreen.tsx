@@ -1,29 +1,47 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, s, Text } from '../components/ui';
+import Constants from 'expo-constants';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, radius, s, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';
+import { displayProgress } from '../lib/routine-progress';
 import type { RootNavigation } from '../navigation';
 
+const SUPPORT_URL = 'https://github.com/KingDreamTree/android/issues';
+const APP_VERSION = Constants.expoConfig?.version ?? '—';
+
 export default function ProfileScreen() {
-  const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask();
+  const app = useApp(); const nav = useNavigation<RootNavigation>();
+  // Separate tasks: a running logout must not spin the delete button (and vice versa).
+  const connectionTask = useTask(); const logoutTask = useTask(); const deleteTask = useTask(); const supportTask = useTask();
   const [connection, setConnection] = useState('');
-  const checkConnection = () => void task.run(async signal => { const result = await api.health(signal); setConnection(result.status === 'ok' ? result.mode === 'local_demo' ? '로컬 체험 서버에 연결되어 있어요. AI 결과는 샘플로 제공돼요.' : '서버에 정상적으로 연결되어 있어요.' : '서버 상태를 다시 확인해주세요.'); });
-  const remove = () => Alert.alert('계정과 데이터를 삭제할까요?', '사진, 분석 결과, 인바디, 운동 기록이 삭제됩니다. 삭제 후 복원할 수 없습니다.', [{ text: '취소', style: 'cancel' }, { text: '모두 삭제', style: 'destructive', onPress: () => void task.run(app.deleteAccount) }]);
+  const checkConnection = () => void connectionTask.run(async signal => { const result = await api.health(signal); setConnection(result.status === 'ok' ? result.mode === 'local_demo' ? '로컬 체험 서버에 연결되어 있어요. AI 결과는 샘플로 제공돼요.' : '서버에 정상적으로 연결되어 있어요.' : '서버 상태를 다시 확인해주세요.'); });
+  const logout = () => Alert.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요. 서버에 저장된 분석과 운동 기록은 그대로예요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
+  // Two steps: intent, then the exact scope. Success feedback is shown on the login screen.
+  const remove = () => Alert.alert('계정을 탈퇴할까요?', '탈퇴하면 RE:FIT의 모든 기록이 사라져요.', [{ text: '취소', style: 'cancel' }, {
+    text: '계속', style: 'destructive', onPress: () => Alert.alert('삭제되는 데이터를 확인해주세요', '• 등록한 사진과 체형 분석 결과\n• 인바디 수치\n• 루틴과 운동·변경 기록\n\n삭제 후에는 복원할 수 없습니다.', [{ text: '취소', style: 'cancel' }, { text: '모두 삭제하고 탈퇴', style: 'destructive', onPress: () => void deleteTask.run(app.deleteAccount) }]),
+  }]);
+  const contact = () => void supportTask.run(async () => { await Linking.openURL(SUPPORT_URL).catch(() => { throw new Error('문의 페이지를 열지 못했어요. 브라우저에서 ' + SUPPORT_URL + ' 로 접속해주세요.'); }); });
+  const shown = app.routine ? displayProgress(app.routine.progress) : null;
+  const busy = logoutTask.busy || deleteTask.busy;
+  const row = (title: string, icon: React.ComponentProps<typeof Ionicons>['name'], action: () => void) => <Pressable key={title} accessibilityRole="button" onPress={action} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: 1, borderBottomColor: colors.line }}><Ionicons name={icon} size={20} color={colors.ink} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15 }}>{title}</Text><Ionicons name="chevron-forward" size={16} color={colors.muted} /></Pressable>;
   return <Screen><Header title="마이페이지" />
-    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[s.subtitle, { fontSize: 23 }]}>카카오 회원</Text><Body muted style={{ fontSize: 12 }}>나의 운동과 변화를 기록하는 공간</Body></View></Row>
-    <Card><Row>{[[String(app.routine?.progress.completed_count || 0), '완료한 운동'], [app.routine ? `${app.routine.exercise_days_per_week}일` : '—', '주간 운동'], [app.analysis ? '1' : '0', '현재 분석']].map(([value, title]) => <View key={title} style={{ flex: 1, gap: 7, alignItems: 'center' }}><Text style={{ color: colors.accent, fontSize: 26, fontWeight: '600' }}>{value}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text></View>)}</Row></Card>
+    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[s.subtitle, { fontSize: 23 }]}>카카오 회원</Text><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
+    <Card><Row>{[[String(shown?.completedCount ?? 0), '완료한 운동'], [app.routine ? `${app.routine.exercise_days_per_week}일` : '—', '주간 운동'], [shown ? `${shown.percent}%` : '—', '루틴 진행률']].map(([value, title]) => <View key={title} style={{ flex: 1, gap: 7, alignItems: 'center' }}><Text style={{ color: colors.accent, fontSize: 26, fontWeight: '600' }}>{value}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text></View>)}</Row></Card>
     <Label>나의 활동</Label>
-    {[
-      { title: '운동 기록', icon: 'calendar-outline' as const, action: () => nav.navigate('History') },
-      { title: '루틴 피드백', icon: 'chatbubble-outline' as const, action: () => nav.navigate('Coach') },
-    ].map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}><Ionicons name={item.icon} size={20} color={colors.ink} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15 }}>{item.title}</Text><Ionicons name="chevron-forward" size={16} color={colors.muted} /></Pressable>)}
-    <Label>연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button secondary title="서버 연결 확인" busy={task.busy} onPress={checkConnection} /></Card>
-    <Label>계정</Label><Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃하면 이 기기의 로그인 정보와 임시 기록이 지워져요. 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={task.busy} onPress={() => void task.run(app.logout)} /></Card>
-    <Pressable accessibilityRole="button" disabled={task.busy} onPress={remove} style={{ paddingVertical: 14 }}><Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' }}>계정 및 데이터 삭제</Text></Pressable><ErrorNotice message={task.error} />
-    <Body muted style={{ textAlign: 'center', fontSize: 11 }}>RE:FIT · Version 1.0.0</Body>
+    {row('운동·변경 기록', 'calendar-outline', () => nav.navigate('History'))}
+    {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
+    <Label>도움말</Label>
+    {row('문의하기', 'mail-outline', contact)}
+    <ErrorNotice message={supportTask.error} />
+    {__DEV__ && <><Label>개발용 · 연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button secondary title="서버 연결 확인" busy={connectionTask.busy} onPress={checkConnection} /><ErrorNotice message={connectionTask.error} /></Card></>}
+    <Label>계정</Label>
+    <Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={logoutTask.busy} disabled={busy} onPress={logout} /><ErrorNotice message={logoutTask.error} /></Card>
+    <Pressable accessibilityRole="button" accessibilityState={{ busy: deleteTask.busy, disabled: busy }} disabled={busy} onPress={remove} style={{ minHeight: 48, justifyContent: 'center', borderRadius: radius.md }}><Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' }}>{deleteTask.busy ? '계정과 데이터를 삭제하는 중…' : '계정 탈퇴 및 데이터 삭제'}</Text></Pressable>
+    <ErrorNotice message={deleteTask.error} />
+    <Body muted style={{ textAlign: 'center', fontSize: 11 }}>RE:FIT · 버전 {APP_VERSION}</Body>
   </Screen>;
 }

@@ -38,6 +38,13 @@ export async function kakaoAccessToken(): Promise<string> {
   }
 }
 
+/** After account deletion: disconnect the app from the Kakao account. Best effort; failures are only logged. */
+export async function kakaoUnlink(): Promise<void> {
+  if (!kakaoConfigured) return;
+  try { const user = await loadSdk(); await user.unlink(); }
+  catch (error) { console.warn('[kakao] unlink skipped', (error as { code?: unknown } | null)?.code ?? 'error'); }
+}
+
 /** Best-effort Kakao SDK logout. RE:FIT logout never depends on it. */
 export async function kakaoLogout(): Promise<void> {
   if (!kakaoConfigured) return;

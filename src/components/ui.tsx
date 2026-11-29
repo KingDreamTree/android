@@ -4,7 +4,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshCo
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970' };
+export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970', success: '#6FD39A', info: '#7CC4F2' };
+/** Corner radius scale (chips/inputs → cards → pills). */
+export const radius = { sm: 10, md: 14, lg: 16, xl: 20, pill: 24 } as const;
 /** Bundled fonts (assets/fonts, loaded in App.tsx). Android does not synthesize weights for custom fonts, so each weight is its own family. */
 export const fonts = { regular: 'Pretendard-Regular', semibold: 'Pretendard-SemiBold', bold: 'Pretendard-Bold', brand: 'GongGothic-Bold' } as const;
 export const fontAssets = {
