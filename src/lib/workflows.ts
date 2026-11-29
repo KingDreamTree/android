@@ -27,7 +27,7 @@ export async function restoreDraft(api: Api, active: ActiveSession, saved: Draft
   return { sessionId: id, mode: mode ?? 'full', ...(mode == null && uploaded ? { modeUnknown: true } : {}),
     uploaded,
     started: jobs.items.some(j => ['VLM_PART', 'VLM_OVERALL'].includes(j.kind)) || Boolean(active.steps.analysis?.overall_status),
-    inbodyId: inbodies[0]?.inbody_id };
+    inbodyId: inbodies[0]?.inbody_id, inbodyUploaded: inbodies.length > 0 };
 }
 
 /**

@@ -1,13 +1,18 @@
 // Inbody step decisions (web App.tsx skipInbody / InbodyUploadAfterScreen). Pure: tested in Node.
 
 /**
- * "인바디 없이 분석하기": inbody is optional input, so its API must never block the photo analysis.
- * No inbody in this draft → no request at all. Otherwise delete it once; a failed delete does not block (web).
+ * "인바디 없이 분석하기" (R2).
+ * - Never uploaded in this draft → no request at all (the inbody API cannot block the photo analysis).
+ * - Uploaded at least once (e.g. A, then replacement B) → delete every inbody of the session, otherwise an older
+ *   DONE result would still feed the analysis.
+ * - Any list/delete failure throws: "without inbody" is not confirmed, the caller shows the error and a retry.
  */
-export async function skipInbody(inbodyId: string | null | undefined, deleteInbody: (id: string) => Promise<unknown>): Promise<'none' | 'deleted' | 'delete_failed'> {
-  if (!inbodyId) return 'none';
-  try { await deleteInbody(inbodyId); return 'deleted'; } catch { return 'delete_failed'; }
+export async function skipInbody(uploaded: boolean, list: () => Promise<{ inbody_id: string }[]>, deleteInbody: (id: string) => Promise<unknown>): Promise<'none' | 'deleted'> {
+  if (!uploaded) return 'none';
+  for (const row of await list()) await deleteInbody(row.inbody_id);
+  return 'deleted';
 }
+export const SKIP_INBODY_FAILED = '이전 인바디 결과를 지우지 못했어요. 다시 시도해주세요. 지우기 전에는 인바디 없이 진행하지 않아요.';
 
 /** After a replacement is saved, older results are cleaned up best-effort; failures never block the next step. */
 export async function removeOtherInbodies(keep: string, list: () => Promise<{ inbody_id: string }[]>, deleteInbody: (id: string) => Promise<unknown>) {

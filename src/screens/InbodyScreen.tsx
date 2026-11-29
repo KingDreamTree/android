@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
 import { poll } from '../lib/async';
 import { useTask } from '../lib/useTask';
-import { inbodySettled, needsExpand, normalizeMeasuredAt, removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
+import { SKIP_INBODY_FAILED, inbodySettled, needsExpand, normalizeMeasuredAt, removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
 import type { InbodyDetail, InbodySegmentKey } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 
@@ -54,7 +54,7 @@ export default function InbodyScreen() {
     try {
       setStatus('결과지에서 수치를 읽고 있어요.');
       const result = await api.uploadInbody(app.draft.sessionId, files, signal);
-      await app.updateDraft({ inbodyId: result.inbody_id }); setDetail(null); setValues({}); setSegmentValues({}); setFieldErrors({});
+      await app.updateDraft({ inbodyId: result.inbody_id, inbodyUploaded: true }); setDetail(null); setValues({}); setSegmentValues({}); setFieldErrors({});
       const parsed = await poll(() => api.inbody(result.inbody_id, signal), d => {
         if (d.status === 'FAILED') { load(d); throw new Error('일부 수치를 읽지 못했어요. 직접 수정하거나 건너뛸 수 있어요.'); }
         return d.status === 'DONE';
@@ -65,8 +65,10 @@ export default function InbodyScreen() {
   const proceed = (skip: boolean) => void task.run(async () => {
     if (!app.draft) return;
     if (skip) {
-      await skipInbody(app.draft.inbodyId, id => api.deleteInbody(id));
-      await app.updateDraft({ inbodyId: undefined });
+      const sessionId = app.draft.sessionId;
+      try { await skipInbody(Boolean(app.draft.inbodyUploaded || app.draft.inbodyId), () => api.inbodies(sessionId), id => api.deleteInbody(id)); }
+      catch { throw new Error(SKIP_INBODY_FAILED); }
+      await app.updateDraft({ inbodyId: undefined, inbodyUploaded: false });
     } else if (detail) {
       const patch: Record<string, unknown> = {};
       for (const [key] of fields) if (key in values) patch[key] = numberValue(values[key]);

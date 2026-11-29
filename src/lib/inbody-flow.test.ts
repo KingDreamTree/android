@@ -2,16 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { removeOtherInbodies, skipInbody } from './inbody-flow.ts';
 
-test('[3] skipping inbody makes no request when this draft has none', async () => {
+test('[3][R2] skipping inbody makes no request when this draft never uploaded one', async () => {
   let calls = 0;
-  assert.equal(await skipInbody(undefined, async () => { calls++; }), 'none');
+  assert.equal(await skipInbody(false, async () => { calls++; return []; }, async () => { calls++; }), 'none');
   assert.equal(calls, 0);
 });
-test('[3] skipping deletes the draft inbody once and an outage does not block the analysis', async () => {
+test('[R2] after A then replacement B, skipping deletes every inbody of the session', async () => {
   const deleted: string[] = [];
-  assert.equal(await skipInbody('i1', async id => { deleted.push(id); }), 'deleted');
-  assert.deepEqual(deleted, ['i1']);
-  assert.equal(await skipInbody('i1', async () => { throw new Error('503'); }), 'delete_failed');
+  assert.equal(await skipInbody(true, async () => [{ inbody_id: 'B' }, { inbody_id: 'A' }], async id => { deleted.push(id); }), 'deleted');
+  assert.deepEqual(deleted, ['B', 'A']);
+});
+test('[R2] a failed list or delete does not confirm "without inbody"', async () => {
+  await assert.rejects(skipInbody(true, async () => { throw new Error('503'); }, async () => {}));
+  await assert.rejects(skipInbody(true, async () => [{ inbody_id: 'A' }], async () => { throw new Error('500'); }));
 });
 test('[3] cleanup of older results after saving never throws', async () => {
   const deleted: string[] = [];
