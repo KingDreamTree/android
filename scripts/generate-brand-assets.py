@@ -59,8 +59,10 @@ def line_paths(parts, scale, left, baseline):
     return out
 
 
-def wordmark(lines, box, size, background=None):
-    """Center `lines` (list of [(text, color)]) inside a square `box` (px, centered) of a size×size canvas."""
+def wordmark(lines, box, size, background=None, circle=None):
+    """Center `lines` (list of [(text, color)]) inside a square `box` (px, centered) of a size×size canvas.
+    With `circle` (px diameter), the whole ink bounding box (its diagonal) also fits inside that centered circle,
+    so launcher circle masks never cut a corner of the glyphs."""
     texts = [''.join(t for t, _ in line) for line in lines]
     bounds = [bounds_of(t) for t in texts]
     widths = [b[2] - b[0] for b in bounds]
@@ -68,12 +70,21 @@ def wordmark(lines, box, size, background=None):
     gap = cap * 0.22
     total_h = cap * len(lines) + gap * (len(lines) - 1)
     scale = min(box / max(widths), box / total_h)
+    if circle:
+        # Real ink height (font units) of the stacked block, not just cap heights.
+        base_u = [cap * (i + 1) + gap * i for i in range(len(lines))]
+        ink_h = max(u - bb[1] for u, bb in zip(base_u, bounds)) - min(u - bb[3] for u, bb in zip(base_u, bounds))
+        scale = min(scale, circle / ((max(widths) ** 2 + ink_h ** 2) ** 0.5))
     top = (size - total_h * scale) / 2
     body = []
-    for i, (line, b) in enumerate(zip(lines, bounds)):
-        baseline = top + (cap * (i + 1) + gap * i) * scale
+    baselines = [top + (cap * (i + 1) + gap * i) * scale for i in range(len(lines))]
+    # Center the real ink box vertically (line cap heights differ slightly, e.g. 'RE:' vs 'FIT').
+    ink_top = min(bl - bb[3] * scale for bl, bb in zip(baselines, bounds))
+    ink_bottom = max(bl - bb[1] * scale for bl, bb in zip(baselines, bounds))
+    shift = (size - ink_top - ink_bottom) / 2
+    for line, b, baseline in zip(lines, bounds, baselines):
         left = (size - (b[2] - b[0]) * scale) / 2 - b[0] * scale
-        body += line_paths(line, scale, left, baseline)
+        body += line_paths(line, scale, left, baseline + shift)
     bg = f'<rect width="{size}" height="{size}" fill="{background}"/>' if background else ''
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">{bg}{"".join(body)}</svg>'
 
@@ -88,9 +99,12 @@ def render(name, svg):
 # Two stacked lines read better than one long line at launcher size (48dp): each glyph is ~2x larger.
 STACKED = [[('RE:', INK)], [('FIT', ACCENT)]]
 ONE_LINE = [[('RE:', INK), ('FIT', ACCENT)]]
-# Full icon (opaque, legacy launchers / Expo icon): content in ~70% of the canvas.
-render('icon', wordmark(STACKED, box=720, size=1024, background=BG))
-# Adaptive foreground: transparent, content inside the 66% safe zone and the circular mask (~600px box).
-render('adaptive-foreground', wordmark(STACKED, box=560, size=1024))
+# Launchers (e.g. Pixel) mask icons with a circle. The full ink bbox must fit inside a centered circle of
+# ~600px diameter on the 1024 canvas — well inside the 66% (676px) adaptive safe zone.
+SAFE_CIRCLE = 600
+# Full icon (opaque, legacy launchers / Expo icon): same circle margin.
+render('icon', wordmark(STACKED, box=720, size=1024, background=BG, circle=SAFE_CIRCLE))
+# Adaptive foreground: transparent, same circle margin.
+render('adaptive-foreground', wordmark(STACKED, box=560, size=1024, circle=SAFE_CIRCLE))
 # Splash logo: transparent one-line wordmark; Android 12+ shows it inside a circle, so keep it in ~62%.
 render('splash-logo', wordmark(ONE_LINE, box=640, size=1024))
