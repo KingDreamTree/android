@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Screen, Title } from '../components/ui';
+import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Screen, Title, colors } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, type Completion } from '../lib/api';
 import { storage } from '../lib/storage';
@@ -60,7 +60,8 @@ export default function WorkoutScreen() {
   return <Screen refreshing={task.busy} onRefresh={load} footer={ready && day && (!progress?.is_completed || pending) ? <Button title={pending ? '저장 중인 완료 기록 다시 보내기' : '오늘 운동 완료'} busy={task.busy} onPress={confirm} /> : undefined}>
     <Header title="오늘의 운동" back={() => nav.goBack()} />
     {!day && <ErrorNotice message={task.error} retry={load} />}
-    {!day || (progress?.is_completed && !pending) ? <Empty title={progress?.is_completed ? '4주기 루틴을 모두 마쳤어요' : '오늘의 루틴을 준비해볼까요?'} text={progress?.is_completed ? '꾸준히 쌓아온 운동 기록을 확인해보세요.' : '먼저 나에게 맞는 운동 루틴을 만들어주세요.'} action={<Button title={progress?.is_completed ? '운동 기록 보기' : '루틴 만들기'} onPress={() => nav.navigate(progress?.is_completed ? 'History' : 'RoutineSetup')} />} /> : <>
+    {/* Loading or a failed load is not "no routine": show the empty state only when the server said so. */}
+    {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? <Empty title={progress?.is_completed ? '4주기 루틴을 모두 마쳤어요' : '오늘의 루틴을 준비해볼까요?'} text={progress?.is_completed ? '꾸준히 쌓아온 운동 기록을 확인해보세요.' : '먼저 나에게 맞는 운동 루틴을 만들어주세요.'} action={<Button title={progress?.is_completed ? '운동 기록 보기' : '루틴 만들기'} onPress={() => nav.navigate(progress?.is_completed ? 'History' : 'RoutineSetup')} />} /> : <>
       <Label>오늘의 루틴</Label><Badge>{`Day ${progress ? displayProgress(progress).nextDay : day.day_order} · ${progress?.cycle_no ?? 1}주기`}</Badge><Title sub={day.estimated_duration_min ? `약 ${day.estimated_duration_min}분 · ${day.exercises.length}가지 운동` : undefined}>{day.title || '오늘도 한 걸음 더'}</Title>
       <Progress value={day.exercises.length ? checked.length / day.exercises.length * 100 : 0} /><Body muted>마친 운동을 체크하며 내 속도로 진행해요.</Body>
       {pending && <Card><Body>이전에 전송한 기록의 저장 여부를 확인해야 해요. 다시 보내도 한 번만 기록돼요.</Body></Card>}
