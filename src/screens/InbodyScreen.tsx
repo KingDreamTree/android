@@ -7,6 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
 import { poll } from '../lib/async';
 import { useTask } from '../lib/useTask';
+import { removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
 import type { InbodyDetail, InbodySegmentKey } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 
@@ -56,7 +57,7 @@ export default function InbodyScreen() {
   const proceed = (skip: boolean) => void task.run(async () => {
     if (!app.draft) return;
     if (skip) {
-      for (const row of await api.inbodies(app.draft.sessionId)) await api.deleteInbody(row.inbody_id);
+      await skipInbody(app.draft.inbodyId, id => api.deleteInbody(id));
       await app.updateDraft({ inbodyId: undefined });
     } else if (detail) {
       const patch: Record<string, unknown> = {};
@@ -76,7 +77,8 @@ export default function InbodyScreen() {
       }
       load(updated);
       // Preserve the previous result until the replacement has actually been saved.
-      for (const row of await api.inbodies(app.draft.sessionId)) if (row.inbody_id !== detail.inbody_id) await api.deleteInbody(row.inbody_id);
+      const sessionId = app.draft.sessionId;
+      await removeOtherInbodies(detail.inbody_id, () => api.inbodies(sessionId), id => api.deleteInbody(id));
       const warnings = Object.values(updated.validation).map(v => v.message);
       if (warnings.length) {
         Alert.alert('입력 수치를 한 번 더 확인해주세요', warnings.join('\n'), [{ text: '수정하기', style: 'cancel' }, { text: '확인했어요, 분석하기', onPress: () => nav.navigate('Analyze') }]);
