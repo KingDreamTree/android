@@ -13,6 +13,7 @@ import { useTask } from '../lib/useTask';
 import ExerciseCard from '../components/ExerciseCard';
 import { displayProgress } from '../lib/routine-progress';
 import { loadView } from '../lib/session-views';
+import { useLeaveGuard } from '../state/useLeaveGuard';
 import type { RootNavigation } from '../navigation';
 
 export default function WorkoutScreen() {
@@ -31,6 +32,7 @@ export default function WorkoutScreen() {
   }), [sessionId, run]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => { setChecked([]); setDone(false); }, [today?.month_routine_id, today?.cycle_no, day?.day_order]);
+  useLeaveGuard(checked.length > 0 && !done, '운동을 그만할까요?', '체크한 운동은 저장되지 않아요. 완료 기록은 [오늘 운동 완료]를 눌러야 남아요.');
   const clearPending = async () => { await storage.remove('pendingCompletion'); setPending(null); };
   const complete = () => void task.run(async () => {
     if (!sessionId || !today || !day || !progress || !ready) return;

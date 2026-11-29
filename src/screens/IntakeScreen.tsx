@@ -6,6 +6,8 @@ import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { choosePhotos, comparePhotos, inspectPhoto, photoExists } from '../lib/photos';
 import { useTask } from '../lib/useTask';
+import { BackHandler } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { poseScoreText, uploadFailure } from '../lib/intake-flow';
 import type { RootNavigation } from '../navigation';
 
@@ -16,6 +18,11 @@ export default function IntakeScreen() {
   const [score, setScore] = useState<number | null>(null); const [unavailable, setUnavailable] = useState(false);
   // Passed and uploaded: show the pose score before moving on (web pose-success).
   const [passedState, setPassed] = useState(false);
+  // Android back on step 2 returns to step 1 instead of leaving the flow.
+  useFocusEffect(React.useCallback(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (step !== 'user') return false; setStep('reference'); return true; });
+    return () => sub.remove();
+  }, [step]));
   const passed = passedState && Boolean(app.draft?.uploaded); // a newly chosen photo resets uploaded
   const pick = () => void task.run(async () => {
     const [chosen] = await choosePhotos(); if (!chosen) return;

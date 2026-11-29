@@ -7,6 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
 import { poll } from '../lib/async';
 import { useTask } from '../lib/useTask';
+import { useLeaveGuard } from '../state/useLeaveGuard';
 import { SKIP_INBODY_FAILED, inbodySettled, needsExpand, normalizeMeasuredAt, removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
 import type { InbodyDetail, InbodySegmentKey } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
@@ -33,14 +34,16 @@ export default function InbodyScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [detail, setDetail] = useState<InbodyDetail | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState('');
   const [segmentValues, setSegmentValues] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState(false); const [status, setStatus] = useState('');
   const inbodyId = app.draft?.inbodyId; const { run } = task;
   const load = (result: InbodyDetail) => {
     // A warning on a field hidden by the collapsed form must be visible.
     if (needsExpand(Object.keys(result.validation), fields.slice(0, 6).map(([key]) => key))) setExpanded(true);
-    setDetail(result); setValues(Object.fromEntries(Object.entries(result.fields).map(([k, v]) => [k, v == null ? '' : String(v)])));
-    setSegmentValues(Object.fromEntries(result.segments.flatMap(seg => [['lean_mass', seg.lean_mass], ['fat_mass', seg.fat_mass]].map(([key, val]) => [`${seg.segment}.${key}`, val == null ? '' : String(val)]))));
+    const nextValues = Object.fromEntries(Object.entries(result.fields).map(([k, v]) => [k, v == null ? '' : String(v)]));
+    const nextSegments = Object.fromEntries(result.segments.flatMap(seg => [['lean_mass', seg.lean_mass], ['fat_mass', seg.fat_mass]].map(([key, val]) => [`${seg.segment}.${key}`, val == null ? '' : String(val)])));
+    setDetail(result); setValues(nextValues); setSegmentValues(nextSegments); setLoaded(JSON.stringify([nextValues, nextSegments]));
   };
   useEffect(() => {
     if (inbodyId) void run(async signal => {
@@ -48,6 +51,9 @@ export default function InbodyScreen() {
       if (!signal.aborted) load(result);
     });
   }, [inbodyId, run]);
+  // Unsaved edits or an OCR upload in progress: confirm before leaving (hardware back too).
+  const edited = detail != null && JSON.stringify([values, segmentValues]) !== loaded;
+  useLeaveGuard(edited || Boolean(status), '입력을 그만할까요?', edited ? '수정한 인바디 수치가 저장되지 않아요.' : '결과지를 읽는 중이에요. 나가면 다시 올려야 할 수 있어요.');
   const upload = () => void task.run(async signal => {
     if (!app.draft) throw new Error('먼저 사진 두 장을 등록해주세요.');
     const files = await choosePhotos(true, app.config?.inbody_max_files ?? 5); if (!files.length) return;

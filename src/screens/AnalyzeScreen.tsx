@@ -73,6 +73,12 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     setStage(3); void app.refresh(); await delay(400, signal);
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Analysis' } }] });
   });
+  // Leaving the analysis (header or hardware back) goes Home, not back to the optional Inbody form.
+  useEffect(() => navigation.addListener('beforeRemove', event => {
+    if (event.data.action.type !== 'GO_BACK' && event.data.action.type !== 'POP') return;
+    event.preventDefault();
+    navigation.navigate('Main', { screen: 'Home' });
+  }), [navigation]);
   const onEnter = useEffectEvent((mode: 'resume' | 'force' = 'resume') => execute(mode));
   useEffect(() => {
     onEnter(route.params?.force ? 'force' : 'resume');
