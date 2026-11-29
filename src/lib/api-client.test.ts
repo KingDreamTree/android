@@ -68,12 +68,12 @@ test('resume restores capture mode and latest inbody using server state', async 
   assert.equal(restored.mode, 'quick'); assert.equal(restored.started, true); assert.equal(restored.uploaded, true); assert.equal(restored.inbodyId, 'new');
 });
 test('completion response loss reconciles from existing logs without another write', async () => {
-  const pending = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: ['before'] };
+  const pending = { sessionId: 's', routineId: 'v1', body: { day_order: 1, cycle_no: 1 }, logIds: ['before'] };
   const api = client(path => path.endsWith('/workout-logs') ? json([{ workout_log_id: 'before' }, { workout_log_id: 'saved' }]) : json({ month_routine_id: 'v1', cycle_no: 1, day: { day_order: 2 }, progress: {} }));
   assert.equal(await completionState(api, pending), 'recorded');
 });
 test('changed routine or day requires refreshed confirmation; stable state can retry', async () => {
-  const pending = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: [] };
+  const pending = { sessionId: 's', routineId: 'v1', body: { day_order: 1, cycle_no: 1 }, logIds: [] };
   for (const [version, day, expected] of [['v2', 1, 'changed'], ['v1', 2, 'changed'], ['v1', 1, 'retry']] as const) {
     const api = client(path => path.endsWith('/workout-logs') ? json([]) : json({ month_routine_id: version, cycle_no: 1, day: { day_order: day }, progress: {} }));
     assert.equal(await completionState(api, pending), expected);
@@ -473,4 +473,16 @@ test('[last 429] a 429 on the final attempt also blocks refresh until retry_afte
   clock = NOW + 10_000;
   assert.equal((await api.me()).user_id, 'u');
   assert.equal(refreshes, 4);
+});
+test('[15] the completion request follows the contract: no month_routine_id, even from an old saved entry', async () => {
+  const bodies: unknown[] = [];
+  const api = client((_path, init) => { bodies.push(JSON.parse(init.body as string)); return json({ workout_log_id: 'w' }, 201); });
+  await api.complete('s', { day_order: 2, cycle_no: 1, feedback_text: null });
+  await api.complete('s', { month_routine_id: 'v1', day_order: 2, cycle_no: 1 } as never);
+  assert.deepEqual(bodies, [{ day_order: 2, cycle_no: 1, feedback_text: null }, { day_order: 2, cycle_no: 1, feedback_text: null }]);
+});
+test('[15] an old pending entry (routine id inside body) still gets the local version check', async () => {
+  const old = { sessionId: 's', body: { month_routine_id: 'v1', day_order: 1, cycle_no: 1 }, logIds: [] };
+  const api = client(path => path.endsWith('/workout-logs') ? json([]) : json({ month_routine_id: 'v2', cycle_no: 1, day: { day_order: 1 }, progress: {} }));
+  assert.equal(await completionState(api, old), 'changed');
 });

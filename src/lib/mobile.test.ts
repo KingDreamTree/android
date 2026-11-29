@@ -43,9 +43,10 @@ test('[19] NOT_ENOUGH_JOINTS asks for the reference parts, not the full body', (
   assert.equal(MESSAGES.NOT_ENOUGH_JOINTS, '레퍼런스에 나온 부위가 보이도록 서주세요.');
 });
 test('completion retry stays on the original routine version', () => {
-  const original = { sessionId: 'a', body: { month_routine_id: 'v1', cycle_no: 1, day_order: 1 } };
-  assert.equal(completionFor('a', { month_routine_id: 'v2', cycle_no: 1, day_order: 2 }, original), original);
-  assert.equal(completionFor('b', original.body, original).sessionId, 'b');
+  const original = { sessionId: 'a', routineId: 'v1', body: { cycle_no: 1, day_order: 1 } };
+  assert.equal(completionFor('a', 'v2', { cycle_no: 1, day_order: 2 }, original), original);
+  const other = completionFor('b', 'v2', original.body, original);
+  assert.equal(other.sessionId, 'b'); assert.equal(other.routineId, 'v2');
 });
 test('poll stops immediately when aborted', async () => {
   const controller = new AbortController(); let reads = 0;

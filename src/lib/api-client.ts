@@ -10,7 +10,8 @@ export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-clien
 export type MobileConfig = { auth_mode: 'demo' | 'bearer'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
 export type PhotoFile = { uri: string; width: number; height: number };
 export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' };
-export type Completion = { month_routine_id: string; day_order: number; cycle_no: number; feedback_text?: null };
+/** WorkoutLogCreateRequest. month_routine_id is filled by the server from the active version: never sent. */
+export type Completion = { day_order: number; cycle_no: number; feedback_text?: null };
 export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown }
   // Secure storage could not be read, so an interrupted logout cannot be ruled out: nothing is restored, tokens are kept.
   | { status: 'unavailable'; error: unknown };
@@ -170,7 +171,7 @@ const api = {
   day: (id: string, day: number, signal?: AbortSignal) => request<RoutineDay>(`/routines/${id}/days/${day}`, {}, signal),
   photoSegmentation: (id: string) => request<import('../../shared/contracts').SegmentationInfo>(`/photos/${id}/segmentation`),
   signedUrls: (items: { bucket: string; path: string }[]) => request<{ items: { bucket: string; path: string; url: string; expires_at: string }[] }>('/storage/signed-urls', json('POST', { items })),
-  complete: (id: string, body: Completion) => request(`/sessions/${id}/workout-logs`, json('POST', body)),
+  complete: (id: string, body: Completion) => request(`/sessions/${id}/workout-logs`, json('POST', { day_order: body.day_order, cycle_no: body.cycle_no, feedback_text: body.feedback_text ?? null })),
   logs: (id: string) => request<WorkoutLog[]>(`/sessions/${id}/workout-logs`),
   revisions: (id: string) => request<RoutineRevision[]>(`/sessions/${id}/revisions`),
   coach: (id: string, messages: CoachChatMessage[], signal?: AbortSignal) => request<CoachChatResponse>(`/sessions/${id}/coach-chat`, json('POST', { messages }), signal),

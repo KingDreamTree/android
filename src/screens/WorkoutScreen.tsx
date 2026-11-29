@@ -43,8 +43,8 @@ export default function WorkoutScreen() {
       if (latest.month_routine_id !== today.month_routine_id || latest.cycle_no !== today.cycle_no || latest.day.day_order !== day.day_order || latest.progress.is_completed) {
         setToday(latest); throw new Error('오늘의 운동이 변경됐어요. 갱신된 내용을 확인해주세요.');
       }
-      const body: Completion = { month_routine_id: today.month_routine_id, cycle_no: progress.cycle_no, day_order: day.day_order, feedback_text: null };
-      saved = { sessionId, body, logIds: logs.map(log => log.workout_log_id) };
+      const body: Completion = { cycle_no: progress.cycle_no, day_order: day.day_order, feedback_text: null };
+      saved = { sessionId, routineId: today.month_routine_id, body, logIds: logs.map(log => log.workout_log_id) };
       await storage.set('pendingCompletion', saved); setPending(saved);
     }
     try { await api.complete(saved.sessionId, saved.body); }

@@ -1,7 +1,7 @@
 import { ApiError, type createApi } from './api-client.ts';
 import type { ActiveSession, AnalysisProgress, CoachChatMessage, RoutineRevision } from '../../shared/contracts.ts';
 import type { Draft } from '../state/AppState';
-import type { PendingCompletion } from './completion.ts';
+import { pendingRoutineId, type PendingCompletion } from './completion.ts';
 
 type Api = ReturnType<typeof createApi>;
 export async function loadRoutineVersions(api: Api, sessionId: string, localDemo: boolean, signal?: AbortSignal) {
@@ -31,12 +31,12 @@ export async function restoreDraft(api: Api, active: ActiveSession, saved: Draft
 }
 
 type ApiClient = ReturnType<typeof createApi>;
-// Check server state first: older servers may ignore month_routine_id.
+// Check server state first. The routine version is compared locally only (it is not part of the request).
 export async function completionState(api: ApiClient, pending: PendingCompletion) {
   const [today, logs] = await Promise.all([api.today(pending.sessionId), api.logs(pending.sessionId)]);
   if (pending.logIds && logs.some(log => !pending.logIds!.includes(log.workout_log_id))) return 'recorded' as const;
   const body = pending.body;
-  if (today.month_routine_id !== body.month_routine_id || today.progress.is_completed || today.cycle_no !== body.cycle_no || today.day.day_order !== body.day_order) return 'changed' as const;
+  if (today.month_routine_id !== pendingRoutineId(pending) || today.progress.is_completed || today.cycle_no !== body.cycle_no || today.day.day_order !== body.day_order) return 'changed' as const;
   return 'retry' as const;
 }
 export function isDefinitiveRejection(error: unknown) {
