@@ -1,6 +1,6 @@
 /* oxlint-disable react/only-export-components -- Native UI primitives share their immutable theme tokens. */
 import React from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -72,8 +72,18 @@ export function Collapsible({ title, children, initiallyOpen = false }: React.Pr
     {open && children}
   </View>;
 }
-export function Empty({ icon = 'scan-outline', title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: React.ReactNode }) {
-  return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}><View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View><Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
+/** Shared 3D illustrations (assets/illustrations, made by scripts/optimize-illustrations.py). */
+export const illustrations = {
+  coachApplied: require('../../assets/illustrations/coach-applied.webp'),
+  coachThinking: require('../../assets/illustrations/coach-thinking.webp'),
+  coachReflection: require('../../assets/illustrations/coach-reflection.webp'),
+  runner: require('../../assets/illustrations/runner.webp'),
+  photoGuide: require('../../assets/illustrations/photo-guide.webp'),
+  workoutComplete: require('../../assets/illustrations/workout-complete.webp'),
+  onboardingHero: require('../../assets/illustrations/onboarding-hero.webp'),
+};
+export function Empty({ icon = 'scan-outline', image, title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; /** illustration instead of the icon */ image?: number; title: string; text: string; action?: React.ReactNode }) {
+  return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}>{image ? <Image source={image} accessible={false} resizeMode="contain" style={{ width: 168, height: 168 }} /> : <View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View>}<Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
 }
 export function Progress({ value }: { value: number }) {
   const percent = Math.min(100, Math.max(0, value || 0));

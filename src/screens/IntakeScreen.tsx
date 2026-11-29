@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text, illustrations } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { choosePhotos, comparePhotos, inspectPhoto, photoExists } from '../lib/photos';
@@ -63,6 +63,6 @@ export default function IntakeScreen() {
     {!isRef && passed && score != null && <Card style={{ borderColor: colors.accent }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진이 등록됐어요</Text><Body>자세 일치도 {poseScoreText(score)}</Body><Body muted style={{ fontSize: 12 }}>다른 사진으로 바꾸려면 사진을 다시 선택해주세요.</Body></Card>}
     {!isRef && score != null && task.error && !unavailable && <Body muted>자세 일치도 {poseScoreText(score)}</Body>}
     <ErrorNotice message={task.error} retry={unavailable ? next : undefined} />
-    <Card><Text style={{ color: colors.ink, fontWeight: '700' }}>사진 선택 팁</Text>{['혼자 나온 사진을 골라주세요.', '밝은 조명에서 찍은 사진이 좋아요.', '몸의 윤곽이 보이는 옷을 입은 사진이 정확해요.'].map(text => <Body key={text} muted style={{ fontSize: 13 }}>• {text}</Body>)}</Card>
+    <Card><Row style={{ alignItems: 'center' }}><Image source={illustrations.photoGuide} accessibilityLabel="좋은 사진 예시: 혼자, 정면, 몸의 윤곽이 보이는 옷" resizeMode="contain" style={{ width: 84, height: 112 }} /><View style={{ flex: 1, gap: 6 }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진 선택 팁</Text>{['혼자 나온 사진을 골라주세요.', '밝은 조명에서 찍은 사진이 좋아요.', '몸의 윤곽이 보이는 옷을 입은 사진이 정확해요.'].map(text => <Body key={text} muted style={{ fontSize: 13 }}>• {text}</Body>)}</View></Row></Card>
   </Screen>;
 }

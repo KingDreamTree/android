@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Image, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s, Text } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s, Text, illustrations } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
 import { useStartAnalysis } from '../state/useStartAnalysis';
@@ -25,7 +25,7 @@ export default function HomeScreen() {
       <Body muted>{shown?.completedCount ?? 0} / {shown?.totalCount ?? 0}회 완료</Body><Progress value={shown?.percent ?? 0} />
       <Button title={progress?.is_completed ? '운동 기록 보기' : '오늘의 운동 시작'} onPress={() => nav.navigate(progress?.is_completed ? 'History' : 'Workout')} />
     </Card> : <Card style={{ padding: 20, gap: 18 }}>
-      <Row style={{ alignItems: 'center' }}><View style={{ flex: 1, gap: 10 }}><Badge>01 · 체형 비교</Badge><Text style={s.subtitle}>현재와 목표를{ '\n' }나란히 확인하세요</Text><Body muted style={{ fontSize: 13 }}>사진 등록 → 분석 → 루틴</Body></View><Image source={require('../../assets/routine-figure.png')} style={{ width: 100, height: 135 }} resizeMode="contain" /></Row>
+      <Row style={{ alignItems: 'center' }}><View style={{ flex: 1, gap: 10 }}><Badge>01 · 체형 비교</Badge><Text style={s.subtitle}>현재와 목표를{ '\n' }나란히 확인하세요</Text><Body muted style={{ fontSize: 13 }}>사진 등록 → 분석 → 루틴</Body></View><Image source={illustrations.runner} style={{ width: 100, height: 135 }} resizeMode="contain" /></Row>
       <Button title={app.analysis ? '분석 결과 확인' : app.session ? '분석 이어하기' : '체형 분석 시작'} busy={task.busy} onPress={() => app.analysis ? nav.navigate('Main', { screen: 'Analysis' }) : start()} />
     </Card>}
     <View style={{ gap: 6 }}><Row><Text style={[s.subtitle, { flex: 1 }]}>나의 활동</Text><Text style={{ fontSize: 12, color: colors.muted }}>RE:FIT</Text></Row>
