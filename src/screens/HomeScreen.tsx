@@ -1,18 +1,18 @@
 import React from 'react';
-import { Alert, Image, Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s, Text, illustrations } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
-import { useReanalyze, useStartAnalysis } from '../state/useStartAnalysis';
+import { useMeasureOptions, useNewMeasurement, useReanalyze, useStartAnalysis } from '../state/useStartAnalysis';
 import { displayProgress } from '../lib/routine-progress';
 import type { RootNavigation } from '../navigation';
 
 export default function HomeScreen() {
   const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
   const start = useStartAnalysis(task.run); const reanalyze = useReanalyze(task.run);
-  const newAnalysis = () => app.session ? Alert.alert('새 분석을 시작할까요?', '현재 분석을 보관하고 새 사진으로 시작해요.', [{ text: '취소', style: 'cancel' }, { text: '새로 시작', onPress: () => start(true) }]) : start();
+  const newMeasurement = useNewMeasurement(task.run); const options = useMeasureOptions();
   const progress = app.routine?.progress; const shown = progress ? displayProgress(progress) : null;
   const day = app.routine?.days.find(d => d.day_order === progress?.next_day_order);
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
@@ -35,7 +35,7 @@ export default function HomeScreen() {
         { icon: 'chatbubble-outline' as const, title: '운동 피드백', detail: '강도와 동작 조정', onPress: () => nav.navigate('Coach') },
       ].map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.line, opacity: pressed ? 0.6 : 1 })}><Ionicons name={item.icon} size={23} color={colors.ink} /><View style={{ flex: 1, gap: 4 }}><Text style={{ color: colors.ink, fontSize: 15, fontWeight: '600' }}>{item.title}</Text><Text style={{ color: colors.muted, fontSize: 12 }}>{item.detail}</Text></View><Ionicons name="chevron-forward" size={17} color={colors.muted} /></Pressable>)}
     </View>
-    {app.analysis && <Button secondary title="새 사진으로 다시 분석" busy={task.busy} onPress={newAnalysis} />}
+    {options.newMeasurement && !app.routine?.progress.is_completed && <Button secondary title="새로 측정하기" icon="camera-reverse-outline" busy={task.busy} onPress={newMeasurement} />}
     <Body muted style={{ fontSize: 11 }}>{app.config?.local_demo ? '로컬 체험 · 분석과 코치는 샘플이며 운동 기록은 저장됩니다.' : '사진 기반 비교는 운동 계획을 위한 참고 정보예요.'}</Body>
   </Screen>;
 }

@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from './AppState';
 import type { RootNavigation } from '../navigation';
+import { measureOptions } from '../lib/remeasure';
 
 type Run = (task: (signal: AbortSignal) => Promise<void>) => Promise<unknown>;
 export const REFERENCE_PICK_AGAIN = '이전 목표 사진을 불러오지 못했어요. 목표(레퍼런스) 사진을 다시 골라주세요.';
@@ -52,4 +53,14 @@ export function usePhotoReplace(run: Run) {
     { text: '목표 사진', onPress: () => go('reference') },
     { text: '현재 사진', onPress: () => go('user') },
   ]);
+}
+
+/** Which re-upload entry points apply to the current state (see measureOptions). */
+export function useMeasureOptions() {
+  const app = useApp(); const steps = app.session?.steps;
+  return measureOptions({
+    hasSession: Boolean(app.session), hasRoutine: Boolean(app.routine), analysisDone: Boolean(app.analysis),
+    analysisFailed: steps?.analysis.overall_status === 'FAILED',
+    photosUploaded: Boolean(steps?.reference_photo.uploaded && steps?.user_photo.uploaded),
+  });
 }
