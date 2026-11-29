@@ -1,8 +1,8 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState, Image, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors, Text, illustrations } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { delay } from '../lib/async';
@@ -73,6 +73,12 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     setStage(3); void app.refresh(); await delay(400, signal);
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Analysis' } }] });
   });
+  // Leaving the analysis (header or hardware back) goes Home, not back to the optional Inbody form.
+  useEffect(() => navigation.addListener('beforeRemove', event => {
+    if (event.data.action.type !== 'GO_BACK' && event.data.action.type !== 'POP') return;
+    event.preventDefault();
+    navigation.navigate('Main', { screen: 'Home' });
+  }), [navigation]);
   const onEnter = useEffectEvent((mode: 'resume' | 'force' = 'resume') => execute(mode));
   useEffect(() => {
     onEnter(route.params?.force ? 'force' : 'resume');
@@ -82,7 +88,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
   return <Screen footer={<Button secondary title="홈에서 기다리기" onPress={() => navigation.popToTop()} />}>
     <Header title="분석 중" back={() => navigation.goBack()} /><Badge>나만의 방향을 찾는 중</Badge>
     <Title sub="사진과 체형 정보를 꼼꼼히 살펴보고 있어요. 홈으로 이동해도 서버의 분석은 계속 진행돼요.">변화의 출발점을{ '\n' }살펴보고 있어요.</Title>
-    <View style={{ alignItems: 'center', paddingVertical: 35 }}><View style={{ padding: 35, borderRadius: 80, backgroundColor: '#333333', borderWidth: 1, borderColor: '#555555' }}><Ionicons name="body-outline" size={80} color={colors.accent} /></View></View>
+    <View style={{ alignItems: 'center', paddingVertical: 12 }}><Image source={illustrations.runner} accessible={false} resizeMode="contain" style={{ width: 150, height: 218 }} /></View>
     <Label>분석 진행</Label><Progress value={[12, 42, 76, 100][stage]} />
     <Card>{['사진과 자세 확인', '부위별 특징 비교', '나의 운동 방향 정리'].map((text, index) => <View key={text} accessible accessibilityLabel={`${index + 1}단계 ${text}, ${stage > index ? '완료' : stage === index ? '진행 중' : '대기'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Ionicons name={stage > index ? 'checkmark-circle' : stage === index ? 'ellipse' : 'ellipse-outline'} color={stage >= index ? colors.accent : '#8A8A8A'} size={22} /><Text style={{ fontSize: 15, color: stage >= index ? colors.ink : colors.muted }}>{text}</Text></View>)}</Card>
     {notice && !task.error && <Body muted>{notice}</Body>}

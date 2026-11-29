@@ -6,7 +6,10 @@ const NATIVE_APP_KEY = (process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY || '').trim
 
 /** False when this build has no Kakao key (or runs on web): the login button explains instead of crashing. */
 export const kakaoConfigured = Platform.OS !== 'web' && NATIVE_APP_KEY.length > 0;
-export const KAKAO_NOT_CONFIGURED = '카카오 설정 없음 · 이 빌드에는 카카오 앱 키가 없어 로그인할 수 없어요.';
+// Users see a plain message; developers also get the cause (missing app key in this build).
+export const KAKAO_NOT_CONFIGURED = typeof __DEV__ !== 'undefined' && __DEV__
+  ? '이 개발 빌드에는 카카오 앱 키가 없어 로그인할 수 없어요. (KAKAO_NATIVE_APP_KEY 확인)'
+  : '지금은 카카오 로그인을 사용할 수 없어요. 잠시 후 다시 시도하거나 문의해주세요.';
 
 type KakaoUser = typeof import('@react-native-kakao/user');
 let sdk: Promise<KakaoUser> | null = null;
@@ -36,6 +39,13 @@ export async function kakaoAccessToken(): Promise<string> {
     if (kakaoCode(error) === 'Cancelled') throw new Error('카카오 로그인을 취소했어요.');
     throw new Error('카카오 로그인에 실패했어요. 잠시 후 다시 시도해주세요.');
   }
+}
+
+/** After account deletion: disconnect the app from the Kakao account. Best effort; failures are only logged. */
+export async function kakaoUnlink(): Promise<void> {
+  if (!kakaoConfigured) return;
+  try { const user = await loadSdk(); await user.unlink(); }
+  catch (error) { console.warn('[kakao] unlink skipped', (error as { code?: unknown } | null)?.code ?? 'error'); }
 }
 
 /** Best-effort Kakao SDK logout. RE:FIT logout never depends on it. */

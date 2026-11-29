@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
+import { GALLERY_DENIED, GALLERY_SETTINGS_BODY, GALLERY_SETTINGS_TITLE, galleryAction } from './permissions';
 import { detectPose } from '../../modules/refit-pose';
 export { comparePhotos } from './pose-evaluation';
 import type { PhotoFile, LocalPhoto } from './api';
@@ -19,6 +20,14 @@ export async function normalizePhoto(photo: PhotoFile, mirror = false, maxSide =
   return { uri, width: image.width, height: image.height };
 }
 export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFile[]> {
+  if (Platform.OS !== 'web') {
+    const action = galleryAction(await ImagePicker.requestMediaLibraryPermissionsAsync());
+    if (action === 'open-settings') {
+      Alert.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
+      return [];
+    }
+    if (action === 'denied') throw new Error(GALLERY_DENIED);
+  }
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, selectionLimit: multiple ? limit : 1, quality: 1 });
   if (result.canceled) return [];
   const photos: PhotoFile[] = [];

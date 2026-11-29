@@ -1,9 +1,9 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s } from '../components/ui';
+import { Badge, Body, Button, Card, Collapsible, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
 import { MASK_OPACITY, loadLabelMap, maskPath, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';
@@ -109,24 +109,29 @@ export default function AnalysisScreen() {
     void api.bodyParts().then(data => { if (active) setBodyParts(data.items); }).catch(() => undefined);
     return () => { active = false; };
   }, [sessionId, result]);
-  return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
+  // The next step stays visible (footer) instead of sitting under a long report.
+  const cta = result ? <Button title={app.routine ? '나의 루틴 이어가기' : '분석에 맞는 루틴 만들기'} icon="barbell-outline" onPress={() => nav.navigate(app.routine ? 'Workout' : 'RoutineSetup')} /> : undefined;
+  const oneLine = result?.overall?.realistic_direction?.summary || result?.overall?.realistic_direction?.reason || result?.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.';
+  return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()} footer={cta}>
     <Header title="나의 분석" /><ErrorNotice message={app.error} retry={() => void app.refresh()} /><ErrorNotice message={task.error} />
     {!result ? <Empty title="변화의 방향을 찾아볼까요?" text="목표 사진과 현재 사진을 비교하면 나에게 필요한 운동 방향을 확인할 수 있어요." action={<Button title={app.draft?.started ? '분석 진행 확인' : '분석 시작하기'} busy={task.busy} onPress={() => { if (app.draft?.started) nav.navigate('Analyze'); else start(); }} />} /> : <>
-      <Label>{result.overall?.score_source === 'LOCAL_SAMPLE' ? '샘플 리포트 · 실제 체형 평가가 아닙니다' : '분석 결과'}</Label><Title sub={result.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.'}>체형 비교 분석</Title>
-      {hasScore(result.overall?.similarity_score) && <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
-        <Badge>체형 유사도</Badge>
-        <View accessible accessibilityLabel={`체형 유사도 ${Math.round(result.overall!.similarity_score!)}점, 100점 만점, 비교 가능한 부위 기준`} style={{ width: 188, height: 188, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={188} height={188} style={{ position: 'absolute' }}><Circle cx={94} cy={94} r={81} stroke={colors.raised} strokeWidth={9} fill="none" /><Circle cx={94} cy={94} r={81} stroke={colors.accent} strokeWidth={9} fill="none" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(100, result.overall?.similarity_score || 0)) / 100 * 509} 509`} rotation={-90} origin="94, 94" /></Svg>
-          <Text style={{ fontSize: 54, fontWeight: '600', color: colors.ink, fontVariant: ['tabular-nums'] }}>{result.overall?.similarity_score == null ? '—' : Math.round(result.overall.similarity_score)}<Text style={{ fontSize: 16, color: colors.muted }}> / 100</Text></Text>
-          <Text style={{ fontSize: 12, color: colors.muted }}>비교 가능한 부위 기준</Text>
-        </View>
-        <Body muted style={{ fontSize: 13, textAlign: 'center' }}>{result.overall?.score_rationale}</Body>
-      </Card>}
+      <Label>{result.overall?.score_source === 'LOCAL_SAMPLE' ? '샘플 리포트 · 실제 체형 평가가 아닙니다' : '분석 결과'}</Label><Title>체형 비교 분석</Title>
+      {/* Summary first: similarity + one-line direction. The full report is folded below. */}
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        {hasScore(result.overall?.similarity_score) && <View accessible accessibilityLabel={`체형 유사도 ${Math.round(result.overall!.similarity_score!)}점, 100점 만점, 비교 가능한 부위 기준`} style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={112} height={112} style={{ position: 'absolute' }}><Circle cx={56} cy={56} r={49} stroke={colors.raised} strokeWidth={8} fill="none" /><Circle cx={56} cy={56} r={49} stroke={colors.accent} strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(100, result.overall?.similarity_score || 0)) / 100 * 308} 308`} rotation={-90} origin="56, 56" /></Svg>
+          <Text style={{ fontSize: 34, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] }}>{Math.round(result.overall!.similarity_score!)}</Text>
+          <Text style={{ fontSize: 11, color: colors.muted }}>/ 100 유사도</Text>
+        </View>}
+        <View style={{ flex: 1, gap: 6 }}><Badge>한 줄 요약</Badge><Body>{oneLine}</Body></View>
+      </Card>
       <ErrorNotice message={mediaError} retry={() => void app.refresh()} />
       {pickable.length > 0 && <><Label>부위별 비교</Label><Text style={s.subtitle}>{priorityHeadline(result.overall?.priority_parts, result.parts)}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{pickable.map(p => <Pressable key={p.class_name} accessibilityRole="button" accessibilityState={{ selected: selected === p.class_name }} onPress={() => setSelected(p.class_name)} style={{ minHeight: 48, justifyContent: "center", paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: selected === p.class_name ? colors.accent : colors.surface, borderWidth: 1, borderColor: colors.line }}><Text style={{ color: selected === p.class_name ? colors.onAccent : colors.ink, fontWeight: '600' }}>{partName(p)}</Text></Pressable>)}</ScrollView></>}
       <Card style={{ padding: 14 }}><Row style={{ alignItems: 'flex-start' }}><ComparePhoto sessionId={sessionId!} kind="reference" title="나의 레퍼런스" info={segmentation?.reference} local={app.draft?.reference} fallback={photos.reference} selected={segmentation?.comparable.cross_paired ? selected?.replace(/Left|Right/g, side => side === 'Left' ? 'Right' : 'Left') || null : selected} /><ComparePhoto sessionId={sessionId!} kind="user" title="현재의 나" info={segmentation?.user} local={app.draft?.user} fallback={photos.user} selected={selected} /></Row><Body muted style={{ fontSize: 11 }}>부위별 비교는 촬영 각도·조명·옷차림에 영향을 받아요.</Body></Card>
       {part && <Card><Row><Text style={[s.subtitle, { flex: 1 }]}>{partName(part)}</Text><Badge>{part.gap_level == null ? '확인 어려움' : { NONE: '유사함', SLIGHT: '작은 차이', MODERATE: '차이 있음', SIGNIFICANT: '뚜렷한 차이' }[part.gap_level]}</Badge></Row>{blockedBadge(part, result.inbody_id) && <Badge dark>{blockedBadge(part, result.inbody_id)}</Badge>}<Body>{part.assessment || '이 사진에서는 정확하게 판단하기 어려워요.'}</Body>{part.differences.map((d, i) => <Body muted key={i}>• {d}</Body>)}{part.confidence && <Text style={{ color: colors.muted, fontSize: 12 }}>분석 신뢰도 · {{ HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }[part.confidence]}</Text>}</Card>}
+      <Collapsible title="세부 리포트 펼쳐보기">
+      {result.overall?.score_rationale ? <Card><Label>유사도는 이렇게 계산했어요</Label><Body muted>{result.overall.score_rationale}</Body></Card> : null}
       {result.overall?.key_differences?.length ? <Card><Label>눈에 보이는 주요 차이</Label>{result.overall.key_differences.map((text, i) => <Body key={i}>• {text}</Body>)}</Card> : null}
       {[['현재 나의 특징', result.overall?.user_profile], ['레퍼런스의 특징', result.overall?.reference_profile]].map(([title, profile]) => typeof profile === 'object' && profile ? <Card key={String(title)}><Label>{String(title)}</Label>{profile.summary && <Body>{profile.summary}</Body>}{profile.characteristics.map((text, i) => <Body muted key={i}>• {text}</Body>)}</Card> : null)}
       {result.overall?.realistic_direction && <Card><Label>앞으로의 운동 방향</Label><Body>{result.overall.realistic_direction.summary || result.overall.realistic_direction.reason}</Body></Card>}
@@ -134,7 +139,7 @@ export default function AnalysisScreen() {
       {result.overall?.silhouette && <Card><Label>전체 균형</Label><Body>{result.overall.silhouette}</Body></Card>}
       {Boolean(result.overall?.strengths.length) && <Card><Label>지금의 좋은 점</Label>{result.overall?.strengths.map((t, i) => <Body key={i}>• {t}</Body>)}</Card>}
       {Boolean(result.overall?.cautions.length || result.overall?.comparison_limitations?.length || result.excluded.length) && <Card><Label>함께 확인해주세요</Label>{[...(result.overall?.cautions || []), ...(result.overall?.comparison_limitations || []), ...result.excluded.map(p => `${partName(p)}: ${p.reason}`)].map((t, i) => <Body muted key={i}>{t}</Body>)}</Card>}
-      <Button title={app.routine ? '나의 루틴 이어가기' : '분석에 맞는 루틴 만들기'} icon="barbell-outline" onPress={() => nav.navigate(app.routine ? 'Workout' : 'RoutineSetup')} />
+      </Collapsible>
       <Body muted style={{ fontSize: 12 }}>{result.disclaimer}</Body>
     </>}
   </Screen>;
