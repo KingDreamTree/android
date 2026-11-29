@@ -6,6 +6,7 @@ import { storage, removeLegacyGuest } from '../lib/storage';
 import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
 import { logoutOrKeep, startSession } from '../lib/auth-flows';
 import { restoreDraft } from '../lib/workflows';
+import { loadSessionViews } from '../lib/session-views';
 import { clearPhotos, removePhoto } from '../lib/photos';
 import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse, User } from '../../shared/contracts';
 
@@ -84,12 +85,13 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         if (generation !== epoch.current) return;
         setConfig(capabilities); setSession(active);
         if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
-        const optional = async <T,>(fn: () => Promise<T>) => {
-          try { return await fn(); } catch (err) { if (err instanceof ApiError && err.status === 404) return null; throw err; }
-        };
-        const [result, plan, daily] = await Promise.all([optional(() => api.analysis(active.session_id)), optional(() => api.routine(active.session_id)), optional(() => api.today(active.session_id))]);
+        // Each view is stored on its own: a failing today/routine must not hide a finished analysis.
+        const views = await loadSessionViews({ analysis: () => api.analysis(active.session_id), routine: () => api.routine(active.session_id), today: () => api.today(active.session_id) });
         if (generation !== epoch.current) return;
-        setAnalysis(result?.overall?.status === 'DONE' ? result : null); setRoutine(plan); setToday(daily);
+        if (views.analysis.ok) setAnalysis(views.analysis.value?.overall?.status === 'DONE' ? views.analysis.value : null);
+        if (views.routine.ok) setRoutine(views.routine.value);
+        if (views.today.ok) setToday(views.today.value);
+        if (views.error) setError(errorMessage(views.error));
         if (draftRef.current?.sessionId !== active.session_id) {
           const recovered = await restoreDraft(api, active, null);
           if (generation !== epoch.current) return;
