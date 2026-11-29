@@ -1,9 +1,54 @@
 # Android ↔ 기존 FastAPI 연결
 
 백엔드 API 추가/변경 없이 Android 소비 코드만 변경한다. `src/lib/api-client.ts`는
-플랫폼 독립 HTTP 클라이언트, `src/lib/api.ts`는 Expo 환경변수와 기기 사용자 ID를 연결한다.
-기존 `X-User-Id` 체험 계정을 사용한다. 소셜 로그인 제공자는 카카오만 사용하며,
-실제 카카오 OAuth 인증은 보류 상태다. 현재 버튼은 카카오 계정 연결 없이 체험 로그인을 수행한다.
+플랫폼 독립 HTTP 클라이언트, `src/lib/auth-client.ts`는 리핏 토큰 저장·갱신·로그아웃을 담당한다.
+`src/lib/api.ts`는 Expo 환경변수와 OS 보안 저장소를 연결한다.
+인증 계약의 원본은 백엔드 `docs/app-auth.md`(app/develop 브랜치)다.
+
+## 인증
+
+로그인 제공자는 카카오만 사용한다. `X-User-Id`는 보내지 않는다(서버는 이 헤더만 있으면 401).
+
+1. 카카오 SDK(`@react-native-kakao/user`의 `login()`)로 **카카오 액세스 토큰**을 받는다.
+   카카오톡이 설치돼 있으면 카카오톡으로, 없으면 카카오 계정으로 로그인한다.
+2. `POST /auth/kakao` `{"access_token": "<카카오 토큰>"}` → 리핏 `access_token`·`refresh_token`·`expires_at`·`user`.
+3. 토큰은 `expo-secure-store`(Android Keystore)에 **하나의 객체**로 저장한다:
+   `{access_token, refresh_token, expires_at, pending_request_id}`.
+   AsyncStorage·로그·URL에는 넣지 않는다. 토큰은 불투명 값이며 JWT로 해석하지 않는다.
+4. 보호된 API에는 `Authorization: Bearer <access_token>`을 붙인다.
+   공개 API(`/health`, `/body-parts`, `/pose-criteria`, `/mobile/config`)는 헤더를 붙이지 않는다.
+   POD `/upload`는 기존대로 `X-Upload-Token`만 보낸다.
+5. 자동 갱신(`POST /auth/refresh`, Bearer 없음):
+   - `expires_at` 30초 전이면 요청 전에 갱신한다. 보호된 API가 401이면 갱신한 뒤 원래 요청을 **한 번만** 재시도한다.
+   - 갱신은 동시에 하나만 진행한다. 다른 요청은 그 결과를 기다린다.
+   - 보내기 전에 새 UUID `request_id`를 토큰과 함께 저장한다. 네트워크 오류·429·503이면
+     같은 `refresh_token`+`request_id`로 최대 3회 재시도한다(429는 `retry_after_sec`만큼 기다린다.
+     30초를 넘으면 기다리지 않고 그 오류로 실패한다. 그 시각 전의 갱신 시도는 요청 없이 같은 429로 끝난다).
+     `request_id`는 보안 저장소 기록이 확인된 뒤에만 보낸다. 저장에 실패하면 이전 상태를 유지하고 오류를 낸다.
+     로그인·로그아웃 뒤 늦게 도착한 이전 세션의 갱신 응답은 새 세션을 지우거나 되살리지 않는다.
+     그래도 실패하면 토큰과 `request_id`를 보존한다. 다음 요청이나 앱 재시작 때 같은 값으로 이어서 재시도한다.
+   - 성공하면 새 토큰 쌍과 만료 시각으로 객체를 교체하고 `request_id`를 지운다.
+     복구된 토큰이 이미 만료됐으면(`expires_in=0`) 새 `refresh_token`과 새 `request_id`로 다시 갱신한다.
+   - 재로그인으로 전환하는 경우는 `/auth/refresh`가 `401 INVALID_REFRESH_TOKEN`을 돌려줄 때뿐이다.
+     일반 API 401, 오프라인, 429, 503은 로그인 정보를 지우지 않는다.
+6. 앱 시작: 저장된 토큰을 복원하고 필요하면 갱신한 뒤 `GET /users/me`로 확인한다(최대 15초).
+   성공하면 로그인 상태로 들어간다. 저장된 토큰이 없거나 갱신이 거절되면 로그인 화면을 띄운다.
+   오프라인·429·503이면 로그인 상태를 유지하고 오류 안내를 띄운 뒤 다음 새로고침에서 다시 시도한다.
+   이전 버전의 게스트 ID와 `signedIn` 값은 시작 시 삭제한다.
+   보안 저장소를 읽지 못하면 아무것도 복원하지 않고(토큰 보존) 로그인 화면에 오류를 표시한다.
+   저장된 refresh_token이 로그아웃 대기 목록에도 있으면 로그아웃 도중 종료된 것으로 본다.
+   이때는 토큰을 지우고 로그인 화면으로 간 뒤 서버 폐기만 다시 보낸다.
+7. 로그아웃: 진행 중인 갱신을 기다린 뒤 `POST /auth/logout` `{"refresh_token": ...}`(Bearer 없음)을 보낸다.
+   로그아웃 중에는 API와 갱신을 막는다. 갱신을 기다리던 요청도 보내지 않는다.
+   서버 폐기 정보(refresh_token)를 보안 저장소의 대기 목록에 먼저 옮긴다.
+   이 기록에 실패하면 토큰을 지우지 않고 "로그아웃하지 못했어요. 다시 시도해주세요."를 표시한다.
+   그다음 서버 응답과 관계없이 로컬 토큰, 사용자 캐시(초안, 코치 기록, 미확인 요청, 로컬 사진)를 지우고
+   카카오 SDK 로그아웃을 한다. 서버가 204(또는 400/401)를 주면 대기 목록에서 지운다.
+   네트워크 오류나 503이면 다음 앱 시작이나 로그인 때 다시 보낸다.
+8. 회원 탈퇴: `DELETE /users/me`(Bearer). 204 뒤 로컬 토큰·캐시를 지우고 카카오 SDK 로그아웃을 한다.
+   서버 세션은 계정과 함께 삭제되므로 `/auth/logout`은 부르지 않는다. 카카오 연결 해제(unlink)는 하지 않는다.
+
+`POST /users`(익명 계정 생성)는 더 이상 호출하지 않는다.
 
 ## 기능과 기존 API
 
@@ -11,7 +56,8 @@
 
 | 앱 기능 | 기존 API |
 | --- | --- |
-| 체험 계정·탈퇴 | POST `/users`, GET/DELETE `/users/me` |
+| 로그인·갱신·로그아웃 | POST `/auth/kakao`, POST `/auth/refresh`, POST `/auth/logout` |
+| 내 정보·탈퇴 | GET/DELETE `/users/me` |
 | 분석 시작·복원·보관 | POST `/sessions`, GET `/sessions/active`, POST `/sessions/{id}/archive` |
 | 자세 기준 | GET `/pose-criteria` |
 | 사진 등록·조회 | POST/GET `/sessions/{id}/photos/reference`, POST/GET `/sessions/{id}/photos/user` |
@@ -51,6 +97,10 @@ POD URL 유무로 선택한다. `/mobile/config`의 실제 응답이 환경변�
 
 ## 실제 서버와 로컬 체험
 
+`dev:local`·`test:api`·`backend:local`은 레포에 없는 로컬 체험 서버(`app.local.main`) 전용이라
+현재 사용할 수 없다. 이 서버는 새 Bearer 인증을 지원하지 않는다. 앱의 **샘플로 먼저 둘러보기**
+(`/local/sample`, `X-User-Id` 게스트) 경로도 제거했다. `local_demo` 안내 문구 분기는 실서버에서 동작하지 않으며 그대로 둔다.
+
 실제 API 주소는 `.env`의 `EXPO_PUBLIC_API_BASE_URL`에 `/api/v1`까지 포함해 설정한다.
 POD 방식이면 `EXPO_PUBLIC_POD_BASE_URL`도 필요하다. 변경 후 Metro를 재시작한다.
 Android 에뮬레이터에서 Mac의 API는 `http://10.0.2.2:8000/api/v1`이다.
@@ -66,11 +116,9 @@ Android 에뮬레이터에서 Mac의 API는 `http://10.0.2.2:8000/api/v1`이다.
 npm run typecheck
 npm test
 npm run test:android
-npm run test:api
 npm run export:android
 ```
 
-`test:api`는 형제 폴더의 기존 FastAPI 로컬 앱을 임시 포트·임시 SQLite DB로 실행하고
-실제 Android 클라이언트로 HTTP 통신한다. 사용자 DB나 실행 중인 서버는 사용하지 않는다.
-백엔드 위치는 `REFIT_BACKEND_DIR`로 지정할 수 있고 해당 `.venv`가 필요하다.
-이 테스트는 실 Supabase·POD·AI 실행이나 에뮬레이터 UI 자동화를 대체하지 않는다.
+`npm test`는 Bearer 헤더, 단일 갱신, 같은 `request_id` 재시도, `INVALID_REFRESH_TOKEN` 로그아웃 전환,
+로그아웃 대기 목록을 가짜 fetch로 검증한다. 실제 카카오 SDK 로그인은 개발 빌드 기기에서 확인한다.
+`test:api`는 위 로컬 체험 서버 전용이라 현재 실행할 수 없다.

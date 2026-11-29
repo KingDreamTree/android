@@ -1,28 +1,35 @@
 import { poll } from './async.ts';
+import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from './api-error.ts';
+import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
   SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse } from '../../shared/contracts';
 
-export type MobileConfig = { auth_mode: 'demo'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
+export { ApiError, NetworkError, StorageError } from './api-error.ts';
+export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
+export type MobileConfig = { auth_mode: 'demo' | 'bearer'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
 export type PhotoFile = { uri: string; width: number; height: number };
 export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' };
 export type Completion = { month_routine_id: string; day_order: number; cycle_no: number; feedback_text?: null };
-export class ApiError extends Error {
-  status: number; code: string; detail: unknown;
-  constructor(status: number, code: string, message: string, detail?: unknown) { super(message); this.status = status; this.code = code; this.detail = detail; }
-}
+export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown }
+  // Secure storage could not be read, so an interrupted logout cannot be ruled out: nothing is restored, tokens are kept.
+  | { status: 'unavailable'; error: unknown };
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '잠시 후 다시 시도해주세요.';
 
 export type ClientOptions = {
   baseUrl: string; podUrl?: string; pipeline?: 'storage' | 'pod';
-  identity: { get(): Promise<string | null>; set(id: string): Promise<void>; clear(): Promise<void> };
+  /** OS secure storage (Android Keystore) for the RE:FIT token pair. Never AsyncStorage. */
+  tokens: SecretStore<AuthTokens>;
+  pendingLogout?: SecretStore<string[]>;
   fetch?: typeof fetch;
+  uuid?: () => string; now?: () => number; wait?: (ms: number) => Promise<void>;
 };
 export function createApi(options: ClientOptions) {
 const API_URL = options.baseUrl.replace(/\/$/, '');
 const POD_URL = options.podUrl?.replace(/\/$/, '');
-const identity = options.identity;
 const fetch = options.fetch ?? globalThis.fetch;
+const auth = createAuth({ baseUrl: API_URL, fetch, tokens: options.tokens, pendingLogout: options.pendingLogout, uuid: options.uuid, now: options.now, wait: options.wait });
+// `anonymous` marks public APIs (/health, /body-parts, /pose-criteria, /mobile/config): no Authorization header.
 async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal, anonymous = false): Promise<T> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -30,22 +37,21 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   signal?.addEventListener('abort', abort, { once: true });
   const timeout = setTimeout(abort, 120_000);
   try {
-    const headers = new Headers(init.headers);
-    if (!anonymous) {
-      const id = await identity.get();
-      if (!id) throw new ApiError(401, 'NO_LOCAL_USER', '홈에서 연결을 다시 확인해주세요.');
-      headers.set('X-User-Id', id);
+    const gen = auth.generation();
+    let token = anonymous ? null : await auth.accessToken();
+    for (let attempt = 0; ; attempt++) {
+      const headers = new Headers(init.headers);
+      if (token) { auth.assertActive(gen); headers.set('Authorization', `Bearer ${token}`); }
+      const response = await fetch(path.startsWith('http') ? path : `${API_URL}${path}`, { ...init, headers, signal: controller.signal });
+      // 401 on a protected API: refresh once (shared with concurrent requests) and retry the original request once.
+      if (response.status === 401 && token && attempt === 0) { token = await auth.renew(token); continue; }
+      if (!response.ok) throw await toApiError(response);
+      return response.status === 204 ? undefined as T : await response.json() as T;
     }
-    const response = await fetch(path.startsWith('http') ? path : `${API_URL}${path}`, { ...init, headers, signal: controller.signal });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new ApiError(response.status, data.error?.code || 'HTTP_ERROR', data.error?.message || (Array.isArray(data.detail) ? data.detail.map((item: { msg?: string }) => item.msg).join(' · ') : `요청을 처리하지 못했어요. (${response.status})`), data.error?.detail ?? data.detail);
-    }
-    return response.status === 204 ? undefined as T : await response.json() as T;
   } catch (error) {
-    if (error instanceof ApiError) throw error;
+    if (error instanceof ApiError || error instanceof NetworkError || error instanceof StorageError) throw error;
     if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
-    throw new Error('서버에 연결하지 못했어요. 네트워크 연결을 확인해주세요.');
+    throw new NetworkError(networkMessage);
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
 }
 const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -54,41 +60,47 @@ function appendFile(form: FormData, key: string, file: PhotoFile) {
   form.append(key, { uri: file.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
 }
 
-let userLookup: Promise<User> | null = null;
-async function ensureUser(): Promise<User> {
-  if (userLookup) return userLookup;
-  const lookup = (async () => {
-    if (await identity.get()) {
-      try { return await request<User>('/users/me'); }
-      catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; await identity.clear(); }
-    }
-    const user = await request<User>('/users', json('POST'), undefined, true);
-    await identity.set(user.user_id); return user;
+const me = (signal?: AbortSignal) => request<User>('/users/me', {}, signal);
+/** App start: restore stored tokens, refresh if needed, then confirm with GET /users/me. */
+async function restoreSession(timeoutMs = 15_000): Promise<RestoredSession> {
+  let interrupted: boolean; let stored: boolean;
+  try { interrupted = await auth.finishInterruptedLogout(); stored = interrupted ? false : await auth.hasSession(); }
+  catch { return { status: 'unavailable', error: new Error('로그인 정보를 확인하지 못했어요. 앱을 다시 실행해주세요.') }; }
+  void auth.retryPendingLogout(); // only after the interrupted-logout check above
+  if (interrupted || !stored) return { status: 'signedOut' };
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<RestoredSession>(resolve => { timer = setTimeout(() => { controller.abort(); resolve({ status: 'unverified', error: new NetworkError('연결 시간이 초과됐어요. 로그인 정보는 유지돼요.') }); }, timeoutMs); });
+  const check = (async (): Promise<RestoredSession> => {
+    try { return { status: 'signedIn', user: await me(controller.signal) }; }
+    // Offline, 429 or 503 is not a logout: keep tokens. Only INVALID_REFRESH_TOKEN clears them.
+    catch (error) { return await auth.hasSession() ? { status: 'unverified', error } : { status: 'signedOut' }; }
   })();
-  userLookup = lookup;
-  try { return await lookup; } finally { if (userLookup === lookup) userLookup = null; }
+  try { return await Promise.race([check, timedOut]); } finally { clearTimeout(timer); }
 }
 
 const api = {
-  sample: () => request<Session>('/local/sample', json('POST')),
   async config(signal?: AbortSignal): Promise<MobileConfig> {
     try { return await request<MobileConfig>('/mobile/config', {}, signal, true); }
     catch (error) {
       // The original backend has no mobile-only endpoint. Never block its existing APIs.
       if (!(error instanceof ApiError) || error.status !== 404) throw error;
-      return { auth_mode: 'demo', photo_pipeline: options.pipeline ?? (POD_URL ? 'pod' : 'storage'), max_upload_bytes: 20 * 1024 * 1024, inbody_max_files: 5 };
+      return { auth_mode: 'bearer', photo_pipeline: options.pipeline ?? (POD_URL ? 'pod' : 'storage'), max_upload_bytes: 20 * 1024 * 1024, inbody_max_files: 5 };
     }
   },
   health: (signal?: AbortSignal) => request<{ status: string; db?: string; mode?: string; ai?: string }>(API_URL.replace(/\/api\/v1$/, '') + '/health', {}, signal, true),
   bodyParts: () => request<{ items: BodyPart[] }>('/body-parts', {}, undefined, true),
-  ensureUser,
+  auth,
+  me,
+  restoreSession,
   async active() {
     try { return await request<ActiveSession>('/sessions/active'); }
     catch (error) { if (error instanceof ApiError && error.code === 'NO_ACTIVE_SESSION') return null; throw error; }
   },
   createSession: () => request<Session>('/sessions', json('POST')),
   archive: (id: string) => request<Session>(`/sessions/${id}/archive`, json('POST')),
-  deleteUser: () => request<void>('/users/me', json('DELETE')),
+  // Bearer only. On 204 the server has removed every session of this account.
+  async deleteUser() { await request<void>('/users/me', { method: 'DELETE' }); await auth.clear(); },
   criteria: () => request<import('./pose-score').PoseCriteria>('/pose-criteria', {}, undefined, true),
   async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal) {
     if (config.photo_pipeline === 'pod' && !POD_URL) throw new Error('사진 처리 서버 주소가 설정되지 않았어요. EXPO_PUBLIC_POD_BASE_URL을 확인해주세요.');

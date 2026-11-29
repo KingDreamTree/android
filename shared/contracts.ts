@@ -9,6 +9,16 @@ export type ApiErrorPayload = {
 
 export type User = { user_id: string; is_pro_user: boolean; created_at: string }
 
+// POST /auth/kakao and POST /auth/refresh. Tokens are opaque: never parse them as JWT.
+export type LoginResponse = {
+  access_token: string
+  refresh_token: string
+  token_type?: 'Bearer'
+  expires_in: number
+  expires_at: string
+  user: User
+}
+
 export type Session = { session_id: string; status: string; reference_source: 'USER_UPLOAD' | 'PRESET'; contraindications?: unknown[]; created_at: string }
 
 export type ActiveSession = Session & { steps: { reference_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; user_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; inbody?: { count: number; done?: number; pending?: number }; analysis?: { overall_status?: string | null; part_total?: number }; routine?: { active_version?: number | null; status?: string | null } } }
