@@ -28,7 +28,7 @@ export function Title({ children, sub, light = false }: React.PropsWithChildren<
 }
 export function Body({ children, muted = false, style }: React.PropsWithChildren<{ muted?: boolean; style?: StyleProp<import('react-native').TextStyle> }>) { return <Text style={[s.body, { color: muted ? colors.muted : colors.ink }, style]}>{children}</Text>; }
 export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
-export function Card({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.card, style]}>{children}</View>; }
+export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
 export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{children}</Text></View>; }
 export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean }) {
