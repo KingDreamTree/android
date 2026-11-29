@@ -53,8 +53,9 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
       onPhase: setStage,
       onNotice: setNotice,
     }, mode);
+    // The result is in hand: show it now; routine/today catch up in the background (R3).
     app.adoptAnalysis(result);
-    setStage(3); await app.refresh(); await delay(400, signal);
+    setStage(3); void app.refresh(); await delay(400, signal);
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Analysis' } }] });
   });
   const onEnter = useEffectEvent((mode: 'resume' | 'force' = 'resume') => execute(mode));

@@ -90,11 +90,13 @@ export function AppProvider({ children }: React.PropsWithChildren) {
         setConfig(capabilities); setSession(active);
         if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
         // Each view is stored on its own: a failing today/routine must not hide a finished analysis.
-        const views = await loadSessionViews({ analysis: () => api.analysis(active.session_id), routine: () => api.routine(active.session_id), today: () => api.today(active.session_id) });
-        if (generation !== epoch.current) return;
-        if (views.analysis.ok) setAnalysis(views.analysis.value?.overall?.status === 'DONE' ? views.analysis.value : null);
-        if (views.routine.ok) setRoutine(views.routine.value);
-        if (views.today.ok) setToday(views.today.value);
+        const current = () => generation === epoch.current;
+        const views = await loadSessionViews({ analysis: () => api.analysis(active.session_id), routine: () => api.routine(active.session_id), today: () => api.today(active.session_id) }, {
+          analysis: value => { if (current()) setAnalysis(value?.overall?.status === 'DONE' ? value : null); },
+          routine: value => { if (current()) setRoutine(value); },
+          today: value => { if (current()) setToday(value); },
+        });
+        if (!current()) return;
         if (views.error) setError(errorMessage(views.error));
         if (draftRef.current?.sessionId !== active.session_id) {
           const recovered = await restoreDraft(api, active, null);

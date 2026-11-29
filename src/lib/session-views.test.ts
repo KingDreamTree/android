@@ -22,3 +22,16 @@ test('[R7] today 404 is "no routine" (empty state), 500 and network errors stay 
   assert.equal((await loadView(async () => { throw new ApiError(500, 'HTTP_ERROR', 'x'); })).ok, false);
   assert.equal((await loadView(async () => { throw new TypeError('offline'); })).ok, false);
 });
+test('[R3] a finished analysis is applied while today is still pending', async () => {
+  const { loadSessionViews } = await import('./session-views.ts');
+  const applied: string[] = [];
+  let releaseToday!: (value: string) => void;
+  const pending = loadSessionViews({ analysis: async () => 'analysis', routine: async () => 'routine', today: () => new Promise<string>(resolve => { releaseToday = resolve; }) },
+    { analysis: v => applied.push(`analysis:${v}`), routine: v => applied.push(`routine:${v}`), today: v => applied.push(`today:${v}`) });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(applied, ['analysis:analysis', 'routine:routine'], 'today has not answered yet');
+  releaseToday('today');
+  const views = await pending;
+  assert.deepEqual(applied, ['analysis:analysis', 'routine:routine', 'today:today']);
+  assert.equal(views.error, null);
+});
