@@ -108,7 +108,7 @@ const api = {
       const form = new FormData();
       if (config.photo_pipeline === 'storage') appendFile(form, 'file', photo);
       form.append('pose_landmarks', JSON.stringify(photo.landmarks));
-      form.append('pose_scale_basis', reference.basis);
+      form.append('pose_scale_basis', photo.basis); // each photo's own basis (#10)
       form.append('pose_person_area_ratio', String(photo.area));
       form.append('multi_person', 'false');
       form.append('is_mirrored', 'false');

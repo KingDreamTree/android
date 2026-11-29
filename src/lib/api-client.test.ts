@@ -95,7 +95,7 @@ test('native multipart upload uses the existing reference/user field names', asy
   try {
     const api = client((path, init) => { seen.push({ path, fields: (init.body as unknown as NativeFormData).fields }); return json({ photo_id: 'photo' }, 201); });
     const photo = { uri: 'file:///local.jpg', width: 100, height: 120, landmarks: Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: 1 })), basis: 'TORSO' as const, area: .4, source: 'UPLOAD' as const };
-    await api.photos('s', photo, photo, { pose_similarity: 91, framing_score: .95, facing_delta: .1, oks: .9 }, 'full', { auth_mode: 'demo', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 });
+    await api.photos('s', photo, { ...photo, basis: 'HIP_KNEE' as const }, { pose_similarity: 91, framing_score: .95, facing_delta: .1, oks: .9 }, 'full', { auth_mode: 'demo', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 });
     assert.equal(seen[0].path, '/api/v1/sessions/s/photos/reference');
     assert.equal(seen[1].path, '/api/v1/sessions/s/photos/user');
     assert.equal((seen[0].fields.get('file') as { uri: string }).uri, photo.uri);
@@ -103,6 +103,8 @@ test('native multipart upload uses the existing reference/user field names', asy
     assert.equal(seen[1].fields.get('capture_source'), 'UPLOAD');
     assert.equal(seen[1].fields.get('pose_oks'), '0.9');
     assert.equal(seen[1].fields.get('pipeline'), 'full');
+    assert.equal(seen[0].fields.get('pose_scale_basis'), 'TORSO');
+    assert.equal(seen[1].fields.get('pose_scale_basis'), 'HIP_KNEE', '[10] the user photo sends its own basis');
     await api.uploadInbody('s', [photo]);
     assert(seen[2].fields.has('files'));
   } finally { globalThis.FormData = OriginalFormData; }
