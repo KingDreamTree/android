@@ -1,6 +1,23 @@
 # Android ↔ 기존 FastAPI 연결
 
-백엔드 API 추가/변경 없이 Android 소비 코드만 변경한다. `src/lib/api-client.ts`는
+## 월별 변화 기록 (별도 작업 브랜치)
+
+하단 `변화 기록` 탭은 `GET /api/v1/progress`로 같은 목표에 대한 월별 분석 이력을
+불러온다. 기록을 누르면 `GET /api/v1/progress/{record_id}`의 저장된 점수·사진·총평을
+읽기 전용으로 표시한다. 현재 운동 세션, 루틴, 사진 draft는 변경하지 않는다.
+기존 카카오/Bearer 인증과 자동 갱신을 재사용한다.
+
+백엔드의 신규 월별 이력 마이그레이션과 데이터가 필요하다. API 미배포/DB 장애를 빈 기록이나
+예시 점수로 바꾸지 않는다. 실제 빈 목록과 조회 실패를 구분하며, 사진 URL은 재조회 때 갱신한다.
+점수가 null인 달은 0점으로 표시하지 않는다. 목표 또는 점수 산출 방식이 다른 기록끼리는
+증감값을 계산하지 않는다. 그래프는 0~100 고정 축을 사용한다.
+
+이번 범위는 기록 조회다. 월간 사진 업로드·현장 분석 실행·루틴 자동 변경은 추가하지 않았다.
+현재 `새 분석 시작` 함수를 월별 업로드로 연결하지 않는다.
+
+Windows에서도 `npm test`가 실제 테스트 파일을 실행하도록 `scripts/test.mjs`를 사용한다.
+
+기존 분석·운동 API 계약을 유지한다. 월별 변화 기록 조회 API만 별도로 추가한다. `src/lib/api-client.ts`는
 플랫폼 독립 HTTP 클라이언트, `src/lib/auth-client.ts`는 리핏 토큰 저장·갱신·로그아웃을 담당한다.
 `src/lib/api.ts`는 Expo 환경변수와 OS 보안 저장소를 연결한다.
 인증 계약의 원본은 백엔드 `docs/app-auth.md`(app/develop 브랜치)다.
@@ -125,6 +142,17 @@ Android 에뮬레이터에서 Mac의 API는 `http://10.0.2.2:8000/api/v1`이다.
 새 기능을 위해 로컬 체험 서버에 API를 추가하지 않았다.
 
 ## 검증
+
+### 월별 기록 브라우저 시연
+
+`npm run preview:progress`로 별도 시연 화면을 `.expo/progress-preview-dist`에 export한다.
+이 스크립트는 빌드가 끝나거나 실패하면 `index.ts`를 원래대로 복원한다.
+`scripts/progress-preview-entry.tsx`는 시연 전용이며 모바일 앱에서는 사용하지 않는다.
+백엔드 작업 폴더의 `docs/monthly-demo.md`에 따라 로컬 DB를 준비하고
+`python -m scripts.serve_monthly_demo`를 실행하면 `http://127.0.0.1:9188`에서 확인한다.
+사진은 Git에 포함하지 않으므로 실행할 PC에서 별도로 준비해야 한다.
+시연 서버는 더미 DB만 읽으며 실제 로그인·분석·운동 루틴과 연결하지 않는다.
+월별 상세는 사진·점수·총평을 표시하고 과거 운동 전략 카드는 표시하지 않는다.
 
 ```bash
 npm run typecheck

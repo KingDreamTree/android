@@ -23,14 +23,16 @@ import CoachScreen from './src/screens/CoachScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import RoutineVersionScreen from './src/screens/RoutineVersionScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
+import ProgressScreen from './src/screens/ProgressScreen';
+import ProgressDetailScreen from './src/screens/ProgressDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<MainTabParams>();
-const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { Home: 'home-outline', Analysis: 'scan-outline', Routine: 'barbell-outline', Profile: 'person-outline' };
+const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { Home: 'home-outline', Analysis: 'scan-outline', Routine: 'barbell-outline', Progress: 'trending-up-outline', Profile: 'person-outline' };
 function Tabs() {
   const insets = useSafeAreaInsets();
   return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: '#8E8E8E', tabBarLabelStyle: { fontSize: 11, fontWeight: '600' }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
-    <Tab.Screen name="Home" component={HomeScreen} options={{ title: '홈' }} /><Tab.Screen name="Analysis" component={AnalysisScreen} options={{ title: '분석' }} /><Tab.Screen name="Routine" component={RoutineScreen} options={{ title: '루틴' }} /><Tab.Screen name="Profile" component={ProfileScreen} options={{ title: '마이' }} />
+    <Tab.Screen name="Home" component={HomeScreen} options={{ title: '홈' }} /><Tab.Screen name="Analysis" component={AnalysisScreen} options={{ title: '분석' }} /><Tab.Screen name="Routine" component={RoutineScreen} options={{ title: '루틴' }} /><Tab.Screen name="Progress" component={ProgressScreen} options={{ title: '변화 기록' }} /><Tab.Screen name="Profile" component={ProfileScreen} options={{ title: '마이' }} />
   </Tab.Navigator>;
 }
 function Navigation() {
@@ -38,7 +40,7 @@ function Navigation() {
   if (!app.ready) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.accent} /></View>;
   return <><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Capture" component={CaptureScreen} options={{ presentation: 'fullScreenModal' }} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
+      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Capture" component={CaptureScreen} options={{ presentation: 'fullScreenModal' }} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
     </Stack.Navigator>}
   </NavigationContainer></>;
 }
