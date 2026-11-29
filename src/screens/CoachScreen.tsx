@@ -38,31 +38,47 @@ export default function CoachScreen() {
   const finish = async (result: 'applied' | 'kept') => {
     await clearPending(); setCanResend(false); await app.saveCoach(null); await app.refresh(); setOutcome(result);
   };
-  const checkPending = async (saved: PendingCoachApply) => {
-    setCanResend(false);
-    // If the server cannot be read we cannot rule out a landed apply: never re-send in that case.
+  // Re-reads revisions and the active routine and decides again (also right before a re-send).
+  // If the server cannot be read we cannot rule out a landed apply: never re-send in that case.
+  const decide = async (saved: PendingCoachApply) => {
     const [revisions, routine] = await Promise.all([api.revisions(saved.sessionId), api.routine(saved.sessionId)]);
-    const decision = decideCoachRetry(saved, revisions, routine);
-    if (decision === 'applied') { await finish('applied'); return; }
+    return decideCoachRetry(saved, revisions, routine);
+  };
+  const explain = async (decision: 'stale' | 'wait' | 'resend') => {
     await app.refresh();
     if (decision === 'stale') throw new Error('그사이 루틴이 바뀌어서 이 변경은 다시 보내지 않아요. 현재 루틴으로 새 대화를 시작해주세요.');
+    if (decision === 'wait') throw new Error('보낸 변경을 서버가 아직 처리 중일 수 있어요. 1분쯤 뒤에 [적용 결과 확인]을 다시 눌러주세요.');
     setCanResend(true);
-    throw new Error('서버에 적용된 변경이 없어요. [다시 적용]을 누르면 같은 내용을 한 번 더 보내요.');
+    throw new Error('지금은 서버에 적용된 변경이 보이지 않아요. [다시 적용]을 누르면 한 번 더 확인한 뒤 같은 내용을 보내요.');
+  };
+  const checkPending = async (saved: PendingCoachApply) => {
+    setCanResend(false);
+    const decision = await decide(saved);
+    if (decision === 'applied') { await finish('applied'); return; }
+    await explain(decision);
   };
   const resend = () => void task.run(async signal => {
     if (!pending || !canResend) return;
     setCanResend(false);
+    // (a) Never trust the earlier check: decide again with fresh data right before sending.
+    const decision = await decide(pending);
+    if (decision === 'applied') { await finish('applied'); return; }
+    if (decision !== 'resend') { await explain(decision); return; }
+    const resent = { ...pending, sentAt: Date.now() };
+    await storage.set('pendingCoachApply', resent); setPending(resent);
     try {
-      const result = await api.applyCoach(pending.sessionId, pending.messages, signal);
+      const result = await api.applyCoach(resent.sessionId, resent.messages, signal);
       await finish(result.no_change ? 'kept' : 'applied');
     } catch (error) { if (isDefinitiveRejection(error)) await clearPending(); throw error; }
   });
+  // (b) A different session or routine version makes the earlier "다시 적용" check meaningless.
+  useEffect(() => { setCanResend(false); }, [app.session?.session_id, app.routine?.month_routine_id, app.routine?.version]);
   const apply = () => void task.run(async signal => {
     if (!app.session || !history || !ready) return;
     if (pending) { await checkPending(pending); return; }
     const [routine, revisions] = await Promise.all([api.routine(app.session.session_id, signal), api.revisions(app.session.session_id)]);
     if (routine.month_routine_id !== app.routine?.month_routine_id) { await app.refresh(); throw new Error('상담 중 루틴이 바뀌었어요. 현재 루틴으로 새 대화를 시작해주세요.'); }
-    const saved: PendingCoachApply = { sessionId: app.session.session_id, routineId: routine.month_routine_id, routineVersion: routine.version, revisionIds: revisions.map(r => r.routine_revision_id), summary: history.finalized?.summary || '', messages: history.messages };
+    const saved: PendingCoachApply = { sessionId: app.session.session_id, routineId: routine.month_routine_id, routineVersion: routine.version, revisionIds: revisions.map(r => r.routine_revision_id), summary: history.finalized?.summary || '', messages: history.messages, sentAt: Date.now() };
     await storage.set('pendingCoachApply', saved); setPending(saved);
     try {
       const result = await api.applyCoach(saved.sessionId, saved.messages, signal);

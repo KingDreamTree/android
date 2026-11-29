@@ -21,15 +21,19 @@ export function toolEventLabel(event: { name: string; args: Record<string, unkno
   return event.name;
 }
 
+/** A request sent less than this long ago may still be processing: no re-send offer yet (R1). */
+export const COACH_RESEND_AFTER_MS = 60_000;
 /**
- * The server has no idempotent apply. After an unconfirmed apply, the same messages may be re-sent only when
- * the revision list (read successfully) shows no matching revision and the routine is still the same version.
+ * The server has no idempotent apply, so the client can only reduce the risk (R1):
  * - applied: a matching new revision exists
  * - stale: the routine changed meanwhile (a new conversation is needed; never re-send)
- * - resend: confirmed not applied → offer "다시 적용"
+ * - wait: the first request was sent under 60s ago and may still be processing
+ * - resend: no matching revision is visible *right now* on the same routine. This is not proof that the first
+ *   request was never processed (it may still land); call this again right before sending.
  */
-export function decideCoachRetry(pending: PendingCoachApply, revisions: RoutineRevision[], routine: { month_routine_id: string; version?: number }): 'applied' | 'stale' | 'resend' {
+export function decideCoachRetry(pending: PendingCoachApply, revisions: RoutineRevision[], routine: { month_routine_id: string; version?: number }, now = Date.now()): 'applied' | 'stale' | 'wait' | 'resend' {
   if (findAppliedRevision(pending, revisions)) return 'applied';
-  if (routine.month_routine_id !== pending.routineId) return 'stale';
+  if (routine.month_routine_id !== pending.routineId || (pending.routineVersion !== undefined && routine.version !== undefined && routine.version !== pending.routineVersion)) return 'stale';
+  if (pending.sentAt !== undefined && now - pending.sentAt < COACH_RESEND_AFTER_MS) return 'wait';
   return 'resend';
 }

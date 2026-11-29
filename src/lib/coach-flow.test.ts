@@ -21,3 +21,12 @@ test('[13] re-apply is offered only when the revision list confirms nothing was 
   assert.equal(decideCoachRetry(pending, [old, applied], { month_routine_id: 'v2' }), 'applied');
   assert.equal(decideCoachRetry(pending, [old], { month_routine_id: 'v2' }), 'stale');
 });
+test('[R1] no re-send offer within 60s of the first request, and a new routine version is stale', async () => {
+  const { COACH_RESEND_AFTER_MS } = await import('./coach-flow.ts');
+  const sentAt = 1_000_000;
+  const pending = { sessionId: 's', routineId: 'v1', routineVersion: 3, revisionIds: [], summary: '세트 조정', messages: [], sentAt };
+  assert.equal(decideCoachRetry(pending, [], { month_routine_id: 'v1', version: 3 }, sentAt + 10_000), 'wait', 'may still be processing');
+  assert.equal(decideCoachRetry(pending, [], { month_routine_id: 'v1', version: 3 }, sentAt + COACH_RESEND_AFTER_MS), 'resend');
+  assert.equal(decideCoachRetry(pending, [], { month_routine_id: 'v1', version: 4 }, sentAt + COACH_RESEND_AFTER_MS), 'stale', 'version changed on the same routine id');
+  assert.equal(decideCoachRetry(pending, [{ routine_revision_id: 'n', interpretation: '세트 조정' } as never], { month_routine_id: 'v2', version: 4 }, sentAt + 1), 'applied', 'a landed apply wins');
+});

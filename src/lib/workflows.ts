@@ -55,7 +55,7 @@ export async function completionState(api: ApiClient, pending: PendingCompletion
 export function isDefinitiveRejection(error: unknown) {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
 }
-export type PendingCoachApply = { sessionId: string; routineId: string; routineVersion?: number; revisionIds: string[]; summary: string; messages: CoachChatMessage[] };
+export type PendingCoachApply = { sessionId: string; routineId: string; routineVersion?: number; revisionIds: string[]; summary: string; messages: CoachChatMessage[]; /** when the apply POST was sent (ms) */ sentAt?: number };
 export function findAppliedRevision(pending: PendingCoachApply, revisions: RoutineRevision[]) {
   return revisions.find(r => !pending.revisionIds.includes(r.routine_revision_id) && r.interpretation === pending.summary);
 }
