@@ -109,6 +109,13 @@ Supabase service role, OpenAI 키, OAuth secret을 넣지 마세요.
 - 워드마크: 이사만루체 Bold(GongGothic Bold, (주)공게임즈, 상업 사용·임베딩 허용, 수정 후 유료 판매 금지). 웹과 같은 눈누 CDN woff를 TTF 컨테이너로만 바꿨다. 출처와 라이선스: `assets/fonts/LICENSE-GongGothic.txt`. 공식 TTF로 교체할 수 있다(파일명 `GongGothic-Bold.ttf` 유지).
 - 폰트는 `expo-font`의 `useFonts`로 실행 시 로드한다. 로드에 실패하면 시스템 글꼴로 표시한다.
 
+## 브랜드 에셋
+
+- 아이콘·adaptive 아이콘·스플래시: `assets/brand/{icon,adaptive-foreground,splash-logo}.png`.
+  `scripts/generate-brand-assets.py`가 워드마크 폰트의 글리프 외곽선을 SVG path로 만들고 resvg로 PNG를 렌더링한다(`pip install fonttools resvg-py`).
+- 일러스트: `assets/illustrations/*.webp`. 원본은 웹 `src/assets`와 `asset-drafts`이고, `scripts/optimize-illustrations.py`로 리사이즈·압축했다.
+- 아이콘·스플래시, 카메라 제거, NetInfo는 네이티브 변경이라 `npm run android:local`로 다시 빌드해야 반영된다.
+
 ## 알려진 제한
 
 - 코치 "다시 적용"은 서버에 멱등 API가 없어 완전한 중복 방지가 아니다. 첫 요청 뒤 60초가 지나고, 보내기 직전에 다시 조회한 revision에 같은 변경이 없고, 루틴 버전이 같을 때만 보낸다. 그래도 처리가 늦은 첫 요청과 겹칠 수 있다.
