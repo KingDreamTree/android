@@ -16,3 +16,9 @@ test('[6] 404 means "none yet" and is not an error', async () => {
   assert.deepEqual([views.analysis, views.routine, views.today], [{ ok: true, value: null }, { ok: true, value: null }, { ok: true, value: null }]);
   assert.equal(views.error, null);
 });
+test('[R7] today 404 is "no routine" (empty state), 500 and network errors stay errors', async () => {
+  const { loadView } = await import('./session-views.ts');
+  assert.deepEqual(await loadView(async () => { throw new ApiError(404, 'NO_ACTIVE_ROUTINE', '루틴 없음'); }), { ok: true, value: null });
+  assert.equal((await loadView(async () => { throw new ApiError(500, 'HTTP_ERROR', 'x'); })).ok, false);
+  assert.equal((await loadView(async () => { throw new TypeError('offline'); })).ok, false);
+});

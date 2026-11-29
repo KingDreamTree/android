@@ -12,6 +12,7 @@ import type { TodayRoutine } from '../../shared/contracts';
 import { useTask } from '../lib/useTask';
 import ExerciseCard from '../components/ExerciseCard';
 import { displayProgress } from '../lib/routine-progress';
+import { loadView } from '../lib/session-views';
 import type { RootNavigation } from '../navigation';
 
 export default function WorkoutScreen() {
@@ -21,10 +22,12 @@ export default function WorkoutScreen() {
   const sessionId = app.session?.session_id; const { run } = task;
   const progress = today?.progress; const day = today?.day;
   const load = useCallback(() => void run(async signal => {
-    if (!sessionId) return;
+    if (!sessionId) { setToday(null); setReady(true); return; }
     setReady(false);
-    const [daily, saved] = await Promise.all([api.today(sessionId, signal), storage.get<PendingCompletion>('pendingCompletion')]);
-    if (!signal.aborted) { setToday(daily); setPending(saved?.sessionId === sessionId ? saved : null); setReady(true); }
+    // 404 = no routine today (empty state + "루틴 만들기"); network errors and 5xx stay errors.
+    const [daily, saved] = await Promise.all([loadView(() => api.today(sessionId, signal)), storage.get<PendingCompletion>('pendingCompletion')]);
+    if (!daily.ok) throw daily.error;
+    if (!signal.aborted) { setToday(daily.value); setPending(saved?.sessionId === sessionId ? saved : null); setReady(true); }
   }), [sessionId, run]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => { setChecked([]); setDone(false); }, [today?.month_routine_id, today?.cycle_no, day?.day_order]);
