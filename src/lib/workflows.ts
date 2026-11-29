@@ -22,12 +22,25 @@ export async function restoreDraft(api: Api, active: ActiveSession, saved: Draft
   if (saved?.sessionId === active.session_id) return saved;
   const id = active.session_id;
   const [jobs, inbodies] = await Promise.all([api.jobs(id), api.inbodies(id)]);
-  const analysisJob = [...jobs.items].reverse().find(j => j.kind === 'VLM_PART');
-  const job = analysisJob ? await api.job(analysisJob.job_id) : null;
-  return { sessionId: id, mode: job?.payload?.mode === 'quick' ? 'quick' : 'full',
+  return { sessionId: id, mode: await restoreMode(api, id, jobs.items),
     uploaded: Boolean(active.steps.reference_photo?.uploaded && active.steps.user_photo?.uploaded),
     started: jobs.items.some(j => ['VLM_PART', 'VLM_OVERALL'].includes(j.kind)) || Boolean(active.steps.analysis?.overall_status),
     inbodyId: inbodies[0]?.inbody_id };
+}
+
+/**
+ * Analysis mode without a local draft: the latest analysis job's payload (VLM_PART or VLM_OVERALL) decides.
+ * With no analysis job yet, the user photo tells it: a camera capture is the quick path (no segmentation).
+ */
+async function restoreMode(api: Api, sessionId: string, jobs: { job_id: string; kind: string }[]): Promise<'quick' | 'full'> {
+  const latest = [...jobs].reverse().find(j => j.kind === 'VLM_PART' || j.kind === 'VLM_OVERALL');
+  if (latest) {
+    const job = await api.job(latest.job_id).catch(() => null);
+    const mode = job?.payload?.mode;
+    if (mode === 'quick' || mode === 'full') return mode;
+  }
+  const photo = await api.photo(sessionId, 'user').catch(() => null) as { capture_source?: string } | null;
+  return photo?.capture_source === 'CAPTURE' ? 'quick' : 'full';
 }
 
 type ApiClient = ReturnType<typeof createApi>;

@@ -486,3 +486,14 @@ test('[15] an old pending entry (routine id inside body) still gets the local ve
   const api = client(path => path.endsWith('/workout-logs') ? json([]) : json({ month_routine_id: 'v2', cycle_no: 1, day: { day_order: 1 }, progress: {} }));
   assert.equal(await completionState(api, old), 'changed');
 });
+test('[23] without a local draft, a quick analysis is restored as quick', async () => {
+  const active = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: true } } } as never;
+  // Only a VLM_OVERALL job (no VLM_PART): its payload decides.
+  const overallOnly = client(path => path.endsWith('/jobs') ? json({ items: [{ job_id: 'o', kind: 'VLM_OVERALL' }] }) : path.endsWith('/inbody') ? json([]) : json({ payload: { mode: 'quick' } }));
+  assert.equal((await restoreDraft(overallOnly, active, null)).mode, 'quick');
+  // No analysis job yet: a camera capture means quick.
+  const noJobs = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json({ capture_source: 'CAPTURE' }));
+  assert.equal((await restoreDraft(noJobs, active, null)).mode, 'quick');
+  const upload = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json({ capture_source: 'UPLOAD' }));
+  assert.equal((await restoreDraft(upload, active, null)).mode, 'full');
+});
