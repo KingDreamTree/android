@@ -4,6 +4,7 @@ import { AppState as NativeAppState } from 'react-native';
 import { api, ApiError, errorMessage, type LocalPhoto, type MobileConfig } from '../lib/api';
 import { storage, removeLegacyGuest } from '../lib/storage';
 import { kakaoAccessToken, kakaoLogout } from '../lib/kakao';
+import { logoutOrKeep, startSession } from '../lib/auth-flows';
 import { restoreDraft } from '../lib/workflows';
 import { clearPhotos, removePhoto } from '../lib/photos';
 import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse, User } from '../../shared/contracts';
@@ -45,12 +46,19 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     try {
       await removeLegacyGuest().catch(() => undefined);
       // Restore the stored token pair (refreshing if needed) and confirm it with GET /users/me.
-      const restored = await api.restoreSession();
-      if (restored.status === 'signedOut') { await clearUserData(); return; }
-      const [saved, history] = await Promise.all([storage.get<Draft>('draft'), storage.get<CoachChatResponse>('coach')]);
+      // A sign-out during these awaits wins: startSession then reports 'stale' and nothing is overwritten.
+      const started = await startSession({
+        restore: () => api.restoreSession(),
+        loadCache: () => Promise.all([storage.get<Draft>('draft'), storage.get<CoachChatResponse>('coach')]),
+        hasSession: () => api.auth.hasSession(),
+        epoch: () => epoch.current,
+      });
+      if (started.kind === 'signedOut') { await clearUserData(); return; }
+      if (started.kind === 'stale') return;
+      const [saved, history] = started.cache;
       draftRef.current = saved; setDraft(saved); setCoach(history);
       // Offline/429/503 at startup is not a logout: enter with the stored login and retry later.
-      if (restored.status === 'signedIn') setUser(restored.user); else setError(errorMessage(restored.error));
+      if (started.user) setUser(started.user); else setError(errorMessage(started.error));
       setSignedIn(true);
     } catch (err) { setError(errorMessage(err)); }
     finally { setReady(true); }
@@ -114,7 +122,8 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   };
   const logout = async () => {
     // POST /auth/logout, then local cleanup even if the server is unreachable (the revoke is retried later).
-    await api.auth.logout().catch(() => api.auth.clear());
+    // If the revoke cannot be recorded, this throws "로그아웃하지 못했어요…" and the login is kept.
+    await logoutOrKeep(api.auth.logout);
     await clearUserData(); setSignedIn(false); setError(null);
     await kakaoLogout();
   };
