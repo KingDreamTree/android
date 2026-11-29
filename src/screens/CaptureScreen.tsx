@@ -42,13 +42,13 @@ export default function CaptureScreen({ route, navigation }: NativeStackScreenPr
       <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mirror={false} onCameraReady={() => setReady(true)} onMountError={() => task.setError('카메라를 열지 못했어요. 다른 앱에서 카메라를 사용 중인지 확인해주세요.')} />
       <View pointerEvents="none" style={styles.frame}><View style={styles.head} /><View style={styles.body} /></View>
       {reference && <View pointerEvents="none" style={styles.reference}><Image source={{ uri: reference.uri }} style={{ width: 80, height: 106, borderRadius: 10 }} resizeMode="contain" /><Text style={{ color: 'white', fontSize: 11, textAlign: 'center', marginTop: 4 }}>이 자세를 따라해요</Text></View>}
-      {count > 0 && <View pointerEvents="none" style={styles.count}><Text style={{ color: 'white', fontSize: 88, fontWeight: '800' }}>{count}</Text></View>}
+      {count > 0 && <View pointerEvents="none" style={styles.count}><Text accessibilityLiveRegion="assertive" accessibilityLabel={`${count}초 후 촬영`} style={{ color: 'white', fontSize: 88, fontWeight: '800' }}>{count}</Text></View>}
     </View>
     <View style={{ padding: 22, gap: 16 }}>
       <Body style={{ color: '#D0D8CA', textAlign: 'center' }}>레퍼런스에 나온 부위가 화면 안에 들어오게 서주세요.{ '\n' }촬영한 사진으로 자세 일치 여부를 확인해요.</Body>
       <ErrorNotice message={task.error} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 32 }}>
-        <Pressable disabled={task.busy} accessibilityRole="button" accessibilityLabel="앞뒤 카메라 전환" style={{ padding: 14 }} onPress={() => { setReady(false); setFacing(facing === 'front' ? 'back' : 'front'); }}><Ionicons name="camera-reverse-outline" size={28} color="white" /></Pressable>
+        <Pressable disabled={task.busy} accessibilityRole="button" accessibilityLabel="앞뒤 카메라 전환" style={{ padding: 14, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => { setReady(false); setFacing(facing === 'front' ? 'back' : 'front'); }}><Ionicons name="camera-reverse-outline" size={28} color="white" /></Pressable>
         <View style={{ flex: 1 }}><Button title={count ? `${count}초 후 촬영` : task.busy ? '자세 확인 중' : '3초 후 촬영'} icon="camera" busy={task.busy} disabled={!ready} onPress={capture} /></View>
       </View>
     </View>

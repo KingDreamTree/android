@@ -39,7 +39,7 @@ export function Button({ title, onPress, busy = false, disabled = false, seconda
 }
 export function ErrorNotice({ message, retry }: { message?: string | null; retry?: () => void }) {
   if (!message) return null;
-  return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ paddingVertical: 12 }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
+  return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
 }
 export function Empty({ icon = 'scan-outline', title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string; action?: React.ReactNode }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}><View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View><Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;

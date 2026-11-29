@@ -16,7 +16,7 @@ export default function HomeScreen() {
   const progress = app.routine?.progress; const shown = progress ? displayProgress(progress) : null;
   const day = app.routine?.days.find(d => d.day_order === progress?.next_day_order);
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
-    <Row style={{ minHeight: 48 }}><Wordmark /><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel="나의 기록" onPress={() => nav.navigate('History')} style={{ padding: 10 }}><Ionicons name="time-outline" size={22} color={colors.ink} /></Pressable></Row>
+    <Row style={{ minHeight: 48 }}><Wordmark /><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel="나의 기록" onPress={() => nav.navigate('History')} hitSlop={6} style={{ padding: 13, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="time-outline" size={22} color={colors.ink} /></Pressable></Row>
     <View style={{ paddingTop: 8, gap: 8 }}><Label>{app.routine ? '오늘의 루틴' : app.analysis ? '분석이 준비됐어요' : '체형 분석부터 시작하세요'}</Label><Title sub={app.routine ? `주 ${app.routine.exercise_days_per_week}일 · ${progress?.cycle_no}주기` : app.analysis ? '분석 결과를 확인하고 운동 일수를 선택하세요.' : '비교할 사진 두 장이면 준비가 끝납니다.'}>{app.routine ? '오늘은 어떤 운동을 할까요?' : app.analysis ? '나의 분석을 확인하고,\n운동으로 이어가세요.' : '목표를 정하고,\n나의 루틴을 만들어보세요.'}</Title></View>
     <ErrorNotice message={task.error || app.error} retry={() => void app.refresh()} />
     {app.routine ? <Card style={{ gap: 18 }}>
