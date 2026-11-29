@@ -511,3 +511,11 @@ test('[re-upload] replacing only the current photo posts only photos/user', asyn
     assert.deepEqual(paths, ['/api/v1/sessions/s/photos/user']);
   } finally { globalThis.FormData = OriginalFormData; }
 });
+test('only a rejected fetch (TypeError) becomes the network error; other exceptions keep their cause', async () => {
+  const offline = client(() => { throw new TypeError('Network request failed'); });
+  await assert.rejects(offline.me(), (e: unknown) => e instanceof NetworkError);
+  const badBody = client(() => { throw new RangeError('Invalid FormData part'); });
+  await assert.rejects(badBody.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /RangeError: Invalid FormData part/.test(e.message));
+  const notJson = client(() => new Response('<html>proxy</html>', { status: 200 }));
+  await assert.rejects(notJson.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /SyntaxError/.test(e.message));
+});
