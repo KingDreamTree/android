@@ -52,7 +52,11 @@ export default function WorkoutScreen() {
       if (isDefinitiveRejection(error)) { await clearPending(); await app.refresh(); setToday(await api.today(sessionId)); }
       throw error;
     }
-    await clearPending(); setDone(true); await app.refresh();
+    await clearPending();
+    // Feedback for this workout starts a new coach conversation (web setCoach(null)),
+    // unless an earlier apply is still unconfirmed: that one must stay visible.
+    if (!(await storage.get('pendingCoachApply'))) await app.saveCoach(null);
+    setDone(true); await app.refresh();
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
   });
   const confirm = () => pending || checked.length === day?.exercises.length ? complete() : Alert.alert('오늘 운동을 완료했나요?', '운동 기록에 오늘의 완료를 남겨요.', [{ text: '아직 운동 중', style: 'cancel' }, { text: '완료 기록', onPress: complete }]);

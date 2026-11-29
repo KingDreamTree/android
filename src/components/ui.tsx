@@ -6,11 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95' };
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontWeight: '900', letterSpacing: -1.8, fontSize: large ? 48 : 27 }}>RE:<Text style={{ color: colors.accent }}>FIT</Text></Text>; }
-export function Screen({ children, footer, dark = false, refreshing, onRefresh }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void }>) {
-  const insets = useSafeAreaInsets();
+export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
+  const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+      <ScrollView ref={scroll as never} onContentSizeChange={followContent ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
