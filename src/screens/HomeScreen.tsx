@@ -5,13 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s, Text, illustrations } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
-import { useStartAnalysis } from '../state/useStartAnalysis';
+import { useReanalyze, useStartAnalysis } from '../state/useStartAnalysis';
 import { displayProgress } from '../lib/routine-progress';
 import type { RootNavigation } from '../navigation';
 
 export default function HomeScreen() {
   const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
-  const start = useStartAnalysis(task.run);
+  const start = useStartAnalysis(task.run); const reanalyze = useReanalyze(task.run);
   const newAnalysis = () => app.session ? Alert.alert('새 분석을 시작할까요?', '현재 분석을 보관하고 새 사진으로 시작해요.', [{ text: '취소', style: 'cancel' }, { text: '새로 시작', onPress: () => start(true) }]) : start();
   const progress = app.routine?.progress; const shown = progress ? displayProgress(progress) : null;
   const day = app.routine?.days.find(d => d.day_order === progress?.next_day_order);
@@ -23,7 +23,7 @@ export default function HomeScreen() {
       <Row><Badge>DAY {shown?.nextDay ?? 1}</Badge><View style={{ flex: 1 }} />{day?.estimated_duration_min ? <Body muted style={{ fontSize: 12 }}>약 {day.estimated_duration_min}분</Body> : null}</Row>
       <Text style={[s.title, { fontSize: 25 }]}>{progress?.is_completed ? '이번 루틴을 완료했어요' : day?.title}</Text>
       <Body muted>{shown?.completedCount ?? 0} / {shown?.totalCount ?? 0}회 완료</Body><Progress value={shown?.percent ?? 0} />
-      <Button title={progress?.is_completed ? '운동 기록 보기' : '오늘의 운동 시작'} onPress={() => nav.navigate(progress?.is_completed ? 'History' : 'Workout')} />
+      {progress?.is_completed ? <><Button title="변화된 몸 다시 분석하기" icon="scan-outline" busy={task.busy} onPress={reanalyze} /><Button secondary title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} /></> : <Button title="오늘의 운동 시작" onPress={() => nav.navigate('Workout')} />}
     </Card> : <Card style={{ padding: 20, gap: 18 }}>
       <Row style={{ alignItems: 'center' }}><View style={{ flex: 1, gap: 10 }}><Badge>01 · 체형 비교</Badge><Text style={s.subtitle}>현재와 목표를{ '\n' }나란히 확인하세요</Text><Body muted style={{ fontSize: 13 }}>사진 등록 → 분석 → 루틴</Body></View><Image source={illustrations.runner} style={{ width: 100, height: 135 }} resizeMode="contain" /></Row>
       <Button title={app.analysis ? '분석 결과 확인' : app.session ? '분석 이어하기' : '체형 분석 시작'} busy={task.busy} onPress={() => app.analysis ? nav.navigate('Main', { screen: 'Analysis' }) : start()} />

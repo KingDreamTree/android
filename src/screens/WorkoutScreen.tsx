@@ -14,13 +14,14 @@ import ExerciseCard from '../components/ExerciseCard';
 import { displayProgress } from '../lib/routine-progress';
 import { loadView } from '../lib/session-views';
 import { useLeaveGuard } from '../state/useLeaveGuard';
+import { useReanalyze } from '../state/useStartAnalysis';
 import type { RootNavigation } from '../navigation';
 
 export default function WorkoutScreen() {
   const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask();
   const [checked, setChecked] = useState<number[]>([]); const [pending, setPending] = useState<PendingCompletion | null>(null); const [done, setDone] = useState(false);
   const [today, setToday] = useState<TodayRoutine | null>(null); const [ready, setReady] = useState(false);
-  const sessionId = app.session?.session_id; const { run } = task;
+  const sessionId = app.session?.session_id; const { run } = task; const reanalyze = useReanalyze(task.run);
   const progress = today?.progress; const day = today?.day;
   const load = useCallback(() => void run(async signal => {
     if (!sessionId) { setToday(null); setReady(true); return; }
@@ -70,7 +71,9 @@ export default function WorkoutScreen() {
     <Header title="오늘의 운동" back={() => nav.goBack()} />
     {!day && <ErrorNotice message={task.error} retry={load} />}
     {/* Loading or a failed load is not "no routine": show the empty state only when the server said so. */}
-    {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? <Empty title={progress?.is_completed ? '4주기 루틴을 모두 마쳤어요' : '오늘의 루틴을 준비해볼까요?'} text={progress?.is_completed ? '꾸준히 쌓아온 운동 기록을 확인해보세요.' : '먼저 나에게 맞는 운동 루틴을 만들어주세요.'} action={<Button title={progress?.is_completed ? '운동 기록 보기' : '루틴 만들기'} onPress={() => nav.navigate(progress?.is_completed ? 'History' : 'RoutineSetup')} />} /> : <>
+    {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? (progress?.is_completed
+      ? <Empty image={illustrations.workoutComplete} title="4주기 루틴을 모두 마쳤어요" text="꾸준히 쌓은 변화를 사진으로 다시 비교해보세요." action={<View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" onPress={reanalyze} /><Button secondary title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} /></View>} />
+      : <Empty title="오늘의 루틴을 준비해볼까요?" text="먼저 나에게 맞는 운동 루틴을 만들어주세요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} />) : <>
       <Label>오늘의 루틴</Label><Badge>{`Day ${progress ? displayProgress(progress).nextDay : day.day_order} · ${progress?.cycle_no ?? 1}주기`}</Badge><Title sub={day.estimated_duration_min ? `약 ${day.estimated_duration_min}분 · ${day.exercises.length}가지 운동` : undefined}>{day.title || '오늘도 한 걸음 더'}</Title>
       <Progress value={day.exercises.length ? checked.length / day.exercises.length * 100 : 0} /><Body muted>마친 운동을 체크하며 내 속도로 진행해요.</Body>
       {pending && <Card><Body>이전에 전송한 기록의 저장 여부를 확인해야 해요. 다시 보내도 한 번만 기록돼요.</Body></Card>}
