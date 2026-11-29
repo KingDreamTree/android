@@ -491,9 +491,11 @@ test('[23] without a local draft, a quick analysis is restored as quick', async 
   // Only a VLM_OVERALL job (no VLM_PART): its payload decides.
   const overallOnly = client(path => path.endsWith('/jobs') ? json({ items: [{ job_id: 'o', kind: 'VLM_OVERALL' }] }) : path.endsWith('/inbody') ? json([]) : json({ payload: { mode: 'quick' } }));
   assert.equal((await restoreDraft(overallOnly, active, null)).mode, 'quick');
-  // No analysis job yet: a camera capture means quick.
-  const noJobs = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json({ capture_source: 'CAPTURE' }));
-  assert.equal((await restoreDraft(noJobs, active, null)).mode, 'quick');
-  const upload = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json({ capture_source: 'UPLOAD' }));
-  assert.equal((await restoreDraft(upload, active, null)).mode, 'full');
+  // [R6] No analysis job yet: GET photos is a ReferencePhotoResponse without capture_source, so the mode is unknown.
+  const photo = { photo_id: 'p', kind: 'USER', width: 750, height: 1000, pose_scale_basis: 'TORSO', was_mirrored: false, crop_box: null, created_at: 'now', job_id: null, pose_landmarks: [], signed_url: null, signed_url_expires_at: null, segmented: false };
+  const noJobs = client(path => path.endsWith('/jobs') ? json({ items: [] }) : path.endsWith('/inbody') ? json([]) : json(photo));
+  const restored = await restoreDraft(noJobs, active, null);
+  assert.equal(restored.modeUnknown, true, 'not guessed as full');
+  const notUploaded = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: false } } } as never;
+  assert.equal((await restoreDraft(noJobs, notUploaded, null)).modeUnknown, undefined, 'photos still to come: the mode is set on upload');
 });

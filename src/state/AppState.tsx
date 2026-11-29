@@ -14,7 +14,7 @@ const NEW_SESSION_STEPS: ActiveSession['steps'] = {
   reference_photo: { uploaded: false, segmented: false, job_status: null }, user_photo: { uploaded: false, segmented: false, job_status: null },
   inbody: { count: 0, done: 0, failed: 0, pending: 0 }, analysis: { part_done: 0, part_total: 0, overall_status: null }, routine: { active_version: null, status: null },
 };
-export type Draft = { sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
+export type Draft = { /** restored without a known analysis mode: ask to restart, never guess */ modeUnknown?: boolean; sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
 type State = {
   ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
@@ -165,7 +165,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   };
   const setPhoto = async (kind: 'reference' | 'user', photo: LocalPhoto) => {
     const previous = draftRef.current;
-    await updateDraft({ [kind]: photo, uploaded: false, started: false,
+    await updateDraft({ [kind]: photo, uploaded: false, started: false, modeUnknown: false,
       ...(kind === 'reference' ? { user: undefined } : { mode: photo.source === 'CAPTURE' ? 'quick' : 'full' }) });
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);

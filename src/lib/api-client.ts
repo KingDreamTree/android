@@ -3,7 +3,7 @@ import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from
 import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
-  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse, AnalysisStartResponse, InbodyListItem } from '../../shared/contracts';
+  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, UserPhotoUploadResponse, PodUploadResponse, AnalysisStartResponse, InbodyListItem } from '../../shared/contracts';
 
 export { ApiError, NetworkError, StorageError } from './api-error.ts';
 export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
@@ -121,7 +121,8 @@ const api = {
         form.append('facing_delta', String(scores.facing_delta));
         form.append('pose_oks', String(scores.oks));
       }
-      await request(`/sessions/${id}/photos/${kind}`, { method: 'POST', body: form }, signal);
+      if (kind === 'reference') await request<SessionPhoto>(`/sessions/${id}/photos/reference`, { method: 'POST', body: form }, signal);
+      else await request<UserPhotoUploadResponse>(`/sessions/${id}/photos/user`, { method: 'POST', body: form }, signal);
     }
   },
   async pod(id: string, reference: LocalPhoto, user: LocalPhoto, mode: 'full' | 'quick', signal: AbortSignal) {

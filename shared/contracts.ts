@@ -329,12 +329,18 @@ export type RoutineVersion = { month_routine_id: string; version: number; exerci
 export type WorkoutLog = { workout_log_id: string; routine_day_id: string; completed_at: string; cycle_no: number; feedback_text?: string | null };
 export type RoutineRevision = { routine_revision_id: string; month_routine_id: string; interpretation: string | null; created_at: string; feedback_text: string | null; changes: Record<string, unknown>[]; contraindications_added: Record<string, unknown>[] };
 export type BodyPart = { class_name: string; name_ko: string; part_group: string; inbody_segment: string | null; is_comparable: boolean; color_hex: string | null; display_order: number };
-/** GET /sessions/{id}/photos/reference|user. Common fields per contract; the rest exists on one kind only. */
+/**
+ * ReferencePhotoResponse: GET /sessions/{id}/photos/reference AND /photos/user (both return this schema),
+ * and POST .../photos/reference.
+ */
 export type SessionPhoto = {
   photo_id: string; kind: PhotoKind; width: number | null; height: number | null; pose_scale_basis: PoseScaleBasis | null
   was_mirrored: boolean; crop_box: PhotoCropBox | null; created_at: string; job_id: string | null
-  /** reference only (ReferencePhotoResponse) */
-  pose_landmarks?: WirePoseLandmark[]; signed_url?: string | null; signed_url_expires_at?: string | null; segmented?: boolean
-  /** user only (UserPhotoResponse) */
-  capture_source?: CaptureSource; pose_similarity?: number; framing_score?: number; multi_person?: boolean
+  pose_landmarks: WirePoseLandmark[]; signed_url: string | null; signed_url_expires_at: string | null; segmented: boolean
+};
+/** UserPhotoResponse: POST .../photos/user only. capture_source is NOT part of the GET response. */
+export type UserPhotoUploadResponse = {
+  photo_id: string; kind: PhotoKind; width: number | null; height: number | null; pose_scale_basis: PoseScaleBasis | null
+  was_mirrored: boolean; crop_box: PhotoCropBox | null; created_at: string; job_id: string | null
+  capture_source: CaptureSource; pose_similarity: number; framing_score: number; multi_person: boolean
 };
