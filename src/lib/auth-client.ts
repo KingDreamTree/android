@@ -57,6 +57,7 @@ export function createAuth(options: AuthOptions) {
   let refreshing: Promise<AuthTokens> | null = null;
   let loggingOut: Promise<'revoked' | 'pending'> | null = null;
   let revokeQueue: Promise<unknown> = Promise.resolve();
+  let writes: Promise<unknown> = Promise.resolve(); // secure-store writes run in order
   const signedOutListeners = new Set<() => void>();
 
   const notSignedIn = () => new ApiError(401, 'NOT_SIGNED_IN', '로그인이 필요해요.');
@@ -69,11 +70,23 @@ export function createAuth(options: AuthOptions) {
     }
     return cache;
   }
+  function write(op: () => Promise<void>): Promise<void> {
+    const next = writes.then(op, op);
+    writes = next.catch(() => undefined);
+    return next;
+  }
+  // Writes whatever session is current when the write runs (used to undo a stale write).
+  const persistCurrent = () => write(() => cache ? store.set(cache) : store.clear());
+  /** Saves `next` only while `gen` is still the current session; a stale refresh never overwrites a newer login or logout. */
   async function save(gen: number, next: AuthTokens) {
     if (gen !== generation) throw notSignedIn();
-    await store.set(next); cache = next;
+    cache = next;
+    await write(() => store.set(next));
+    if (gen !== generation) { await persistCurrent(); throw notSignedIn(); }
   }
-  async function clear() { generation++; cache = null; await store.clear(); }
+  /** Starts a new session generation: in-flight refreshes of the old one can no longer save or sign out. */
+  function nextGeneration() { generation++; refreshing = null; }
+  async function clear() { nextGeneration(); cache = null; await write(() => store.clear()); }
 
   async function post(path: string, body: unknown): Promise<Response> {
     const controller = new AbortController();
@@ -88,14 +101,15 @@ export function createAuth(options: AuthOptions) {
     const at = Date.parse(tokens.expires_at);
     return !Number.isFinite(at) || at - now() <= skew;
   };
-  function retryDelay(error: ApiError | null, attempt: number) {
+  /** Milliseconds before the next attempt, or null when the server asks for more than 30s (give up, keep tokens). */
+  function retryDelay(error: ApiError | null, attempt: number): number | null {
     const after = Number((error?.detail as { retry_after_sec?: unknown } | undefined)?.retry_after_sec);
-    if (Number.isFinite(after) && after > 0) return Math.min(after, 30) * 1000;
+    if (Number.isFinite(after) && after > 0) return after > 30 ? null : after * 1000;
     return 500 * 2 ** (attempt - 1);
   }
 
   /** POST /auth/refresh with the stored refresh_token + request_id, retrying transient failures with the same pair. */
-  async function sendRefresh(tokens: AuthTokens): Promise<LoginResponse> {
+  async function sendRefresh(gen: number, tokens: AuthTokens): Promise<LoginResponse> {
     for (let attempt = 1; ; attempt++) {
       let failure: ApiError | NetworkError;
       try {
@@ -106,6 +120,8 @@ export function createAuth(options: AuthOptions) {
         } else {
           const error = await toApiError(response);
           if (response.status === 401 && error.code === 'INVALID_REFRESH_TOKEN') {
+            // A late answer for an older session must not sign out a newer login.
+            if (gen !== generation) throw notSignedIn();
             await signOut();
             throw new ApiError(401, SESSION_EXPIRED, '로그인이 만료됐어요. 카카오로 다시 로그인해주세요.', error.detail);
           }
@@ -116,8 +132,10 @@ export function createAuth(options: AuthOptions) {
         if (!(error instanceof NetworkError)) throw error;
         failure = error;
       }
-      if (attempt >= attempts) throw failure;
-      await wait(retryDelay(failure instanceof ApiError ? failure : null, attempt));
+      const delay = retryDelay(failure instanceof ApiError ? failure : null, attempt);
+      if (attempt >= attempts || delay === null) throw failure;
+      await wait(delay);
+      if (gen !== generation) throw notSignedIn();
     }
   }
 
@@ -131,7 +149,7 @@ export function createAuth(options: AuthOptions) {
         current = { ...current, pending_request_id: uuid() };
         await save(gen, current); // Persist the request_id before sending so a retry after app exit reuses it.
       }
-      const data = await sendRefresh(current);
+      const data = await sendRefresh(gen, current);
       current = pair(data);
       await save(gen, current);
       if (data.expires_in > 0) return current;
@@ -147,21 +165,32 @@ export function createAuth(options: AuthOptions) {
     return work;
   }
 
-  async function accessToken(): Promise<string> {
+  /** Throws when a logout started or the session changed since `gen` was read. */
+  function assertActive(gen: number) {
     if (loggingOut) throw blocked();
+    if (gen !== generation) throw notSignedIn();
+  }
+  async function accessToken(): Promise<string> {
+    const gen = generation;
+    assertActive(gen);
     const tokens = await load();
     if (!tokens) throw notSignedIn();
-    if (refreshing || tokens.pending_request_id || expiresSoon(tokens)) return (await refresh()).access_token;
-    return tokens.access_token;
+    let token = tokens.access_token;
+    if (refreshing || tokens.pending_request_id || expiresSoon(tokens)) token = (await refresh()).access_token;
+    assertActive(gen);
+    return token;
   }
 
   /** After a 401 for `used`: return a newer token, refreshing only if nobody else already did. */
   async function renew(used: string): Promise<string> {
-    if (loggingOut) throw blocked();
+    const gen = generation;
+    assertActive(gen);
     const tokens = await load();
     if (!tokens) throw notSignedIn();
-    if (!refreshing && !tokens.pending_request_id && tokens.access_token !== used) return tokens.access_token;
-    return (await refresh()).access_token;
+    let token = tokens.access_token;
+    if (refreshing || tokens.pending_request_id || token === used) token = (await refresh()).access_token;
+    assertActive(gen);
+    return token;
   }
 
   async function signOut() {
@@ -197,10 +226,11 @@ export function createAuth(options: AuthOptions) {
     if (refreshing) await refreshing.catch(() => undefined);
     const tokens = await load();
     if (tokens) {
-      await queueRevoke(tokens.refresh_token); // Keep what the server revoke needs before local cleanup.
+      // Keep what the server revoke needs before local cleanup. If that cannot be recorded, stay logged in.
+      await queueRevoke(tokens.refresh_token);
       await clear();
     }
-    return await flushRevokes() ? 'revoked' : 'pending';
+    return await flushRevokes().catch(() => false) ? 'revoked' : 'pending';
   }
 
   return {
@@ -208,6 +238,21 @@ export function createAuth(options: AuthOptions) {
     renew,
     refresh,
     async hasSession() { return Boolean(await load()); },
+    /** Current session generation; pass it to assertActive right before sending a request. */
+    generation: () => generation,
+    assertActive,
+    /**
+     * App start: a stored refresh_token that is also queued for server logout means the app exited mid-logout.
+     * Finish the logout locally (the server revoke is retried separately). Returns true when it did.
+     */
+    async finishInterruptedLogout(): Promise<boolean> {
+      const tokens = await load();
+      if (!tokens) return false;
+      const queued = (await revokeStore.get()) ?? [];
+      if (!queued.includes(tokens.refresh_token)) return false;
+      await clear();
+      return true;
+    },
     /** Exchange a Kakao SDK access token for a RE:FIT token pair. */
     async login(kakaoAccessToken: string): Promise<User> {
       if (loggingOut) await loggingOut.catch(() => undefined);
@@ -216,7 +261,7 @@ export function createAuth(options: AuthOptions) {
       const data = await response.json() as LoginResponse;
       const previous = await load();
       if (previous) await queueRevoke(previous.refresh_token);
-      generation++;
+      nextGeneration();
       await save(generation, pair(data));
       void flushRevokes().catch(() => undefined);
       return data.user;

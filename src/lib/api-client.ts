@@ -35,10 +35,11 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   signal?.addEventListener('abort', abort, { once: true });
   const timeout = setTimeout(abort, 120_000);
   try {
+    const gen = auth.generation();
     let token = anonymous ? null : await auth.accessToken();
     for (let attempt = 0; ; attempt++) {
       const headers = new Headers(init.headers);
-      if (token) headers.set('Authorization', `Bearer ${token}`);
+      if (token) { auth.assertActive(gen); headers.set('Authorization', `Bearer ${token}`); }
       const response = await fetch(path.startsWith('http') ? path : `${API_URL}${path}`, { ...init, headers, signal: controller.signal });
       // 401 on a protected API: refresh once (shared with concurrent requests) and retry the original request once.
       if (response.status === 401 && token && attempt === 0) { token = await auth.renew(token); continue; }
@@ -60,8 +61,9 @@ function appendFile(form: FormData, key: string, file: PhotoFile) {
 const me = (signal?: AbortSignal) => request<User>('/users/me', {}, signal);
 /** App start: restore stored tokens, refresh if needed, then confirm with GET /users/me. */
 async function restoreSession(timeoutMs = 15_000): Promise<RestoredSession> {
-  void auth.retryPendingLogout();
-  if (!(await auth.hasSession())) return { status: 'signedOut' };
+  const interrupted = await auth.finishInterruptedLogout().catch(() => false);
+  void auth.retryPendingLogout(); // only after the interrupted-logout check above
+  if (interrupted || !(await auth.hasSession())) return { status: 'signedOut' };
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<RestoredSession>(resolve => { timer = setTimeout(() => { controller.abort(); resolve({ status: 'unverified', error: new NetworkError('연결 시간이 초과됐어요. 로그인 정보는 유지돼요.') }); }, timeoutMs); });
