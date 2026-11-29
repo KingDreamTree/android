@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -6,7 +6,7 @@ import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { delay } from '../lib/async';
-import { runAnalysis } from '../lib/analysis-run';
+import { RetryLaterError, runAnalysis } from '../lib/analysis-run';
 import { useTask } from '../lib/useTask';
 import { useStartAnalysis } from '../state/useStartAnalysis';
 import type { RootStackParams } from '../navigation';
@@ -14,10 +14,13 @@ import type { RootStackParams } from '../navigation';
 const MODE_UNKNOWN = '이전 분석 방식을 확인하지 못했어요. 분석을 다시 시작해주세요.';
 
 export default function AnalyzeScreen({ navigation, route }: NativeStackScreenProps<RootStackParams, 'Analyze'>) {
-  const app = useApp(); const task = useTask(); const startFresh = useStartAnalysis(task.run); const [stage, setStage] = useState(0); const [notice, setNotice] = useState<string | null>(null);
+  const app = useApp(); const task = useTask(); const startFresh = useStartAnalysis(task.run); const retryAt = useRef(0); const [stage, setStage] = useState(0); const [notice, setNotice] = useState<string | null>(null);
   // 'resume' (entering, coming back, manual retry) reuses a finished or running analysis; 'force' re-runs on purpose.
   const execute = (mode: 'resume' | 'force' = 'resume') => void task.run(async signal => {
     const draft = app.draft; if (!draft) throw new Error('홈에서 분석을 시작해주세요.');
+    // A 429 earlier asked for a pause: honor it before starting again (R5).
+    const pause = retryAt.current - Date.now();
+    if (pause > 0) { setNotice(`${Math.ceil(pause / 1000)}초 후 다시 시도할게요.`); await delay(pause, signal); }
     // The analysis mode could not be restored (R6): do not guess, ask for a fresh start.
     if (draft.modeUnknown) throw new Error(MODE_UNKNOWN);
     const config = await api.config(signal);
@@ -28,17 +31,24 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     const id = draft.sessionId; const pod = config.photo_pipeline === 'pod';
     const result = await runAnalysis({
       quick: draft.mode === 'quick',
+      // Returns this attempt's job ids (R10) so an older attempt's DONE is never adopted.
       async kickOff(force) {
         if (pod) {
           if (!force) {
             const { items } = await api.jobs(id, signal);
             const latest = new Map(items.map(job => [job.kind, job]));
-            if ([...latest.values()].some(j => ['VLM_PART', 'VLM_OVERALL'].includes(j.kind) && ['PENDING', 'PROCESSING'].includes(j.status))) return;
+            const running = (kind: string) => { const job = latest.get(kind as never); return job && ['PENDING', 'PROCESSING'].includes(job.status) ? job.job_id : null; };
+            if (running('VLM_PART') || running('VLM_OVERALL')) return { partJobId: running('VLM_PART'), overallJobId: running('VLM_OVERALL') };
           }
           if (!draft.reference || !draft.user) throw new ApiError(422, 'PHOTOS_UNAVAILABLE', '기기에 원본 사진이 없어요. 사진을 다시 등록해주세요.');
-          await api.pod(id, draft.reference, draft.user, draft.mode, signal);
-        } else await api.start(id, draft.mode, signal, force);
+          const upload = await api.pod(id, draft.reference, draft.user, draft.mode, signal);
+          return { partJobId: upload?.jobs?.VLM_PART ?? null, overallJobId: upload?.jobs?.VLM_OVERALL ?? null };
+        }
+        const started = await api.start(id, draft.mode, signal, force);
+        return { partJobId: started.part_job_id, overallJobId: started.overall_job_id };
       },
+      job: jobId => api.job(jobId, signal),
+      pod,
       progress: () => api.progress(id, signal),
       result: () => api.analysis(id, signal).catch(error => { if (error instanceof ApiError && error.status === 404) return null; throw error; }),
       // 409 while segmentation runs is a wait; a FAILED segmentation would wait forever, so stop there.
@@ -57,7 +67,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
       aborted: () => signal.aborted,
       onPhase: setStage,
       onNotice: setNotice,
-    }, mode);
+    }, mode).catch(error => { if (error instanceof RetryLaterError) retryAt.current = Date.now() + error.retryAfterMs; throw error; });
     // The result is in hand: show it now; routine/today catch up in the background (R3).
     app.adoptAnalysis(result);
     setStage(3); void app.refresh(); await delay(400, signal);

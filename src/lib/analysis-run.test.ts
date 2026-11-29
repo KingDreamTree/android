@@ -95,3 +95,56 @@ test('[5] abort stops the loop', async () => {
   deps.aborted = () => aborted;
   await assert.rejects(runAnalysis(deps, 'resume'), /취소/);
 });
+
+// ---- R5: retry classification and limits / R10: attempt jobs ----
+import { NetworkError } from './api-error.ts';
+import { MAX_TRANSIENT_RETRIES, RetryLaterError, classifyKickoff } from './analysis-run.ts';
+
+test('[R5] classification: only network, busy and plain 5xx retry automatically', () => {
+  assert.equal(classifyKickoff(new NetworkError('offline')), 'transient');
+  assert.equal(classifyKickoff(new ApiError(500, 'HTTP_ERROR', 'x')), 'transient');
+  assert.equal(classifyKickoff(new ApiError(503, 'POD_BUSY', 'x')), 'busy');
+  assert.equal(classifyKickoff(new ApiError(503, 'SCREENING_UNAVAILABLE', 'x')), 'busy');
+  assert.equal(classifyKickoff(new Error('사진 처리 서버 주소가 설정되지 않았어요.')), 'fatal', 'config error');
+  assert.equal(classifyKickoff(new ApiError(503, 'POD_UNAVAILABLE', 'x'), true), 'fatal');
+  assert.equal(classifyKickoff(new ApiError(429, 'TOO_MANY_REQUESTS', 'x')), 'fatal');
+  assert.equal(classifyKickoff(new ApiError(422, 'UNSUITABLE_PHOTO', 'x')), 'fatal');
+  assert.equal(classifyKickoff(new ApiError(409, 'PRECONDITION_NOT_MET', '세그 대기')), 'wait', 'storage: segmentation wait');
+  assert.equal(classifyKickoff(new ApiError(409, 'PRECONDITION_NOT_MET', 'x'), true), 'fatal', 'POD: fatal like the web');
+});
+test('[R5] a config error or fatal POD code goes straight to the error screen', async () => {
+  const config = harness({ resultSeq: [null], kickSeq: [new Error('사진 처리 서버 주소가 설정되지 않았어요.')] });
+  await assert.rejects(runAnalysis(config.deps, 'resume'), /서버 주소/);
+  assert.deepEqual(config.log.kicks, [false], 'no automatic retry');
+  const pod = harness({ resultSeq: [null], kickSeq: [new ApiError(503, 'POD_UNAVAILABLE', '사진 처리 서버에 연결할 수 없어요.')], pod: true });
+  await assert.rejects(runAnalysis(pod.deps, 'resume'), (e: unknown) => e instanceof ApiError && e.code === 'POD_UNAVAILABLE');
+  assert.equal(pod.log.kicks.length, 1);
+});
+test('[R5] 429 is shown as an error that carries retry_after', async () => {
+  const { deps, log } = harness({ resultSeq: [null], kickSeq: [new ApiError(429, 'TOO_MANY_REQUESTS', 'x', { retry_after_sec: 40 })] });
+  await assert.rejects(runAnalysis(deps, 'resume'), (e: unknown) => e instanceof RetryLaterError && e.retryAfterMs === 40_000 && /40초/.test(e.message));
+  assert.equal(log.kicks.length, 1);
+});
+test('[R5] automatic retries stop after the limit and surface the error', async () => {
+  const kicks = harness({ resultSeq: [null], kickSeq: Array.from({ length: MAX_TRANSIENT_RETRIES + 5 }, () => new NetworkError('offline')) });
+  await assert.rejects(runAnalysis(kicks.deps, 'resume'), (e: unknown) => e instanceof NetworkError);
+  assert.equal(kicks.log.kicks.length, MAX_TRANSIENT_RETRIES + 1);
+  const reads = harness({ resultSeq: [null], progressSeq: Array.from({ length: MAX_TRANSIENT_RETRIES + 5 }, () => new ApiError(502, 'HTTP_ERROR', 'gateway')) });
+  await assert.rejects(runAnalysis(reads.deps, 'resume'), (e: unknown) => e instanceof ApiError && e.status === 502);
+});
+test("[R10] an earlier attempt's DONE is not adopted before this attempt's jobs settle", async () => {
+  const order: string[] = []; let partPolls = 0;
+  const { deps } = harness({});
+  deps.kickOff = async () => { order.push('kick'); return { partJobId: 'part-B', overallJobId: null }; };
+  deps.job = async id => {
+    order.push(`job:${id}`);
+    if (id === 'part-B') return ++partPolls < 3 ? { status: 'PROCESSING' } : { status: 'DONE', result: { overall_job_id: 'overall-B' } };
+    return { status: 'DONE' };
+  };
+  // Aggregate and result already say DONE (attempt A) from the start.
+  deps.progress = async () => { order.push('progress'); return progress(true, 9); };
+  const firstResult = deps.result; let resultReads = 0;
+  deps.result = async () => { resultReads++; if (resultReads === 1) return null; order.push('result'); return firstResult(); };
+  await runAnalysis(deps, 'resume');
+  assert.deepEqual(order, ['kick', 'job:part-B', 'job:part-B', 'job:part-B', 'job:overall-B', 'progress', 'result']);
+});

@@ -136,11 +136,13 @@ const api = {
       if (signal.aborted) cancel();
       const timer = setTimeout(cancel, 120_000);
       try {
-        const response = await fetch(`${POD_URL}/upload`, { method: 'POST', headers: { 'X-Upload-Token': token }, body: form, signal: controller.signal });
-        const data = await response.json();
+        let response: Response;
+        try { response = await fetch(`${POD_URL}/upload`, { method: 'POST', headers: { 'X-Upload-Token': token }, body: form, signal: controller.signal }); }
+        catch { if (signal.aborted) throw new Error('작업이 취소됐어요.'); throw new NetworkError(networkMessage); }
+        const data = await response.json().catch(() => ({}));
         if (response.ok || (response.status === 409 && data.error?.code === 'ANALYSIS_IN_PROGRESS')) return data as PodUploadResponse;
         if (response.status === 401 && attempt === 0) continue;
-        throw new ApiError(response.status, data.error?.code, data.error?.message || '사진 전송을 다시 시도해주세요.');
+        throw new ApiError(response.status, data.error?.code || 'HTTP_ERROR', data.error?.message || '사진 전송을 다시 시도해주세요.', data.error?.detail);
       } finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
     }
   },

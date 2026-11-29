@@ -87,7 +87,11 @@ POD URL 유무로 선택한다. `/mobile/config`의 실제 응답이 환경변�
 
 - 분석 일부 부위가 FAILED여도 종합 DONE이면 결과를 표시한다.
 - 분석은 웹 runAnalysis와 같은 방식이다(`src/lib/analysis-run.ts`).
-  - 진행률·결과 조회 실패는 분석 실패가 아니다. 간격을 늘려 계속 조회한다.
+  - 진행률·결과 조회 실패는 분석 실패가 아니다. 간격을 늘려 다시 조회하되 연속 12회를 넘으면 오류 화면으로 간다.
+  - 시작 재시도는 네트워크 오류·일반 5xx(연속 12회까지)와 POD_BUSY/SCREENING_UNAVAILABLE만 자동으로 한다.
+    설정 오류, POD_UNAVAILABLE 등 웹이 fatal로 다루는 POD 코드, 4xx는 오류 화면으로 간다.
+    429는 retry_after_sec를 안내하고, 그 시간이 지난 뒤에 수동으로 다시 시도한다.
+  - 시작 응답(또는 POD 업로드)의 part/overall job ID가 끝난 뒤에만 progress와 결과를 채택한다(이전 시도 결과 오채택 방지).
   - `POST /analysis`의 409(세그멘테이션 대기)는 기다린다. 세그멘테이션이 FAILED면 사진 재선택을 안내한다.
   - 503 `POD_BUSY`/`SCREENING_UNAVAILABLE`이면 안내를 띄우고 15초 뒤 다시 시도한다.
   - `completed`인데 DONE 종합이 없으면 force로 최대 2회 조용히 재실행한다.
