@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/state/AppState';
 import { useFonts } from 'expo-font';
 import { colors, fontAssets, fonts } from './src/components/ui';
+import { OfflineBanner } from './src/components/OfflineBanner';
 import type { MainTabParams, RootStackParams } from './src/navigation';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -42,6 +43,6 @@ function Navigation() {
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
       <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
     </Stack.Navigator>}
-  </NavigationContainer></>;
+  </NavigationContainer><OfflineBanner /></>;
 }
 export default function App() { return <SafeAreaProvider><AppProvider><Navigation /></AppProvider></SafeAreaProvider>; }
