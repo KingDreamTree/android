@@ -441,3 +441,42 @@ test('[B] unreadable secure storage at start restores nothing and keeps the toke
   const broken = createApi({ baseUrl: 'http://test/api/v1', tokens: { get: async () => { throw new Error('keystore'); }, set: async () => {}, clear: async () => {} }, now: () => NOW, fetch: async () => json({}) });
   assert.equal((await broken.restoreSession()).status, 'unavailable');
 });
+test('[logout marker] a failed local delete keeps the pendingLogout entry even after the server 204', async () => {
+  const value: { current: AuthTokens | null } = { current: signedIn() }; let clearFails = true;
+  const tokens: SecretStore<AuthTokens> = { get: async () => value.current, set: async next => { value.current = next; }, clear: async () => { if (clearFails) throw new Error('keystore'); value.current = null; } };
+  const pendingLogout = memory<string[]>(); let online = true; const posted: string[] = [];
+  const fetchFn = async (url: string | URL | Request, init: RequestInit = {}) => {
+    if (!online) throw new TypeError('offline');
+    posted.push(new URL(String(url)).pathname + ' ' + init.body);
+    return new URL(String(url)).pathname === '/api/v1/auth/logout' ? new Response(null, { status: 204 }) : json(loginBody(1).user);
+  };
+  const api = createApi({ baseUrl: 'http://test/api/v1', tokens, pendingLogout, now: () => NOW, wait: async () => {}, fetch: fetchFn as typeof fetch });
+  assert.equal(await api.auth.logout(), 'revoked', 'the server revoke itself succeeded');
+  assert.deepEqual(pendingLogout.value, ['refresh-1'], 'marker kept: the token is still on disk');
+  // Offline restart: the leftover token must not restore a signed-in session.
+  online = false; clearFails = false;
+  const restarted = createApi({ baseUrl: 'http://test/api/v1', tokens, pendingLogout, now: () => NOW, wait: async () => {}, fetch: fetchFn as typeof fetch });
+  assert.deepEqual(await restarted.restoreSession(), { status: 'signedOut' });
+  assert.equal(value.current, null, 'the local delete was retried at start');
+  await tick();
+  assert.deepEqual(pendingLogout.value, ['refresh-1'], 'still queued while the server cannot be reached');
+  online = true;
+  assert.equal(await restarted.auth.retryPendingLogout(), true);
+  assert.equal(pendingLogout.value, null, 'cleaned up once the token is gone locally and revoked');
+});
+test('[last 429] a 429 on the final attempt also blocks refresh until retry_after_sec', async () => {
+  const tokens = memory({ ...signedIn(), expires_at: later(-10) }); let refreshes = 0; let clock = NOW;
+  const api = authClient(tokens, path => {
+    if (path !== '/api/v1/auth/refresh') return json(loginBody(2).user);
+    refreshes++;
+    return refreshes <= 2 ? json({ error: { code: 'AUTH_UNAVAILABLE', message: '장애' } }, 503)
+      : refreshes === 3 ? json({ error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후', detail: { retry_after_sec: 10 } } }, 429) : json(loginBody(2));
+  }, { now: () => clock });
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
+  assert.equal(refreshes, 3);
+  await assert.rejects(api.me(), (e: unknown) => e instanceof ApiError && e.status === 429);
+  assert.equal(refreshes, 3, 'no request before retry_after_sec');
+  clock = NOW + 10_000;
+  assert.equal((await api.me()).user_id, 'u');
+  assert.equal(refreshes, 4);
+});

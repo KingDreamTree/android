@@ -103,6 +103,10 @@ Supabase service role, OpenAI 키, OAuth secret을 넣지 마세요.
 서버 코드는 이 저장소에 복제하지 않습니다. 실행 중인 원격 API를 사용할 때는 로컬 백엔드
 체크아웃이 필요 없으며, `.env` 설정 후 `npm run android:local`만 실행합니다.
 
+## 알려진 제한
+
+- 카카오 로그인 직후 새 토큰을 보안 저장소에 쓰는 짧은 동안, 같은 앱 실행 안의 다른 요청은 이전 세션 상태(보통 비로그인)를 볼 수 있다.
+
 ## 키 없이 로컬 체험 (현재 사용 불가)
 
 > `dev:local`·`test:api`·`backend:local`은 레포에 없는 로컬 체험 서버(`app.local.main`) 전용이라

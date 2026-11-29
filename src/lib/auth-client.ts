@@ -63,6 +63,9 @@ export function createAuth(options: AuthOptions) {
   // 429 with retry_after_sec > 30: no refresh request before this time (same error is returned).
   let retryNotBefore = 0; let retryLater: ApiError | null = null;
   const signedOutListeners = new Set<() => void>();
+  // Refresh tokens whose local deletion failed: their pendingLogout entry is the "local delete not done" marker,
+  // so it stays even after the server revoke succeeded (finishInterruptedLogout retries the delete at next start).
+  const localDeletePending = new Set<string>();
 
   const notSignedIn = () => new ApiError(401, 'NOT_SIGNED_IN', '로그인이 필요해요.');
   const blocked = () => new ApiError(401, 'LOGGING_OUT', '로그아웃하는 중이에요.');
@@ -153,12 +156,15 @@ export function createAuth(options: AuthOptions) {
         failure = error;
       }
       const delay = retryDelay(failure instanceof ApiError ? failure : null, attempt);
-      if (delay === null && failure instanceof ApiError) {
-        // Server asked for a long pause: remember it so following calls do not hit /auth/refresh again early.
-        retryNotBefore = now() + Number((failure.detail as { retry_after_sec: number }).retry_after_sec) * 1000;
+      const giveUp = attempt >= attempts || delay === null;
+      const after = failure instanceof ApiError ? Number((failure.detail as { retry_after_sec?: unknown } | undefined)?.retry_after_sec) : NaN;
+      if (giveUp && failure instanceof ApiError && Number.isFinite(after) && after > 0) {
+        // Giving up while the server asked for a pause (long, or on the last attempt): following calls must not
+        // hit /auth/refresh before it ends.
+        retryNotBefore = now() + after * 1000;
         retryLater = failure;
       }
-      if (attempt >= attempts || delay === null) throw failure;
+      if (giveUp) throw failure;
       await wait(delay);
       if (gen !== generation) throw notSignedIn();
     }
@@ -243,8 +249,10 @@ export function createAuth(options: AuthOptions) {
         if (!(response.ok || response.status === 400 || response.status === 401)) remaining.push(refreshToken);
       } catch { remaining.push(refreshToken); }
     }
+    const revoked = remaining.length === 0;
+    for (const refreshToken of list) if (localDeletePending.has(refreshToken) && !remaining.includes(refreshToken)) remaining.push(refreshToken);
     if (remaining.length) await revokeStore.set(remaining); else if (list.length) await revokeStore.clear();
-    return remaining.length === 0;
+    return revoked;
   });
 
   async function runLogout(): Promise<'revoked' | 'pending'> {
@@ -254,7 +262,7 @@ export function createAuth(options: AuthOptions) {
     if (tokens) {
       // Keep what the server revoke needs before local cleanup. If that cannot be recorded, stay logged in.
       await queueRevoke(tokens.refresh_token);
-      await clear();
+      if (!(await clear())) localDeletePending.add(tokens.refresh_token);
     }
     return await flushRevokes().catch(() => false) ? 'revoked' : 'pending';
   }
@@ -276,7 +284,8 @@ export function createAuth(options: AuthOptions) {
       if (!tokens) return false;
       const queued = (await revokeStore.get()) ?? [];
       if (!queued.includes(tokens.refresh_token)) return false;
-      await clear();
+      // Retry the local delete. On success the entry is cleaned up by the revoke retry that follows (idempotent 204).
+      if (await clear()) localDeletePending.delete(tokens.refresh_token); else localDeletePending.add(tokens.refresh_token);
       return true;
     },
     /** Exchange a Kakao SDK access token for a RE:FIT token pair. */
