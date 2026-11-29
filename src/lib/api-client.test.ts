@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, NetworkError, StorageError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
-import { LOGOUT_FAILED, logoutOrKeep, overlayRetryToken, startSession } from './auth-flows.ts';
+import { LOGOUT_FAILED, logoutOrKeep, startSession } from './auth-flows.ts';
 import { analysisFinished, loadRoutineVersions, completionState, findAppliedRevision, restoreDraft } from './workflows.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -361,14 +361,6 @@ test('[5] if the revoke cannot be recorded, logout fails and the login is kept',
   const offline = authClient(memory(signedIn()), () => { throw new TypeError('offline'); }, { pendingLogout: memory<string[]>() });
   assert.equal(await logoutOrKeep(offline.auth.logout), 'pending');
   assert.equal(await offline.auth.hasSession(), false);
-});
-test('[6] overlay image retries once with a renewed token, then gives up', async () => {
-  const renewed: string[] = [];
-  const renew = async (used: string) => { renewed.push(used); return 'fresh'; };
-  assert.equal(await overlayRetryToken('old', 0, renew), 'fresh');
-  assert.equal(await overlayRetryToken('fresh', 1, renew), null);
-  assert.deepEqual(renewed, ['old']);
-  assert.equal(await overlayRetryToken('old', 0, async () => { throw new Error('offline'); }), null);
 });
 test('[7] retry_after_sec above 30s fails immediately and keeps tokens; up to 30s is waited exactly', async () => {
   const tokens = memory({ ...signedIn(), expires_at: later(-10) }); const waited: number[] = []; let refreshes = 0; let clock = NOW;

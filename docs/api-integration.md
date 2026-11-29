@@ -78,8 +78,10 @@
 `/mobile/config`는 있으면 활용하고 404이면 기존 서버와 호환되는 설정을 사용한다.
 `EXPO_PUBLIC_PHOTO_PIPELINE`을 서버의 `PHOTO_PIPELINE`과 맞춘다. 지정하지 않으면
 POD URL 유무로 선택한다. `/mobile/config`의 실제 응답이 환경변수보다 우선한다.
-선택 부위 PNG 오버레이 API가 없는 서버에서는 기존 segmentation 응답의 bbox와 색으로
-부위 범위를 표시한다. 사진 원본을 서버에 보관하지 않는 POD 방식에서는 기기 원본이 필요하다.
+선택 부위 하이라이트는 웹과 같은 방식이다. segmentation 응답의 `merged_map_url`(없으면 `map_url`)
+8-bit 라벨 맵 PNG를 JS로 디코딩한다(`src/lib/seg-mask.ts`, fflate). 선택 부위 bbox 안에서
+`label_value` 픽셀만 SVG Path로 칠하고, 맵을 사진 전체에 x/y 독립 배율로 늘려 겹친다.
+맵을 읽지 못하면 같은 배율로 정렬한 bbox 점선을 표시한다. 사진 원본을 서버에 보관하지 않는 POD 방식에서는 기기 원본이 필요하다.
 
 ## 재시도와 기존 서버 호환
 

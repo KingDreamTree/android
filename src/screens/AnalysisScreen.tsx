@@ -1,51 +1,58 @@
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s } from '../components/ui';
 import { useApp } from '../state/AppState';
-import { API_URL, api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
-import { overlayRetryToken } from '../lib/auth-flows';
+import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
+import { MASK_OPACITY, loadLabelMap, maskPath, overlayLayout, parseHex } from '../lib/seg-mask';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
 import { useStartAnalysis } from '../state/useStartAnalysis';
 
+type Size = { width: number; height: number };
+const fetchBytes = async (url: string) => { const response = await fetch(url); if (!response.ok) throw new Error(`map ${response.status}`); return response.arrayBuffer(); };
+
+// Photo + selected-part highlight. The label map is stretched over the displayed photo on both axes
+// (web ComparisonAnalysisScreen PhotoWithOverlay). If the map cannot be read, the aligned bbox outline is shown.
 function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind }: { sessionId: string; kind: 'reference' | 'user'; title: string; info?: SegmentationInfo | null; local?: LocalPhoto; fallback?: string; selected: string | null }) {
   const [source, setSource] = useState<string | undefined>(info?.photo_url || fallback || local?.uri);
+  const [size, setSize] = useState<Size | null>(info?.photo_url && info.photo_width && info.photo_height ? { width: info.photo_width, height: info.photo_height } : null);
   const retried = useRef(false); const [photoFailed, setPhotoFailed] = useState(false);
-  const [token, setToken] = useState<string | null>(null); const [overlayFailed, setOverlayFailed] = useState(false);
-  const overlayFailures = useRef(0); const [overlayTry, setOverlayTry] = useState(0);
-  useEffect(() => { let alive = true; setOverlayFailed(false); setPhotoFailed(false); retried.current = false;
+  const [mask, setMask] = useState<{ key: string; path: string } | null>(null); const [maskFailed, setMaskFailed] = useState(false);
+  useEffect(() => { let alive = true; setPhotoFailed(false); retried.current = false;
     void (async () => {
-      if (info?.photo_url || fallback) { setSource(info?.photo_url || fallback); return; }
+      if (info?.photo_url || fallback) {
+        setSource(info?.photo_url || fallback);
+        setSize(info?.photo_url && info.photo_width && info.photo_height ? { width: info.photo_width, height: info.photo_height } : null);
+        return;
+      }
       const crop = info?.crop_box;
-      if (!local || !crop) { setSource(local?.uri); return; }
+      if (!local || !crop) { setSource(local?.uri); setSize(local ? { width: local.width, height: local.height } : null); return; }
       const scaleX = local.width / crop.source_width; const scaleY = local.height / crop.source_height;
       const actions: Parameters<typeof manipulateAsync>[1] = [];
       if (crop.flipped) actions.push({ flip: FlipType.Horizontal });
       actions.push({ crop: { originX: Math.round(crop.x * scaleX), originY: Math.round(crop.y * scaleY), width: Math.round(crop.w * scaleX), height: Math.round(crop.h * scaleY) } });
       const result = await manipulateAsync(local.uri, actions, { format: SaveFormat.JPEG });
-      if (alive) setSource(result.uri);
-    })().catch(() => { if (alive) { setSource(local?.uri); setOverlayFailed(true); } });
+      if (alive) { setSource(result.uri); setSize({ width: result.width, height: result.height }); }
+    })().catch(() => { if (alive) { setSource(local?.uri); setSize(local ? { width: local.width, height: local.height } : null); } });
     return () => { alive = false; };
   }, [info, local, fallback]);
-  // Fresh Bearer token for every selected part (the previous one may have expired meanwhile).
-  useEffect(() => { let alive = true; overlayFailures.current = 0; setOverlayFailed(false); setToken(null);
-    void api.auth.accessToken().then(value => { if (alive) setToken(value); }, () => { if (alive) setOverlayFailed(true); });
+  const entry = info?.palette.find(p => p.class_name === selected) ?? null;
+  const mapUrl = info ? info.merged_map_url ?? info.map_url : null;
+  const maskKey = entry && mapUrl ? `${mapUrl}#${entry.label_value}` : '';
+  useEffect(() => {
+    let alive = true; setMaskFailed(false);
+    if (!entry || !mapUrl) return;
+    void loadLabelMap(mapUrl, fetchBytes).then(map => {
+      if (!alive) return;
+      const path = maskPath(map, entry.label_value, entry.bbox);
+      if (path) setMask({ key: maskKey, path }); else setMaskFailed(true);
+    }, () => { if (alive) setMaskFailed(true); });
     return () => { alive = false; };
-  }, [selected, info?.photo_id]);
-  // First load error: renew the token and retry once. Only the second failure falls back to the bbox outline.
-  const overlayError = () => {
-    const used = token; const failures = overlayFailures.current++;
-    if (!used) { setOverlayFailed(true); return; }
-    void overlayRetryToken(used, failures, api.auth.renew).then(next => {
-      if (next) { setToken(next); setOverlayTry(n => n + 1); } else setOverlayFailed(true);
-    });
-  };
-  const entry = info?.palette.find(p => p.class_name === selected && p.is_valid);
-  const valid = Boolean(entry);
+  }, [maskKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const refreshImage = async () => {
     if (retried.current) { setPhotoFailed(true); return; } retried.current = true;
     try {
@@ -56,11 +63,16 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
       } else { setSource((await api.photo(sessionId, kind)).signed_url || local?.uri); }
     } catch { setPhotoFailed(true); }
   };
-  return <View style={{ flex: 1, gap: 8 }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{title}</Text><View style={{ width: '100%', aspectRatio: info ? info.map_width / info.map_height : 3 / 4, borderRadius: 14, overflow: 'hidden', backgroundColor: '#333333' }}>
-    {source ? <Image onError={() => void refreshImage()} source={{ uri: source }} accessibilityLabel={title} resizeMode="contain" style={{ width: '100%', height: '100%' }} /> : <View style={{ padding: 12, flex: 1, justifyContent: 'center' }}><Body muted style={{ fontSize: 12 }}>이 기기에 원본이 없어요.</Body></View>}
-    {info && token && source && valid && !overlayFailed && <Image key={`${selected}-${overlayTry}`} pointerEvents="none" onError={overlayError} source={{ uri: `${API_URL}/photos/${info.photo_id}/segmentation/overlay?class_name=${encodeURIComponent(selected!)}`, headers: { Authorization: `Bearer ${token}` } }} resizeMode="contain" style={{ position: 'absolute', width: '100%', height: '100%' }} />}
-    {overlayFailed && info && entry && source && <Svg pointerEvents="none" viewBox={`0 0 ${info.map_width} ${info.map_height}`} style={{ position: 'absolute', width: '100%', height: '100%' }}><Rect x={entry.bbox.x} y={entry.bbox.y} width={entry.bbox.w} height={entry.bbox.h} fill="transparent" stroke={entry.color_hex || colors.accent} strokeWidth={3} strokeDasharray="8 4" /></Svg>}
-  </View>{photoFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{overlayFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
+  const layout = info ? overlayLayout({ width: info.map_width, height: info.map_height }, size) : { aspect: size ? size.width / size.height : 3 / 4, viewBox: '', preserveAspectRatio: 'none' as const };
+  const color = parseHex(entry?.color_hex);
+  const showMask = Boolean(info && entry && source && !maskFailed && mask?.key === maskKey);
+  const showBox = Boolean(info && entry && source && maskFailed);
+  return <View style={{ flex: 1, gap: 8 }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{title}</Text><View style={{ width: '100%', aspectRatio: layout.aspect, borderRadius: 14, overflow: 'hidden', backgroundColor: '#333333' }}>
+    {source ? <Image onError={() => void refreshImage()} onLoad={event => { const loaded = event.nativeEvent.source; if (!size && loaded?.width && loaded?.height) setSize({ width: loaded.width, height: loaded.height }); }} source={{ uri: source }} accessibilityLabel={entry ? `${title}, ${entry.name_ko} 표시` : title} resizeMode="stretch" style={{ width: '100%', height: '100%' }} /> : <View style={{ padding: 12, flex: 1, justifyContent: 'center' }}><Body muted style={{ fontSize: 12 }}>이 기기에 원본이 없어요.</Body></View>}
+    {(showMask || showBox) && <Svg pointerEvents="none" viewBox={layout.viewBox} preserveAspectRatio={layout.preserveAspectRatio} style={{ position: 'absolute', width: '100%', height: '100%' }}>
+      {showMask ? <Path d={mask!.path} fill={color} fillOpacity={MASK_OPACITY} /> : <Rect x={entry!.bbox.x} y={entry!.bbox.y} width={entry!.bbox.w} height={entry!.bbox.h} fill="transparent" stroke={color} strokeWidth={3} strokeDasharray="8 4" vectorEffect="non-scaling-stroke" />}
+    </Svg>}
+  </View>{photoFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{showBox && <Text style={{ color: colors.muted, fontSize: 11 }}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
 }
 
 export default function AnalysisScreen() {
