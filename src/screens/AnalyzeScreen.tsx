@@ -40,7 +40,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
       checkBlocked: draft.mode === 'full' && !pod ? async () => {
         const { items } = await api.jobs(id, signal).catch(() => ({ items: [] }));
         const latest = new Map(items.map(job => [job.kind, job]));
-        if (['SEG_REFERENCE', 'SEG_USER'].some(kind => latest.get(kind)?.status === 'FAILED')) throw new Error('사진에서 비교할 부위를 찾지 못했어요. 사진을 다시 선택해주세요.');
+        if ((['SEG_REFERENCE', 'SEG_USER'] as const).some(kind => latest.get(kind)?.status === 'FAILED')) throw new Error('사진에서 비교할 부위를 찾지 못했어요. 사진을 다시 선택해주세요.');
       } : undefined,
       partFailure: pod ? async () => {
         const jobId = (await api.jobs(id, signal).catch(() => ({ items: [] }))).items.filter(j => j.kind === 'VLM_PART').at(-1)?.job_id;

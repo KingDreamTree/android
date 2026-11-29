@@ -3,7 +3,7 @@ import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from
 import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
-  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse } from '../../shared/contracts';
+  SessionSegmentation, PoseLandmark, PhotoCropBox, JobSummary, RoutineDay, RoutineVersion, WorkoutLog, RoutineRevision, BodyPart, SessionPhoto, PodUploadResponse, AnalysisStartResponse, InbodyListItem } from '../../shared/contracts';
 
 export { ApiError, NetworkError, StorageError } from './api-error.ts';
 export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
@@ -143,7 +143,7 @@ const api = {
       } finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
     }
   },
-  start: (id: string, mode: 'full' | 'quick', signal: AbortSignal, force = false) => request<{ part_job_id?: string | null; overall_job_id?: string | null; job_id?: string }>(`/sessions/${id}/analysis?mode=${mode}&force=${force}`, json('POST'), signal),
+  start: (id: string, mode: 'full' | 'quick', signal: AbortSignal, force = false) => request<AnalysisStartResponse>(`/sessions/${id}/analysis?mode=${mode}&force=${force}`, json('POST'), signal),
   progress: (id: string, signal?: AbortSignal) => request<AnalysisProgress>(`/sessions/${id}/analysis/progress`, {}, signal),
   analysis: (id: string, signal?: AbortSignal) => request<AnalysisResult>(`/sessions/${id}/analysis`, {}, signal),
   segmentation: (id: string) => request<SessionSegmentation>(`/sessions/${id}/segmentation`),
@@ -156,7 +156,7 @@ const api = {
       return job.status === 'DONE';
     }, { signal });
   },
-  inbodies: (id: string) => request<{ inbody_id: string; status: string }[]>(`/sessions/${id}/inbody`),
+  inbodies: (id: string) => request<InbodyListItem[]>(`/sessions/${id}/inbody`),
   async uploadInbody(id: string, files: PhotoFile[], signal?: AbortSignal) {
     const form = new FormData(); files.forEach(f => appendFile(form, 'files', f));
     return request<{ inbody_id: string; job_id: string }>(`/sessions/${id}/inbody`, { method: 'POST', body: form }, signal);

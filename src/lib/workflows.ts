@@ -39,7 +39,7 @@ async function restoreMode(api: Api, sessionId: string, jobs: { job_id: string; 
     const mode = job?.payload?.mode;
     if (mode === 'quick' || mode === 'full') return mode;
   }
-  const photo = await api.photo(sessionId, 'user').catch(() => null) as { capture_source?: string } | null;
+  const photo = await api.photo(sessionId, 'user').catch(() => null);
   return photo?.capture_source === 'CAPTURE' ? 'quick' : 'full';
 }
 

@@ -10,6 +10,10 @@ import { loadSessionViews } from '../lib/session-views';
 import { clearPhotos, removePhoto } from '../lib/photos';
 import type { ActiveSession, AnalysisResult, RoutineDetail, TodayRoutine, CoachChatResponse, User } from '../../shared/contracts';
 
+const NEW_SESSION_STEPS: ActiveSession['steps'] = {
+  reference_photo: { uploaded: false, segmented: false, job_status: null }, user_photo: { uploaded: false, segmented: false, job_status: null },
+  inbody: { count: 0, done: 0, failed: 0, pending: 0 }, analysis: { part_done: 0, part_total: 0, overall_status: null }, routine: { active_version: null, status: null },
+};
 export type Draft = { sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; started?: boolean };
 type State = {
   ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null;
@@ -154,7 +158,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     });
     await clearPhotos(); await storage.remove('pendingCompletion'); await storage.remove('pendingCoachApply'); await saveCoach(null);
     draftRef.current = null; await updateDraft({ sessionId: created.session_id, mode: 'full' });
-    setSession({ ...created, steps: {} }); setAnalysis(null); setRoutine(null); setToday(null);
+    setSession({ ...created, steps: NEW_SESSION_STEPS }); setAnalysis(null); setRoutine(null); setToday(null);
     return draftRef.current!;
   };
   const setPhoto = async (kind: 'reference' | 'user', photo: LocalPhoto) => {

@@ -19,22 +19,44 @@ export type LoginResponse = {
   user: User
 }
 
-export type Session = { session_id: string; status: string; reference_source: 'USER_UPLOAD' | 'PRESET'; contraindications?: unknown[]; created_at: string }
+// Hand-aligned with api-spec/openapi-app-develop-c6dc810.json (#21). Fields with a server default are
+// always serialized, so they are typed as present; `| null` follows the schema's nullable fields.
+export type SessionStatus = 'ACTIVE' | 'ARCHIVED'
+export type PhotoKind = 'REFERENCE' | 'USER'
+export type JobKind = 'SEG_REFERENCE' | 'SEG_USER' | 'OCR_INBODY' | 'VLM_PART' | 'VLM_OVERALL' | 'ROUTINE_GEN' | 'ROUTINE_PATCH'
+export type GenerationType = 'INITIAL' | 'DAYS_CHANGED' | 'FEEDBACK'
+export type DomainStatus = 'PENDING' | 'DONE' | 'FAILED'
 
-export type ActiveSession = Session & { steps: { reference_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; user_photo?: { uploaded: boolean; segmented?: boolean; job_status?: string | null }; inbody?: { count: number; done?: number; pending?: number }; analysis?: { overall_status?: string | null; part_total?: number }; routine?: { active_version?: number | null; status?: string | null } } }
+export type Session = { session_id: string; status: SessionStatus; reference_source: 'USER_UPLOAD' | 'PRESET'; contraindications: unknown[]; created_at: string }
+
+export type PhotoStep = { uploaded: boolean; segmented: boolean; job_status: string | null }
+export type SessionSteps = {
+  reference_photo: PhotoStep
+  user_photo: PhotoStep
+  inbody: { count: number; done: number; failed: number; pending: number }
+  analysis: { part_done: number; part_total: number; overall_status: string | null }
+  routine: { active_version: number | null; status: string | null }
+}
+export type ActiveSession = Session & { steps: SessionSteps }
 
 export type PoseScaleBasis = 'TORSO' | 'HIP_KNEE'
 
 export type CaptureSource = 'CAPTURE' | 'UPLOAD'
 
+/** Local MediaPipe landmark (detection output, upload input). */
 export type PoseLandmark = { x: number; y: number; z?: number; visibility?: number }
+/** Landmark in server responses: `index` (0~32) is required there. */
+export type WirePoseLandmark = PoseLandmark & { index: number }
 
 export type JobStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED'
 
 /** stalled 는 서버 모니터링용이다 — 프론트는 읽지 않는다. AnalysisProgress.stalled 주석 참고. */
-export type Job = { job_id: string; session_id: string; kind: string; status: JobStatus; attempts: number; payload?: Record<string, unknown> | null; stalled?: boolean; result?: Record<string, unknown> | null; error?: string | null }
+export type Job = { job_id: string; session_id: string; kind: JobKind; status: JobStatus; attempts: number; payload: Record<string, unknown> | null; stalled?: boolean; result: Record<string, unknown> | null; error: string | null; started_at: string | null; finished_at: string | null; created_at: string }
 
-export type JobSummary = { job_id: string; kind: string; status: JobStatus; attempts: number; created_at: string }
+export type JobSummary = { job_id: string; kind: JobKind; status: JobStatus; attempts: number; created_at: string }
+
+/** POST /sessions/{id}/analysis (202). */
+export type AnalysisStartResponse = { part_job_id: string | null; overall_job_id: string | null; part_count: number; class_names: string[]; part_jobs: { class_name: string; job_id: string }[]; reused: boolean }
 
 export type AnalysisMode = 'full' | 'quick'
 
@@ -56,7 +78,8 @@ export interface AnalysisPart {
   confidence: Confidence | null
   /** 판단 불가/보완 사유 — 있으면 배지 필수 (assessment 유무와 무관) */
   blocked_reason: string | null
-  status: string
+  vlm_input_type?: 'CROP' | 'HIGHLIGHT'
+  status: DomainStatus
 }
 
 export interface AnalysisOverall {
@@ -64,11 +87,12 @@ export interface AnalysisOverall {
   score_source: string
   score_rationale: string | null
   summary: string | null
-  key_differences?: string[]
+  key_differences: string[]
+  confidence: number | null
   user_profile?: { summary: string | null; characteristics: string[] } | null
   reference_profile?: { summary: string | null; characteristics: string[] } | null
   realistic_direction?: { priority: string | null; reason: string | null; summary: string | null } | null
-  exercise_strategy?: { mode: string | null; mode_reason: string | null; focus: string[]; next_cycle: string | null } | null
+  exercise_strategy?: { mode: string | null; mode_basis: string | null; mode_reason: string | null; focus: string[]; next_cycle: string | null } | null
   priority_parts: string[]
   strengths: string[]
   cautions: string[]
@@ -78,7 +102,7 @@ export interface AnalysisOverall {
    *  (백엔드 handlers/vlm.py `_comparison_limitations`). "왼쪽 팔뚝: 대부분
    *  옷에 가려져 있어 비교에서 뺐습니다" 처럼 부위명이 이미 문장 안에 있다. */
   comparison_limitations: string[]
-  status: string
+  status: DomainStatus
 }
 
 export interface AnalysisExcludedPart { class_name: string; name_ko: string | null; reason: string; side: string }
@@ -135,7 +159,7 @@ export type PhotoCropBox = {
 export interface SegmentationInfo {
   segmentation_id: string
   photo_id: string
-  kind: string
+  kind: PhotoKind
   map_url: string
   /** 오버레이용 병합 맵 — 옷 픽셀이 인접 부위로 흡수돼 있어 옷 입은 사진도 매끈하게
    *  칠해진다. 하이라이트는 이걸 우선 쓰고, 옛 세션(null)은 map_url 로 폴백. */
@@ -148,8 +172,9 @@ export interface SegmentationInfo {
   person_area_ratio: number
   palette: SegPaletteEntry[]
   signed_url_expires_at: string
-  crop_box?: PhotoCropBox | null
-  was_mirrored?: boolean | null
+  crop_box: PhotoCropBox | null
+  was_mirrored: boolean
+  model: { name: string; version: string }
 }
 
 export interface SessionSegmentation {
@@ -179,7 +204,7 @@ export interface RoutineExercise {
   /** 시연 영상(mp4). ⚠️ null 가능 — 없으면 image_url 로 폴백한다.
    *  저장값이 아니라 조회 시 카탈로그에서 붙으므로 옛 루틴에도 나온다. */
   video_url: string | null
-  exercise_kind: string
+  exercise_kind: 'STRENGTH' | 'CARDIO'
   muscle_group: string | null
   sets: number | null
   reps: number | null
@@ -223,7 +248,8 @@ export interface RoutineDetail {
   total_cycles: number
   goal: string | null
   focus_areas: string[]
-  status: string
+  generation_type: GenerationType
+  status: DomainStatus
   is_active: boolean
   days: RoutineDay[]
   progress: RoutineProgress
@@ -259,6 +285,7 @@ export interface InbodySegmentDto { segment: InbodySegmentKey; lean_mass: number
 export interface InbodyDetail {
   inbody_id: string
   status: string
+  device_type: string | null
   measured_at: string | null
   /** inbody 테이블 컬럼 (weight, bmi, height, age, gender, skeletal_muscle_mass, body_fat_percentage, …) */
   fields: Record<string, unknown>
@@ -267,8 +294,10 @@ export interface InbodyDetail {
   segments: InbodySegmentDto[]
   /** WARN 필드만 {"필드": {level, message}} */
   validation: Record<string, { level: string; message: string }>
+  raw_ocr?: Record<string, unknown> | null
   verified_at: string | null
 }
+export type InbodyListItem = { inbody_id: string; status: string; device_type: string | null; measured_at: string | null; created_at: string }
 
 export interface CoachChatMessage { role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; [key: string]: unknown }
 
@@ -296,8 +325,16 @@ export type PodUploadResponse = {
   photo_size?: Record<string, unknown>
 }
 
-export type RoutineVersion = { month_routine_id: string; version: number; exercise_days_per_week: number; goal: string | null; generation_type: string; is_active: boolean; status: string };
+export type RoutineVersion = { month_routine_id: string; version: number; exercise_days_per_week: number; goal: string | null; generation_type: GenerationType; is_active: boolean; status: DomainStatus };
 export type WorkoutLog = { workout_log_id: string; routine_day_id: string; completed_at: string; cycle_no: number; feedback_text?: string | null };
-export type RoutineRevision = { routine_revision_id: string; month_routine_id: string; interpretation: string | null; created_at: string; feedback_text?: string | null; changes: Record<string, unknown>[]; contraindications_added: Record<string, unknown>[] };
+export type RoutineRevision = { routine_revision_id: string; month_routine_id: string; interpretation: string | null; created_at: string; feedback_text: string | null; changes: Record<string, unknown>[]; contraindications_added: Record<string, unknown>[] };
 export type BodyPart = { class_name: string; name_ko: string; part_group: string; inbody_segment: string | null; is_comparable: boolean; color_hex: string | null; display_order: number };
-export type SessionPhoto = { photo_id?: string; signed_url?: string | null; signed_url_expires_at?: string | null; crop_box?: PhotoCropBox | null; segmented?: boolean; job_id?: string | null; pose_landmarks?: PoseLandmark[]; width?: number; height?: number };
+/** GET /sessions/{id}/photos/reference|user. Common fields per contract; the rest exists on one kind only. */
+export type SessionPhoto = {
+  photo_id: string; kind: PhotoKind; width: number | null; height: number | null; pose_scale_basis: PoseScaleBasis | null
+  was_mirrored: boolean; crop_box: PhotoCropBox | null; created_at: string; job_id: string | null
+  /** reference only (ReferencePhotoResponse) */
+  pose_landmarks?: WirePoseLandmark[]; signed_url?: string | null; signed_url_expires_at?: string | null; segmented?: boolean
+  /** user only (UserPhotoResponse) */
+  capture_source?: CaptureSource; pose_similarity?: number; framing_score?: number; multi_person?: boolean
+};
