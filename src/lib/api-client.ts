@@ -23,6 +23,12 @@ export type ClientOptions = {
   tokens: SecretStore<AuthTokens>;
   pendingLogout?: SecretStore<string[]>;
   fetch?: typeof fetch;
+  /**
+   * Builds the multipart value for a local photo. The app injects an expo-file-system File based part (see api.ts):
+   * Expo's fetch (installed by the SDK 58 runtime) encodes only string / Blob / objects with bytes(), and rejects
+   * React Native's {uri, name, type}. The default keeps that RN shape for Node tests.
+   */
+  filePart?: (file: PhotoFile) => unknown;
   uuid?: () => string; now?: () => number; wait?: (ms: number) => Promise<void>;
 };
 export function createApi(options: ClientOptions) {
@@ -78,9 +84,10 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
 }
 const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+// Local photos are always saved as JPEG (normalizePhoto); never base64 the body photos.
+const filePart = options.filePart ?? ((file: PhotoFile) => ({ uri: file.uri, name: 'photo.jpg', type: 'image/jpeg' }));
 function appendFile(form: FormData, key: string, file: PhotoFile) {
-  // React Native's FormData streams a local URI; never base64 the body photos.
-  form.append(key, { uri: file.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  form.append(key, filePart(file) as Blob);
 }
 
 const me = (signal?: AbortSignal) => request<User>('/users/me', {}, signal);
