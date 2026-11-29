@@ -103,6 +103,12 @@ Supabase service role, OpenAI 키, OAuth secret을 넣지 마세요.
 서버 코드는 이 저장소에 복제하지 않습니다. 실행 중인 원격 API를 사용할 때는 로컬 백엔드
 체크아웃이 필요 없으며, `.env` 설정 후 `npm run android:local`만 실행합니다.
 
+## 폰트
+
+- 본문: Pretendard 1.3.9 (Regular·SemiBold·Bold OTF, SIL OFL 1.1), 공식 GitHub 릴리스 [orioncactus/pretendard](https://github.com/orioncactus/pretendard). 라이선스: `assets/fonts/LICENSE-Pretendard.txt`.
+- 워드마크: 이사만루체 Bold(GongGothic Bold, (주)공게임즈, 상업 사용·임베딩 허용, 수정 후 유료 판매 금지). 웹과 같은 눈누 CDN woff를 TTF 컨테이너로만 바꿨다. 출처와 라이선스: `assets/fonts/LICENSE-GongGothic.txt`. 공식 TTF로 교체할 수 있다(파일명 `GongGothic-Bold.ttf` 유지).
+- 폰트는 `expo-font`의 `useFonts`로 실행 시 로드한다. 로드에 실패하면 시스템 글꼴로 표시한다.
+
 ## 알려진 제한
 
 - 코치 "다시 적용"은 서버에 멱등 API가 없어 완전한 중복 방지가 아니다. 첫 요청 뒤 60초가 지나고, 보내기 직전에 다시 조회한 revision에 같은 변경이 없고, 루틴 버전이 같을 때만 보낸다. 그래도 처리가 늦은 첫 요청과 겹칠 수 있다.

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, Pressable, Text } from 'react-native';
+import { ScrollView, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s } from '../components/ui';
+import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import ExerciseCard from '../components/ExerciseCard';
 import type { RootNavigation } from '../navigation';

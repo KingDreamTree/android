@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Progress, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';

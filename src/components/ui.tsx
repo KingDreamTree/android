@@ -1,11 +1,30 @@
 /* oxlint-disable react/only-export-components -- Native UI primitives share their immutable theme tokens. */
 import React from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970' };
-export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontWeight: '900', letterSpacing: -1.8, fontSize: large ? 48 : 27 }}>RE:<Text style={{ color: colors.accent }}>FIT</Text></Text>; }
+/** Bundled fonts (assets/fonts, loaded in App.tsx). Android does not synthesize weights for custom fonts, so each weight is its own family. */
+export const fonts = { regular: 'Pretendard-Regular', semibold: 'Pretendard-SemiBold', bold: 'Pretendard-Bold', brand: 'GongGothic-Bold' } as const;
+export const fontAssets = {
+  [fonts.regular]: require('../../assets/fonts/Pretendard-Regular.otf'),
+  [fonts.semibold]: require('../../assets/fonts/Pretendard-SemiBold.otf'),
+  [fonts.bold]: require('../../assets/fonts/Pretendard-Bold.otf'),
+  [fonts.brand]: require('../../assets/fonts/GongGothic-Bold.ttf'),
+};
+/** fontWeight → Pretendard family (fontWeight itself is reset so Android does not fake-bold an already bold face). */
+export function fontFor(weight: TextStyle['fontWeight']): Pick<TextStyle, 'fontFamily' | 'fontWeight'> {
+  const w = String(weight ?? '400');
+  const family = ['700', '800', '900', 'bold'].includes(w) ? fonts.bold : ['500', '600'].includes(w) ? fonts.semibold : fonts.regular;
+  return { fontFamily: family, fontWeight: 'normal' };
+}
+/** App-wide Text: Pretendard by default; an explicit fontFamily (e.g. the brand font) is kept. */
+export function Text(props: TextProps) {
+  const flat = StyleSheet.flatten(props.style) as TextStyle | undefined;
+  return <RNText {...props} style={[props.style, flat?.fontFamily ? null : fontFor(flat?.fontWeight)]} />;
+}
+export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
 export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
   const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
@@ -74,5 +93,5 @@ export const s = StyleSheet.create({
   footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
   footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
   fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  input: { minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: 10, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
+  input: { fontFamily: 'Pretendard-Regular', minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: 10, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
 });

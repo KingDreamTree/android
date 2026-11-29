@@ -1,7 +1,7 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Body, ErrorNotice, Screen, Wordmark, colors } from '../components/ui';
+import { Body, ErrorNotice, Screen, Wordmark, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
 import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';

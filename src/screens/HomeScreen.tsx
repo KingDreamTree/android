@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Label, Progress, Row, Screen, Title, Wordmark, colors, s, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
 import { useStartAnalysis } from '../state/useStartAnalysis';

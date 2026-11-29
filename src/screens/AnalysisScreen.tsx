@@ -1,9 +1,9 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s } from '../components/ui';
+import { Badge, Body, Button, Card, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
 import { MASK_OPACITY, loadLabelMap, maskPath, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';

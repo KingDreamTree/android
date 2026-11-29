@@ -1,0 +1,14 @@
+이사만루체 (esamanru) Bold — 내부 이름 "Gong Gothic Bold"
+저작권: (주)공게임즈 / 제작: 폰트릭스
+
+라이선스 원문 (산돌구름 무료폰트 안내, https://www.sandollcloud.com/free-font/16842/esamanru):
+"이사만루체의 지적 재산권 및 모든 권리는 (주)공게임즈에 있습니다.
+상업적 용도를 포함하여 누구나 자유롭게 사용할 수 있으나, 임의로 수정하여 유료로 판매하는 것은 금지합니다."
+같은 안내의 사용 범위: 인쇄·웹사이트·포장·영상·임베딩(프로그램 내 탑재)·BI/CI(로고) 사용 가능.
+
+이 저장소의 파일 출처:
+- 원본: https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicBold.woff
+  (눈누 CDN, 웹 kingdreamtree-fe가 로고 "Isamanru"로 쓰는 같은 파일)
+- 변환: fontTools로 WOFF → TTF 컨테이너만 변환했다. 글리프·메트릭·이름 테이블은 수정하지 않았다.
+- 용도: RE:FIT 앱 워드마크와 아이콘·스플래시 렌더링(교내 시연용, 판매 없음).
+- 공식 TTF(산돌구름 배포본)로 언제든 교체할 수 있다. 파일명 GongGothic-Bold.ttf를 유지하면 된다.

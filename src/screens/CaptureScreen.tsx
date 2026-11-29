@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Body, Button, ErrorNotice, Header, Screen, Title } from '../components/ui';
+import { Body, Button, ErrorNotice, Header, Screen, Title, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { normalizePhoto, inspectPhoto, comparePhotos } from '../lib/photos';
 import { api } from '../lib/api';

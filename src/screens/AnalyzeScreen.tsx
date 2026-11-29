@@ -1,8 +1,8 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { delay } from '../lib/async';

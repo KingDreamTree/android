@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Badge, Body, Card, ErrorNotice, Header, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Card, ErrorNotice, Header, Screen, Title, colors, Text } from '../components/ui';
 import ExerciseCard from '../components/ExerciseCard';
 import { api, ApiError } from '../lib/api';
 import { useApp } from '../state/AppState';

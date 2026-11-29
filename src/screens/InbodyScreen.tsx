@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text } from 'react-native';
+import { Alert, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Progress, Row, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Progress, Row, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
