@@ -35,3 +35,9 @@ test('selected part survives a refresh of the same result', () => {
   assert.equal(retainSelection(null, parts), 'Arm');
   assert.equal(retainSelection('Leg', []), null);
 });
+
+import { scoreBasisText } from './analysis-format.ts';
+test('score caption is user wording, never the formula', () => {
+  assert.equal(scoreBasisText(5), '사진에서 비교할 수 있었던 5개 부위를 기준으로 낸 점수예요.');
+  assert.ok(!scoreBasisText(0).includes('가중'));
+});

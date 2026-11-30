@@ -104,8 +104,7 @@ export default function CoachScreen() {
       <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>{outcome === 'applied' ? '바뀐 내용은 루틴과 변경 이력에서 확인할 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}</Text>
     </FadeIn>
   </Screen>;
-  return <Screen followContent footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined}>
-    <Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{history.turn} / {history.max_turns}</Badge> : undefined} />
+  return <Screen followContent footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined} header={<Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{history.turn} / {history.max_turns}</Badge> : undefined} />}>
     {!app.routine ? <Empty title="루틴을 만든 후 이야기해요" text="운동 루틴이 준비되면 피로도와 어려운 동작을 함께 조정할 수 있어요." action={<Button title="루틴 만들기" onPress={() => { if (app.analysis) nav.navigate('RoutineSetup'); else nav.navigate('Main', { screen: 'Home' }); }} />} /> : <>
       {app.config?.local_demo && <Badge>샘플 코치 · 실제 AI 상담은 연결 전입니다</Badge>}
       {!messages.length && !sending && <FadeIn style={{ gap: 14 }}>
@@ -119,7 +118,8 @@ export default function CoachScreen() {
       {toolBadges.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 48 }}>{toolBadges.map(label => <FeedbackBadge key={label}>{label}</FeedbackBadge>)}</View>}
       <ErrorNotice message={task.error} />
       {pending && <Card style={{ gap: 12 }}><Body>전송한 변경의 적용 결과를 확인하고 있어요.</Body>{canResend ? <Button title="다시 적용" busy={task.busy} onPress={resend} /> : <Button variant="secondary" title="적용 결과 확인" busy={task.busy} onPress={() => void task.run(() => checkPending(pending))} />}<Button variant="ghost" title="현재 루틴 보기" onPress={() => nav.navigate('Main', { screen: 'Routine' })} /></Card>}
-      {finalized && <View style={{ gap: 16, paddingTop: 8 }}>
+      {/* 24dp + hairline between the chat and the summary (시안 5 is its own section). */}
+      {finalized && <View style={{ gap: 16, marginTop: 2, paddingTop: 24, borderTopWidth: 1, borderTopColor: colors.line }}>
         <FadeIn style={{ alignItems: 'center', gap: 12 }}>
           <Portrait source={illustrations.coachReflection} size={128} />
           <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink, textAlign: 'center' }]}>좋아요! 정리해드릴게요.</Text>

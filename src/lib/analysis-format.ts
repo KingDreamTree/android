@@ -48,3 +48,8 @@ export function retainSelection(previous: string | null, parts: Part[]): string 
   const judged = judgedParts(parts);
   return previous && judged.some(p => p.class_name === previous) ? previous : judged[0]?.class_name ?? null;
 }
+
+/** Hero caption under a similarity score, in user words (the scorer's formula stays in a folded detail). */
+export function scoreBasisText(judgedCount: number): string {
+  return judgedCount > 0 ? `사진에서 비교할 수 있었던 ${judgedCount}개 부위를 기준으로 낸 점수예요.` : '사진에서 비교할 수 있었던 부위를 기준으로 낸 점수예요.';
+}

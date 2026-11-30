@@ -1,7 +1,8 @@
 import React, { useCallback } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Body, Card, ErrorNotice, Header, Row, Screen, Title, colors, metric, s, Text } from '../components/ui';
+import { Body, Card, Collapsible, ErrorNotice, Header, Row, Screen, Title, colors, metric, s, Text } from '../components/ui';
+import { judgedParts, scoreBasisText } from '../lib/analysis-format';
 import { AnimatedNumber, ScoreRing } from '../components/motion';
 import ProgressPhoto from '../components/ProgressPhoto';
 import { useProgressRecords } from '../state/ProgressState';
@@ -17,8 +18,7 @@ export default function ProgressDetailScreen({ route, navigation }: NativeStackS
   const { data, busy, error, refresh } = useProgressData(load);
   const result = data?.analysis; const overall = result?.overall;
   const score = overall?.similarity_score ?? null;
-  return <Screen refreshing={busy} onRefresh={refresh}>
-    <Header title={data ? `${progressMonth(data.measured_at)} 분석 결과` : '월별 분석 결과'} back={() => navigation.goBack()} />
+  return <Screen refreshing={busy} onRefresh={refresh} header={<Header title={data ? `${progressMonth(data.measured_at)} 분석 결과` : '월별 분석 결과'} back={() => navigation.goBack()} />}>
     <ErrorNotice message={error} retry={refresh} />
     {busy && !data && <ActivityIndicator color={colors.accent} accessibilityLabel="분석 결과를 불러오는 중" />}
     {data && result && <>
@@ -31,13 +31,15 @@ export default function ProgressDetailScreen({ route, navigation }: NativeStackS
             <Text style={{ fontSize: 13, color: colors.muted }}>/ 100</Text>
           </ScoreRing>
           : <ScoreRing score={null} size={188} stroke={10} accessibilityLabel="비교 가능한 유사도 점수가 없어요"><Text style={[metric.xl, { color: colors.muted }]}>—</Text></ScoreRing>}
-        {overall?.score_rationale && <Body muted style={{ fontSize: 13 }}>{overall.score_rationale}</Body>}
+        {/* User wording in the hero; the scorer's formula text lives in the folded detail below. */}
+        <Body muted style={{ fontSize: 13, textAlign: 'center' }}>{scoreBasisText(judgedParts(result.parts).length)}</Body>
       </Card>
       <Card><Row style={{ alignItems: 'flex-start' }}><ProgressPhoto photo={data.reference_photo} title="처음 목표 이미지" /><ProgressPhoto photo={data.user_photo} title={`${progressMonth(data.measured_at)} 사진`} /></Row></Card>
       <Card><Text accessibilityRole="header" style={[s.subtitle, { color: colors.accent }]}>AI 분석 총평</Text><Body>{overall?.summary || '이 기록에는 저장된 총평이 없어요.'}</Body></Card>
       {overall?.key_differences?.length ? <Card><Text style={s.subtitle}>주요 차이</Text>{overall.key_differences.map((text, i) => <Body key={i}>{text}</Body>)}</Card> : null}
       {result.parts.map(part => <Card key={part.class_name}><Text style={s.subtitle}>{partNameKo(part.class_name, [part])}</Text><Body>{part.assessment || part.blocked_reason || '비교하기 어려운 부위예요.'}</Body>{part.differences.map((text, i) => <Body muted key={i}>{text}</Body>)}</Card>)}
       {overall?.realistic_direction?.summary && <Card><Text style={s.subtitle}>앞으로의 운동 방향</Text><Body>{overall.realistic_direction.summary}</Body></Card>}
+      {overall?.score_rationale ? <Collapsible title="점수 계산 방식 자세히 보기"><Card><Body muted style={{ fontSize: 13 }}>{overall.score_rationale}</Body></Card></Collapsible> : null}
       {overall?.comparison_limitations?.map((text, i) => <Body muted key={i}>{text}</Body>)}
       <Body muted style={{ fontSize: 12 }}>{result.disclaimer}</Body>
     </>}
