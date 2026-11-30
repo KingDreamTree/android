@@ -16,6 +16,8 @@ import { useFonts } from 'expo-font';
 import { colors, fontAssets, type } from './src/components/ui';
 import { OfflineBanner } from './src/components/OfflineBanner';
 import { DialogHost } from './src/components/dialog';
+import { useOffline } from './src/state/network';
+import { cameBackOnline } from './src/lib/network-view';
 import BrandIntro from './src/components/BrandIntro';
 import { OnboardingProvider, useOnboarding } from './src/state/OnboardingState';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -109,6 +111,13 @@ function Navigation() {
 }
 function MainNavigation() {
   const app = useApp();
+  // Back online after an outage: refresh once (the same refresh pull-to-refresh runs).
+  const offline = useOffline();
+  const wasOffline = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    if (cameBackOnline(wasOffline.current, offline) && app.signedIn) void app.refresh();
+    wasOffline.current = offline;
+  }, [offline, app.signedIn, app.refresh]);
   return <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="RoutineDay" component={RoutineDayScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />

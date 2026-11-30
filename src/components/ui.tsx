@@ -9,6 +9,8 @@ import { fonts, fontFor, type as typeStyle } from '../theme/typography';
 import { FadeIn, PressableScale, ProgressFill, Rotate } from './motion';
 import type { HapticKind } from './haptics';
 import { isNearEnd } from '../lib/coach-view';
+import { shouldShowError } from '../lib/network-view';
+import { useOffline } from '../state/network';
 // ui.tsx stays the single import point for screens: theme tokens are re-exported from here.
 export { colors, radius, spacing, elevation, status, surface, text, border, yellow, gray, semantic, touchTarget } from '../theme/tokens';
 export { fonts, fontAssets, fontFor, typeScale, type, numeric, metric } from '../theme/typography';
@@ -80,7 +82,9 @@ export function Button({ title, onPress, busy = false, disabled = false, seconda
   </PressableScale>;
 }
 export function ErrorNotice({ message, retry }: { message?: string | null; retry?: () => void }) {
-  if (!message) return null;
+  // Offline: the banner already says it — never stack a red "server unreachable" card under it.
+  const offline = useOffline();
+  if (!message || !shouldShowError(message, offline)) return null;
   return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
 }
 /** Collapsed section with a 52dp header; used to keep long reports scannable. Chevron rotates, content fades in. */
