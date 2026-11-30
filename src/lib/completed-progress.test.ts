@@ -28,7 +28,7 @@ test('DONE backend result becomes December; exact score, total and strategy surv
   capture.analysis.overall!.summary = 'caller mutation';
   const restored = createCompletedProgress(disk.deps);
   const history = await restored.history('account-a');
-  assert.deepEqual(history.items.map(row => row.similarity_score), [62, 68, 74, 81]);
+  assert.deepEqual(history.items.map(row => row.similarity_score), [45, 55, 55, 81]);
   assert.equal(history.items.at(-1)?.measured_at, '2026-12-01');
   const detail = await restored.detail('account-a', '2026-12');
   assert.equal(detail.analysis.overall!.summary, '백엔드가 반환한 총평');
@@ -47,7 +47,7 @@ test('repeated completion is idempotent and a fresh analysis replaces only Decem
   const next = await input('account-a', 'new-session'); next.analysis.overall!.similarity_score = 86;
   await store.save(next);
   assert.equal((await store.history('account-a')).items.length, 4);
-  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [62, 68, 74, 86]);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55, 86]);
   assert.equal(disk.files.size, 2);
   assert.equal((await store.detail('account-a', '2026-12')).analysis_session_id, 'new-session');
 });
@@ -107,7 +107,7 @@ test('live December joins the bundled months as one goal series, so line and del
   await store.save(await input());
   const { items } = await store.history('account-a');
   const [nov, dec] = items.slice(-2);
-  assert.equal(nov.score_source, 'DEMO'); assert.equal(dec.score_source, 'RULE');
+  assert.equal(nov.is_demo, true); assert.equal(dec.is_demo, false);
   assert.equal(sameProgressGoal(nov, dec), true);
-  assert.equal(progressStats(items).delta, 81 - 62);
+  assert.equal(progressStats(items).delta, 81 - 45);
 });
