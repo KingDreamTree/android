@@ -38,8 +38,7 @@ import HistoryScreen from './src/screens/HistoryScreen';
 import ProgressScreen from './src/screens/ProgressScreen';
 import ProgressDetailScreen from './src/screens/ProgressDetailScreen';
 
-// Keep the native splash up until the first real frame (fonts + root layout). Called once, at module load.
-void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// The splash is held from index.ts (src/boot/splash.ts) and hidden on the intro's first layout.
 /** Never leave the native splash over a stuck font load. */
 const SPLASH_FAILSAFE_MS = 3000;
 
