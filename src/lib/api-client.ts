@@ -47,9 +47,18 @@ function logApiError(method: string, path: string, error: unknown) {
  * Only a rejected fetch() (RN: TypeError 'Network request failed'; expo/fetch: Error 'fetch failed: ...') is a network error. Any other JS exception
  * (building the request, reading the body...) keeps its own message so the real cause stays visible.
  */
+const isDev = () => typeof __DEV__ !== 'undefined' && Boolean(__DEV__);
+/** A non-network JS exception. Production shows a plain sentence; the raw `name: message` is kept in `detail` (shown only in __DEV__). */
+class UnexpectedError extends Error {
+  detail: string;
+  constructor(detail: string) {
+    super(isDev() ? `요청을 처리하지 못했어요. (${detail})` : '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.');
+    this.detail = detail;
+  }
+}
 function unexpectedError(error: unknown): Error {
   const e = error as { name?: unknown; message?: unknown } | null;
-  return new Error(`요청을 처리하지 못했어요. (${String(e?.name ?? 'Error')}: ${String(e?.message ?? error)})`);
+  return new UnexpectedError(`${String(e?.name ?? 'Error')}: ${String(e?.message ?? error)}`);
 }
 async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal, anonymous = false): Promise<T> {
   const controller = new AbortController();
@@ -78,7 +87,7 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   } catch (error) {
     if (error instanceof ApiError || error instanceof NetworkError || error instanceof StorageError) throw error;
     if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
-    if (error instanceof Error && error.message.startsWith('요청을 처리하지 못했어요. (')) throw error;
+    if (error instanceof UnexpectedError) throw error;
     logApiError(init.method || 'GET', path, error);
     throw unexpectedError(error);
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
@@ -134,7 +143,7 @@ const api = {
   criteria: () => request<import('./pose-score').PoseCriteria>('/pose-criteria', {}, undefined, true),
   /** `kinds`: only these photos are (re)posted. Re-posting one makes the server discard its old version and diagnoses. */
   async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal, kinds: ('reference' | 'user')[] = ['reference', 'user']) {
-    if (config.photo_pipeline === 'pod' && !POD_URL) throw new Error('사진 처리 서버 주소가 설정되지 않았어요. EXPO_PUBLIC_POD_BASE_URL을 확인해주세요.');
+    if (config.photo_pipeline === 'pod' && !POD_URL) throw new Error(isDev() ? '사진 처리 서버 주소가 설정되지 않았어요. EXPO_PUBLIC_POD_BASE_URL을 확인해주세요.' : '사진 처리 서버 주소가 설정되지 않았어요.');
     for (const [kind, photo] of ([['reference', reference], ['user', user]] as const).filter(([k]) => kinds.includes(k))) {
       const form = new FormData();
       if (config.photo_pipeline === 'storage') appendFile(form, 'file', photo);

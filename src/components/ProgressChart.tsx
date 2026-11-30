@@ -42,6 +42,6 @@ export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
         })}
       </Svg></FadeIn>}
     </View>
-    {model && !axisFull && <Text style={[type('caption'), { color: colors.muted, textAlign: 'right' }]}>축 범위 {model.range.lo}–{model.range.hi}점 (변화를 보기 쉽게 확대)</Text>}
+    {model && !axisFull && <Text style={[type('caption'), { color: colors.muted, textAlign: 'right' }]}>표시 범위 {model.range.lo}–{model.range.hi}점</Text>}
   </View>;
 }

@@ -34,7 +34,7 @@ export function OfflineNotice() {
   if (!offline) return null;
   return <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.card, backgroundColor: colors.warningSurface, borderWidth: 1, borderColor: colors.warning }}>
     <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
-    <Text style={{ flex: 1, color: colors.ink, fontSize: 13, lineHeight: 19 }}>인터넷에 연결되어 있지 않아요. 연결되면 자동으로 다시 불러와요.</Text>
+    <Text style={{ flex: 1, color: colors.ink, fontSize: 13, lineHeight: 19 }}>오프라인 상태예요. 연결되면 자동으로 다시 불러와요.</Text>
   </View>;
 }
 /** Auto-follow distance for chat-like screens (dp from the bottom). */

@@ -53,9 +53,9 @@ export default function CoachScreen() {
   const explain = async (decision: 'stale' | 'wait' | 'resend') => {
     await app.refresh();
     if (decision === 'stale') throw new Error('그사이 루틴이 바뀌어서 이 변경은 다시 보내지 않아요. 현재 루틴으로 새 대화를 시작해주세요.');
-    if (decision === 'wait') throw new Error('보낸 변경을 서버가 아직 처리 중일 수 있어요. 1분쯤 뒤에 [적용 결과 확인]을 다시 눌러주세요.');
+    if (decision === 'wait') throw new Error('아직 반영 중일 수 있어요. 1분 뒤 [적용 결과 확인]을 눌러주세요.');
     setCanResend(true);
-    throw new Error('지금은 서버에 적용된 변경이 보이지 않아요. [다시 적용]을 누르면 한 번 더 확인한 뒤 같은 내용을 보내요.');
+    throw new Error('아직 반영되지 않았어요. [다시 적용]을 눌러 한 번 더 보내주세요.');
   };
   const checkPending = async (saved: PendingCoachApply) => {
     setCanResend(false);
@@ -94,7 +94,7 @@ export default function CoachScreen() {
       throw error;
     }
   });
-  const newConversation = () => dialog.alert('현재 루틴으로 새 대화를 시작할까요?', pending ? '적용 요청은 서버에서 계속 처리될 수 있어요. 먼저 현재 루틴과 변경 이력을 확인해주세요.' : '이전 대화를 정리하고 현재 루틴을 기준으로 다시 상담해요.', [{ text: '돌아가기', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
+  const newConversation = () => dialog.alert('새 대화를 시작할까요?', pending ? '보낸 변경이 아직 반영 중일 수 있어요. 먼저 루틴과 운동 기록을 확인해주세요.' : '이전 대화를 비우고 현재 루틴으로 다시 상담해요.', [{ text: '취소', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
   const limitReached = Boolean(history && history.turn >= history.max_turns);
   // F-05: when the summary appears, show it from its top (the coach portrait) instead of scrolling to the very end,
   // which cut the portrait under the fixed header on 360×780dp.
@@ -106,19 +106,19 @@ export default function CoachScreen() {
     return () => clearTimeout(id);
   }, [finalized, reducedMotion]);
   const canType = ready && !pending && Boolean(app.routine) && !finalized && !limitReached;
-  if (outcome) return <Screen footer={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보러 가기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />}>
+  if (outcome) return <Screen footer={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />}>
     <Header title="나의 코치" back={() => nav.goBack()} />
     <FadeIn style={{ alignItems: 'center', gap: 16, paddingTop: 24 }}>
       <Portrait source={illustrations.coachApplied} size={168} overscan={1.04} offsetX={0.06} />
       <Text accessibilityRole="header" style={[type('heading2', 'bold'), { color: colors.ink, textAlign: 'center' }]}>{outcome === 'applied' ? '다음 운동부터\n새 루틴으로 진행돼요!' : '오늘 대화는 기록해뒀어요.\n루틴은 그대로예요!'}</Text>
-      <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>{outcome === 'applied' ? '바뀐 내용은 루틴과 변경 이력에서 확인할 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}</Text>
+      <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>{outcome === 'applied' ? '바뀐 내용은 루틴과 운동 기록에서 볼 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}</Text>
     </FadeIn>
   </Screen>;
   return <Screen scrollRef={scroll} followContent={!finalized} footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined} header={<Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{`대화 ${history.turn}/${history.max_turns}`}</Badge> : undefined} />}>
     {!app.routine ? <Empty title="루틴을 만든 후 이야기해요" text="운동 루틴이 준비되면 피로도와 어려운 동작을 함께 조정할 수 있어요." action={<Button title="루틴 만들기" onPress={() => { if (app.analysis) nav.navigate('RoutineSetup'); else nav.navigate('Main', { screen: 'Home' }); }} />} /> : <>
-      {app.config?.local_demo && <Badge>샘플 코치 · 실제 AI 상담은 연결 전입니다</Badge>}
+      {app.config?.local_demo && <Badge>샘플 코치 · 실제 AI 상담 연결 전이에요</Badge>}
       {!messages.length && !sending && <FadeIn style={{ gap: 14 }}>
-        <CoachBubble text={'안녕하세요! 오늘 운동은 어떠셨나요?\n강도, 불편한 동작, 바꾸고 싶은 점을 알려주시면 다음 운동을 함께 조정해볼게요.'} />
+        <CoachBubble text={'오늘 운동은 어땠나요?\n강도나 불편한 동작을 알려주시면 루틴을 조정해드릴게요.'} />
         <View style={{ gap: 8, paddingLeft: 48 }}>{QUICK_QUESTIONS.map(value => <PressableScale key={value} haptic="selection" accessibilityRole="button" accessibilityLabel={`빠른 질문: ${value}`} disabled={task.busy || !ready || Boolean(pending)} onPress={() => send(value)} style={styles.quick}>
           <Text style={[type('body2', 'medium'), { color: colors.ink }]}>{value}</Text><Ionicons name="arrow-up-circle-outline" size={18} color={colors.muted} />
         </PressableScale>)}</View>
@@ -144,7 +144,7 @@ export default function CoachScreen() {
       </View>}
       {limitReached && !finalized && <Card style={{ gap: 12 }}><Body>이번 대화를 마쳤어요. 추가로 조정하고 싶은 점은 새 대화에서 알려주세요.</Body><Button variant="secondary" title="새 대화 시작" onPress={newConversation} /></Card>}
       {history && <Button variant="ghost" title="현재 루틴으로 새 대화" icon="refresh" disabled={task.busy || !ready} onPress={newConversation} />}
-      <Text style={[type('caption'), { color: colors.subtle }]}>통증이 느껴지는 동작은 멈추고, 지속되면 전문가에게 확인해주세요.</Text>
+      <Text style={[type('caption'), { color: colors.muted }]}>통증이 있으면 멈추고 전문가와 상담하세요.</Text>
     </>}
   </Screen>;
 }

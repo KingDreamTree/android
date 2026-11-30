@@ -52,7 +52,7 @@ export function retainSelection(previous: string | null, parts: Part[]): string 
 
 /** Hero caption under a similarity score, in user words (the scorer's formula stays in a folded detail). */
 export function scoreBasisText(judgedCount: number): string {
-  return judgedCount > 0 ? `사진에서 비교할 수 있었던 ${judgedCount}개 부위를 기준으로 낸 점수예요.` : '사진에서 비교할 수 있었던 부위를 기준으로 낸 점수예요.';
+  return judgedCount > 0 ? `비교 가능한 ${judgedCount}개 부위 기준이에요.` : '비교 가능한 부위 기준이에요.';
 }
 
 /** Scorer wording that is meant for developers / papers, never for the user (F-13). */
