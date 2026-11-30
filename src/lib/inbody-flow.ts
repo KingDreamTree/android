@@ -12,7 +12,7 @@ export async function skipInbody(uploaded: boolean, list: () => Promise<{ inbody
   for (const row of await list()) await deleteInbody(row.inbody_id);
   return 'deleted';
 }
-export const SKIP_INBODY_FAILED = '이전 인바디 결과를 지우지 못했어요. 다시 시도해주세요. 지우기 전에는 인바디 없이 진행하지 않아요.';
+export const SKIP_INBODY_FAILED = '이전 인바디를 지우지 못했어요. 다시 시도해주세요.';
 
 /** After a replacement is saved, older results are cleaned up best-effort; failures never block the next step. */
 export async function removeOtherInbodies(keep: string, list: () => Promise<{ inbody_id: string }[]>, deleteInbody: (id: string) => Promise<unknown>) {

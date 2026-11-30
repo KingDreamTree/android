@@ -103,7 +103,7 @@ export default function InbodyScreen() {
       await removeOtherInbodies(detail.inbody_id, () => api.inbodies(sessionId), id => api.deleteInbody(id));
       const warnings = Object.values(updated.validation).map(v => v.message);
       if (warnings.length) {
-        dialog.alert('입력 수치를 한 번 더 확인해주세요', warnings.join('\n'), [{ text: '수정하기', style: 'cancel' }, { text: '확인했어요, 분석하기', onPress: () => nav.navigate('Analyze') }]);
+        dialog.alert('입력 수치를 한 번 더 확인해주세요', warnings.join('\n'), [{ text: '수정하기', style: 'cancel' }, { text: '확인하고 분석', onPress: () => nav.navigate('Analyze') }]);
         return;
       }
     }
@@ -111,19 +111,19 @@ export default function InbodyScreen() {
   });
   const reading = uploadTask.busy;
   return <Screen header={<View style={{ gap: 8, paddingBottom: 8 }}><Header title="인바디 정보" back={() => nav.goBack()} right={<Badge>3 / 3 · 선택</Badge>} /><Progress value={100} /></View>}
-    footer={<><Button title={detail ? '수치 확인하고 분석하기' : '인바디 없이 분석하기'} busy={task.busy} disabled={reading} onPress={() => proceed(!detail)} />{detail && <Button secondary title="이번에는 인바디 없이 진행" disabled={task.busy || reading} onPress={() => proceed(true)} />}</>}>
-    <Label>인바디 입력 · 선택</Label><Title sub="인바디 결과지가 있다면 더 구체적인 운동 방향을 찾을 수 있어요. 없어도 괜찮아요.">숫자로 더 알아보는{ '\n' }나의 몸</Title>
+    footer={<><Button title={detail ? '수치 확인하고 분석하기' : '인바디 없이 분석하기'} busy={task.busy} disabled={reading} onPress={() => proceed(!detail)} />{detail && <Button secondary title="인바디 없이 분석하기" disabled={task.busy || reading} onPress={() => proceed(true)} />}</>}>
+    <Title sub="결과지가 있으면 더 정확하게 분석해요. 없어도 괜찮아요.">숫자로 더 알아보는{ '\n' }나의 몸</Title>
     {/* After a sheet was read the upload card shrinks to one row (F-15) so the values are what you see first. */}
     {detail && !reading
       ? <Row style={{ justifyContent: 'space-between' }}><FeedbackBadge>수치를 읽어왔어요</FeedbackBadge><Button variant="ghost" title="결과지 다시 선택" icon="document-text-outline" onPress={upload} /></Row>
-      : <Card><Body>결과지 전체가 선명하게 나오도록 선택해주세요. 여러 페이지는 한 번에 올릴 수 있어요.</Body><Button secondary title={detail ? '결과지 다시 선택' : '인바디 결과지 선택'} icon="document-text-outline" busy={reading} disabled={task.busy} onPress={upload} />{status && <Body muted>{status}</Body>}</Card>}
+      : <Card><Body>선명한 결과지를 올려주세요. 여러 장도 가능해요.</Body><Button secondary title={detail ? '결과지 다시 선택' : '인바디 결과지 선택'} icon="document-text-outline" busy={reading} disabled={task.busy} onPress={upload} />{status && <Body muted>{status}</Body>}</Card>}
     <ErrorNotice message={uploadTask.error} retry={app.draft?.inbodyId ? () => void uploadTask.run(async signal => {
       const parsed = await poll(() => api.inbody(app.draft!.inbodyId!, signal), d => inbodySettled(d.status), { signal });
       load(parsed);
     }) : undefined} />
     <ErrorNotice message={task.error} />
     {detail && <>
-      <Title sub="잘못 읽힌 수치는 직접 수정해주세요. 빈칸은 모르는 값으로 남겨둘 수 있어요.">읽어온 수치를 확인해요</Title>
+      <Title sub="틀린 수치만 고쳐주세요. 빈칸으로 둬도 돼요.">읽어온 수치를 확인해요</Title>
       <Card><Text style={{ fontWeight: '700', color: colors.ink }}>성별</Text><Row>{[['MALE', '남성'], ['FEMALE', '여성']].map(([key, label]) => <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: values.gender === key }} onPress={() => setValues(v => ({ ...v, gender: v.gender === key ? '' : key }))} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: values.gender === key ? colors.accent : colors.raised }}><Text style={{ color: values.gender === key ? colors.onAccent : colors.ink }}>{label}</Text></Pressable>)}</Row>
         {fields.slice(0, expanded ? fields.length : 6).map(([key, label]) => <Field key={key} label={label} keyboardType="decimal-pad" value={values[key] || ''} onChangeText={value => setValues(v => ({ ...v, [key]: value }))} hint={fieldErrors[key] || detail.validation[key]?.message} hintTone={fieldErrors[key] ? 'error' : 'warning'} />)}
          <Field label="측정일 (YYYY-MM-DD)" hint={fieldErrors.measured_at} placeholder="2026-11-23" keyboardType="numbers-and-punctuation" onBlur={() => { const date = normalizeMeasuredAt(values.measured_at); if ('value' in date && date.value) setValues(v => ({ ...v, measured_at: date.value! })); }} value={values.measured_at ?? detail.measured_at ?? ''} onChangeText={value => setValues(v => ({ ...v, measured_at: value }))} />
@@ -137,7 +137,7 @@ export default function InbodyScreen() {
       </Card>}
       {Object.entries(fieldErrors).filter(([key]) => !attached(key) && key !== 'measured_at').map(([key, message]) => <Body key={key} style={{ color: colors.danger }}>{message}</Body>)}
       {Object.entries(detail.validation).filter(([key]) => !attached(key)).map(([key, check]) => <Body key={key} style={{ color: colors.warning, fontSize: 13 }}>확인 필요 · {check.message}</Body>)}
-      {detail.smi != null && <Card><Text style={{ color: colors.ink, fontWeight: '600' }}>골격근량 지수(SMI) {detail.smi.toFixed(2)}</Text><Body muted style={{ fontSize: 13 }}>키에 비해 근육이 얼마나 있는지 보여주는 지표예요. 입력한 키와 골격근량으로 계산해요.</Body></Card>}
+      {detail.smi != null && <Card><Text style={{ color: colors.ink, fontWeight: '600' }}>골격근량 지수(SMI) {detail.smi.toFixed(2)}</Text><Body muted style={{ fontSize: 13 }}>키 대비 근육량 지표예요.</Body></Card>}
     </>}
   </Screen>;
 }

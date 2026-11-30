@@ -63,7 +63,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
       } : undefined,
       partFailure: pod ? async () => {
         const jobId = (await api.jobs(id, signal).catch(() => ({ items: [] }))).items.filter(j => j.kind === 'VLM_PART').at(-1)?.job_id;
-        const message = (jobId ? await api.job(jobId, signal).then(j => j.error, () => null) : null) || '부위 분석에 실패했어요. 다시 촬영해주세요.';
+        const message = (jobId ? await api.job(jobId, signal).then(j => j.error, () => null) : null) || '부위 분석에 실패했어요. 다른 사진으로 다시 시도해주세요.';
         return message.includes('팟이 재시작') || message.includes('분석은 사라졌습니다') ? 'restart' : new Error(message);
       } : undefined,
       wait: ms => delay(ms, signal),
@@ -92,15 +92,14 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
   }, [route.params?.force]);
   return <Screen footer={<Button variant="secondary" title="홈에서 기다리기" onPress={() => navigation.popToTop()} />} header={<Header title="분석 중" back={() => navigation.goBack()} />}>
     <View style={{ gap: 8 }}>
-      <Text style={[type('caption', 'bold'), { color: colors.accent }]}>나만의 방향을 찾는 중</Text>
       <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>변화의 출발점을{'\n'}살펴보고 있어요</Text>
-      <Text style={[type('body2'), { color: colors.muted }]}>홈으로 이동해도 서버의 분석은 계속 진행돼요.</Text>
+      <Text style={[type('body2'), { color: colors.muted }]}>화면을 나가도 분석은 계속돼요.</Text>
     </View>
     <WaitingStage steps={ANALYZE_STEPS} current={stage} />
     {notice && !task.error && <Body muted>{notice}</Body>}
     <ErrorNotice message={task.error} />
     {task.error === MODE_UNKNOWN ? <Button title="새로 분석 시작" onPress={() => startFresh(true)} />
       : task.error && <><Button title="분석 다시 시도" onPress={() => execute('resume')} /><Button secondary title="사진 바꾸기" onPress={replacePhotos} /></>}
-    <Text style={[type('caption'), { color: colors.subtle, textAlign: 'center' }]}>단계는 서버의 실제 처리 순서예요.{'\n'}네트워크와 사진에 따라 몇 분 정도 걸릴 수 있어요.</Text>
+    <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>사진에 따라 몇 분 걸릴 수 있어요.</Text>
   </Screen>;
 }
