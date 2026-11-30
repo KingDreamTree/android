@@ -101,6 +101,11 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
   const shadowStyle = useAnimatedStyle(() => ({ opacity: shadow.value, transform: [{ scaleX: shadowX.value }] }));
   const taglineStyle = useAnimatedStyle(() => ({ opacity: tagline.value, transform: [{ translateY: reduced ? 0 : (1 - tagline.value) * FULL.tagline.translateY }] }));
   const sweepProps = useAnimatedProps(() => ({ x: sweepX.value }));
+  const bloomProps = useAnimatedProps(() => {
+    const W = FULL.sweep;
+    const p = Math.min(1, Math.max(0, (sweepX.value - W.fromX) / (W.toX - W.fromX)));
+    return { x: sweepX.value + W.width / 2 - W.bloomWidth / 2, opacity: Math.sin(Math.PI * p) };
+  });
   const sweeping = mode === 'full' && !reduced;
 
   return <Animated.View onLayout={onLayout} pointerEvents={leaving ? 'none' : 'auto'} accessible accessibilityLabel={`RE:FIT. ${INTRO_TAGLINE}`} style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, zIndex: 20 }, veilStyle]}>
@@ -119,16 +124,24 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
         <View style={{ width: SPLASH_IMAGE_WIDTH, height: SPLASH_IMAGE_WIDTH }}>
           <View style={StyleSheet.absoluteFill}><WordmarkLayer part="re" /></View>
           <View style={StyleSheet.absoluteFill}><WordmarkLayer part="fit" /></View>
-          {/* Light sweep clipped to the letter shapes: a narrow Yellow 500 band, transparent at both edges. */}
+          {/* Light sweep: a band clipped to the letter shapes plus a faint unclipped bloom travelling with it. */}
           {sweeping && <Svg width={SPLASH_IMAGE_WIDTH} height={SPLASH_IMAGE_WIDTH} viewBox={`0 0 ${BRAND_CANVAS} ${BRAND_CANVAS}`} style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
               <ClipPath id="introGlyphs">{[...WORDMARK_RE, ...WORDMARK_FIT].map(d => <Path key={d.slice(0, 24)} d={d} />)}</ClipPath>
               <LinearGradient id="introBand" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={yellow[500]} stopOpacity={0} />
-                <Stop offset="0.5" stopColor={yellow[300]} stopOpacity={FULL.sweep.peakOpacity} />
+                <Stop offset="0.25" stopColor={yellow[500]} stopOpacity={FULL.sweep.edgeOpacity} />
+                <Stop offset="0.5" stopColor={yellow[100]} stopOpacity={FULL.sweep.coreOpacity} />
+                <Stop offset="0.75" stopColor={yellow[500]} stopOpacity={FULL.sweep.edgeOpacity} />
                 <Stop offset="1" stopColor={yellow[500]} stopOpacity={0} />
               </LinearGradient>
+              <RadialGradient id="introBloom" cx="50%" cy="50%" rx="50%" ry="50%">
+                <Stop offset="0" stopColor={yellow[200]} stopOpacity={FULL.sweep.bloomOpacity} />
+                <Stop offset="0.55" stopColor={yellow[200]} stopOpacity={FULL.sweep.bloomOpacity * 0.45} />
+                <Stop offset="1" stopColor={yellow[200]} stopOpacity={0} />
+              </RadialGradient>
             </Defs>
+            <AnimatedRect animatedProps={bloomProps} y={512 - FULL.sweep.bloomHeight / 2} width={FULL.sweep.bloomWidth} height={FULL.sweep.bloomHeight} fill="url(#introBloom)" />
             <G clipPath="url(#introGlyphs)">
               <AnimatedRect animatedProps={sweepProps} y={420} width={FULL.sweep.width} height={190} fill="url(#introBand)" />
             </G>

@@ -24,10 +24,14 @@ export const FULL = {
   shadow: { buildStart: 300, buildDuration: 320, buildOpacity: 0.35, spikeDuration: 60, spikeOpacity: 0.6, spikeScaleX: 1.15, fadeDuration: 400, restOpacity: 0.25 },
   // screen shake on contact: 3 steps, ≤120ms total, 2.5dp max
   shake: { start: 620, steps: [{ y: 2.5, duration: 30 }, { y: -1.5, duration: 40 }, { y: 0, duration: 50 }] },
-  // 900–1300 narrow Yellow 500 band sweeps left → right, clipped to the glyphs (1024-unit splash canvas)
-  sweep: { start: 900, duration: 400, fromX: 72, toX: 860, width: 120, peakOpacity: 0.55, curve: CURVE.standard },
-  // 1250–1600 tagline
-  tagline: { start: 1250, duration: 350, translateY: 6, curve: CURVE.decelerate },
+  // 860–1340 light sweeps left → right once (1024-unit splash canvas; glyph ink spans x 192–832).
+  //   band: clipped to the glyphs. Warm white core (Yellow 100 @ coreOpacity) with Yellow 500 shoulders
+  //   (@ edgeOpacity) so it reads on the white RE and on the yellow FIT; transparent at both ends.
+  //   bloom: unclipped soft vertical glow travelling with the band, opacity sin(π·progress)·bloomOpacity.
+  //   fromX + width < 192, so on the first frame the band is outside the ink and the bloom is at 0.
+  sweep: { start: 860, duration: 480, fromX: 20, toX: 880, width: 160, coreOpacity: 0.85, edgeOpacity: 0.6, bloomWidth: 300, bloomHeight: 480, bloomOpacity: 0.13, curve: CURVE.standard },
+  // 1300–1600 tagline
+  tagline: { start: 1300, duration: 300, translateY: 6, curve: CURVE.decelerate },
 } as const;
 
 /** Short (returning launch) ≈ 220ms: texture/vignette fade and a micro settle. No haptic, no shake, no sweep. */
