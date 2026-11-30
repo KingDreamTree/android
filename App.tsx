@@ -14,7 +14,9 @@ import { ProgressProvider } from './src/state/ProgressState';
 import { useFonts } from 'expo-font';
 import { colors, fontAssets, type } from './src/components/ui';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import BootScreen from './src/components/BootScreen';
+import BrandIntro from './src/components/BrandIntro';
+import { OnboardingProvider, useOnboarding } from './src/state/OnboardingState';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import type { MainTabParams, RootStackParams } from './src/navigation';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -57,10 +59,16 @@ const stackOptions: NativeStackNavigationOptions = { headerShown: false, content
 const fade: NativeStackNavigationOptions = { animation: 'fade' };
 const fromBottom: NativeStackNavigationOptions = { animation: 'slide_from_bottom' };
 const record: NativeStackNavigationOptions = { animation: 'default' };
+/**
+ * Launch: native splash → BrandIntro (same first frame) → onboarding (first run) / login / main tabs.
+ * The splash is held only for local work (fonts, the onboarding flag); the stored-login check runs during the intro.
+ */
 function Navigation() {
-  const app = useApp();
+  const app = useApp(); const onboarding = useOnboarding();
   // A font that fails to load falls back to the system font; never block the app on it.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const [introPlayed, setIntroPlayed] = React.useState(false);
+  const [introGone, setIntroGone] = React.useState(false);
   const hidden = React.useRef(false);
   const hideSplash = React.useCallback(() => {
     if (hidden.current) return;
@@ -68,15 +76,25 @@ function Navigation() {
     void SplashScreen.hideAsync().catch(() => undefined);
   }, []);
   React.useEffect(() => { const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS); return () => clearTimeout(timer); }, [hideSplash]);
-  // Fonts first (local, fast): the native splash stays up meanwhile.
-  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  // The stored login is checked over the network: hand off to an identical-looking boot view instead of holding the splash.
-  if (!app.ready) return <><StatusBar style="light" /><BootScreen onLayout={hideSplash} /></>;
-  return <Animated.View entering={FadeIn.duration(240)} onLayout={hideSplash} style={{ flex: 1, backgroundColor: colors.bg }}><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
+  // Local reads first (fast): the native splash stays up meanwhile.
+  if ((!fontsLoaded && !fontError) || !onboarding.loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  const contentReady = app.ready && introPlayed;
+  return <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <StatusBar style="light" />
+    {contentReady && (!onboarding.seen
+      ? <Animated.View key="onboarding" entering={FadeIn.duration(240)} style={{ flex: 1 }}><OnboardingScreen /></Animated.View>
+      : <Animated.View key="app" entering={FadeIn.duration(240)} style={{ flex: 1 }}><MainNavigation /></Animated.View>)}
+    {contentReady && <OfflineBanner />}
+    {!introGone && <BrandIntro mode={onboarding.seenAtLaunch ? 'short' : 'full'} leaving={contentReady} onLayout={hideSplash} onFinished={() => setIntroPlayed(true)} onHidden={() => setIntroGone(true)} />}
+  </View>;
+}
+function MainNavigation() {
+  const app = useApp();
+  return <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />
       <Stack.Screen name="Progress" component={ProgressScreen} options={record} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} options={record} />
     </Stack.Navigator>}
-  </NavigationContainer><OfflineBanner /></Animated.View>;
+  </NavigationContainer>;
 }
-export default function App() { return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}><SafeAreaProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></SafeAreaProvider></GestureHandlerRootView>; }
+export default function App() { return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}><SafeAreaProvider><OnboardingProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></OnboardingProvider></SafeAreaProvider></GestureHandlerRootView>; }

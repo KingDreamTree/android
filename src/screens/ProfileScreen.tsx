@@ -7,6 +7,9 @@ import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, col
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';
+import { createTapCounter } from '../lib/onboarding';
+import { useOnboarding } from '../state/OnboardingState';
+import { haptic } from '../components/haptics';
 import { displayProgress } from '../lib/routine-progress';
 import type { RootNavigation } from '../navigation';
 
@@ -18,6 +21,9 @@ export default function ProfileScreen() {
   // Separate tasks: a running logout must not spin the delete button (and vice versa).
   const connectionTask = useTask(); const logoutTask = useTask(); const deleteTask = useTask(); const supportTask = useTask();
   const [connection, setConnection] = useState('');
+  // Rehearsal: 5 taps on the version text within 3s show the onboarding again (device flag reset).
+  const onboarding = useOnboarding();
+  const [versionTap] = useState(() => createTapCounter(5, 3000, () => { haptic.success(); void onboarding.reset(); }));
   const checkConnection = () => void connectionTask.run(async signal => { const result = await api.health(signal); setConnection(result.status === 'ok' ? result.mode === 'local_demo' ? '로컬 체험 서버에 연결되어 있어요. AI 결과는 샘플로 제공돼요.' : '서버에 정상적으로 연결되어 있어요.' : '서버 상태를 다시 확인해주세요.'); });
   const logout = () => Alert.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요. 서버에 저장된 분석과 운동 기록은 그대로예요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
   // Two steps: intent, then the exact scope. Success feedback is shown on the login screen.
@@ -42,6 +48,6 @@ export default function ProfileScreen() {
     <Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={logoutTask.busy} disabled={busy} onPress={logout} /><ErrorNotice message={logoutTask.error} /></Card>
     <Pressable accessibilityRole="button" accessibilityState={{ busy: deleteTask.busy, disabled: busy }} disabled={busy} onPress={remove} style={{ minHeight: 48, justifyContent: 'center', borderRadius: radius.md }}><Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' }}>{deleteTask.busy ? '계정과 데이터를 삭제하는 중…' : '계정 탈퇴 및 데이터 삭제'}</Text></Pressable>
     <ErrorNotice message={deleteTask.error} />
-    <Body muted style={{ textAlign: 'center', fontSize: 11 }}>RE:FIT · 버전 {APP_VERSION}</Body>
+    <Pressable onPress={versionTap} accessibilityLabel={`RE:FIT 버전 ${APP_VERSION}`} style={{ minHeight: 44, justifyContent: 'center' }}><Body muted style={{ textAlign: 'center', fontSize: 11 }}>RE:FIT · 버전 {APP_VERSION}</Body></Pressable>
   </Screen>;
 }
