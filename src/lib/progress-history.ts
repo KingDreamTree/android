@@ -20,6 +20,18 @@ export function progressStats(items: ProgressRecord[]) {
     && validProgressScore(latest.similarity_score) ? latest.similarity_score - first.similarity_score : null;
   return { sorted, latest, delta };
 }
+/** Month labels to draw under the chart. Up to 6 points: all of them. Beyond that thin them out, always keeping first and last. */
+export const PROGRESS_LABEL_ALL_MAX = 6;
+export function progressLabelIndexes(count: number): Set<number> {
+  if (count <= 0) return new Set();
+  if (count <= PROGRESS_LABEL_ALL_MAX) return new Set(Array.from({ length: count }, (_, i) => i));
+  const last = count - 1;
+  const step = Math.ceil(last / 4); // at most 5 labels
+  const picked = new Set<number>([0, last]);
+  // Skip an index that would sit right next to the last label and overlap it.
+  for (let i = step; last - i >= step; i += step) picked.add(i);
+  return picked;
+}
 export function progressChart(items: ProgressRecord[]) {
   const { sorted } = progressStats(items);
   const monthIndex = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;

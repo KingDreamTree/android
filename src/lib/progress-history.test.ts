@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { progressChart, progressDate, progressStats } from './progress-history.ts';
+import { progressChart, progressDate, progressLabelIndexes, progressStats } from './progress-history.ts';
 import type { ProgressRecord } from '../../shared/contracts.ts';
 
 const record = (month: string, score: number | null, target = 'goal', source = 'RULE'): ProgressRecord => ({
@@ -32,4 +32,22 @@ test('chart uses fixed 0-100 axis, calendar spacing and centers a single record'
 });
 test('measurement date is preserved independently of device timezone', () => {
   assert.equal(progressDate('2026-09-01'), '2026. 9. 1');
+});
+test('month labels: every point up to 6 points, thinned beyond that but first and last always stay', () => {
+  assert.deepEqual([...progressLabelIndexes(4)], [0, 1, 2, 3]);
+  assert.equal(progressLabelIndexes(6).size, 6);
+  assert.deepEqual([...progressLabelIndexes(1)], [0]);
+  assert.equal(progressLabelIndexes(0).size, 0);
+  for (const count of [7, 8, 9, 12, 20]) {
+    const picked = [...progressLabelIndexes(count)].sort((a, b) => a - b);
+    assert.equal(picked[0], 0); assert.equal(picked.at(-1), count - 1);
+    assert.ok(picked.length < count && picked.length <= 5, `${count}: ${picked}`);
+    const gaps = picked.slice(1).map((v, i) => v - picked[i]);
+    assert.ok(Math.min(...gaps) >= 2, `${count}: ${picked}`);
+  }
+});
+test('chart with four monthly points draws four labels', () => {
+  const points = progressChart(['2026-09', '2026-10', '2026-11', '2026-12'].map((m, i) => record(m, 60 + i)));
+  const labels = progressLabelIndexes(points.length);
+  assert.equal(points.filter((_, i) => labels.has(i)).length, 4);
 });

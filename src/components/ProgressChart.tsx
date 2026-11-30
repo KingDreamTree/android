@@ -3,11 +3,11 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import type { ProgressRecord } from '../../shared/contracts';
 import { colors } from './ui';
-import { progressChart, progressMonth } from '../lib/progress-history';
+import { progressChart, progressLabelIndexes, progressMonth } from '../lib/progress-history';
 
 export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
   const points = progressChart(items);
-  const labels = new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]);
+  const labels = progressLabelIndexes(points.length);
   const description = points.map(({ item }) => `${item.measured_at}: ${item.similarity_score == null ? '점수 없음' : `${item.similarity_score}점`}`).join(', ');
   return <View accessible accessibilityLabel={`월별 체형 유사도. ${description}`}>
     <Svg width="100%" height={160} viewBox="0 0 330 160">
