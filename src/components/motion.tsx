@@ -213,32 +213,40 @@ export function ProgressFill({ value, height = 4, color = colors.accent, trackCo
 // ─── Loops ───────────────────────────────────────────────────────────────────
 
 /**
+ * Loops are finite by default: `cycles` full breaths after the element appears (or comes back into focus),
+ * then they rest. An endless loop keeps the UI thread busy, drains battery and never lets the UI go idle
+ * (uiautomator dumps hang). Pass `cycles={Infinity}` only for something that must signal "live" for its whole life.
+ */
+export const LOOP_CYCLES = 3;
+const repeats = (cycles: number) => (Number.isFinite(cycles) ? Math.max(1, Math.round(cycles)) * 2 : -1);
+
+/**
  * Gentle breathing loop for "live" indicators (in-progress dot, today's card badge, recording state).
  * `mode="scale"` grows to `peak`; `mode="opacity"` fades between 1 and 0.45. Stops when inactive (see useMotionActive).
  */
-export function Pulse({ children, active = true, mode = 'scale', peak = motionScale.pulsePeak, style }: React.PropsWithChildren<{ active?: boolean; mode?: 'scale' | 'opacity'; peak?: number; style?: StyleProp<ViewStyle> }>) {
+export function Pulse({ children, active = true, mode = 'scale', peak = motionScale.pulsePeak, cycles = LOOP_CYCLES, style }: React.PropsWithChildren<{ active?: boolean; mode?: 'scale' | 'opacity'; peak?: number; cycles?: number; style?: StyleProp<ViewStyle> }>) {
   const running = useMotionActive(active);
   const t = useSharedValue(0);
   React.useEffect(() => {
-    if (running) t.value = withRepeat(withTiming(1, { duration: duration.pulse, easing: easing.inOut }), -1, true);
+    if (running) t.value = withRepeat(withTiming(1, { duration: duration.pulse, easing: easing.inOut }), repeats(cycles), true);
     else { cancelAnimation(t); t.value = withTiming(0, { duration: duration.fast }); }
     return () => cancelAnimation(t);
-  }, [running, t]);
+  }, [running, cycles, t]);
   const animated = useAnimatedStyle(() => mode === 'scale'
     ? { transform: [{ scale: 1 + (peak - 1) * t.value }] }
     : { opacity: 1 - 0.55 * t.value });
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }
 
-/** Soft vertical float for an illustration or "scroll down" cue. Stops when inactive. */
-export function Bounce({ children, active = true, height = motionScale.bounceHeight, period = duration.pulse * 2, style }: React.PropsWithChildren<{ active?: boolean; height?: number; period?: number; style?: StyleProp<ViewStyle> }>) {
+/** Soft vertical float for an illustration or "scroll down" cue. Finite (see LOOP_CYCLES); stops when inactive. */
+export function Bounce({ children, active = true, height = motionScale.bounceHeight, period = duration.pulse * 2, cycles = LOOP_CYCLES, style }: React.PropsWithChildren<{ active?: boolean; height?: number; period?: number; cycles?: number; style?: StyleProp<ViewStyle> }>) {
   const running = useMotionActive(active);
   const t = useSharedValue(0);
   React.useEffect(() => {
-    if (running) t.value = withRepeat(withTiming(1, { duration: period / 2, easing: easing.inOut }), -1, true);
+    if (running) t.value = withRepeat(withTiming(1, { duration: period / 2, easing: easing.inOut }), repeats(cycles), true);
     else { cancelAnimation(t); t.value = withTiming(0, { duration: duration.fast }); }
     return () => cancelAnimation(t);
-  }, [running, period, t]);
+  }, [running, period, cycles, t]);
   const animated = useAnimatedStyle(() => ({ transform: [{ translateY: -height * t.value }] }));
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }

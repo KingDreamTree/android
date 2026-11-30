@@ -33,6 +33,9 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
   const re = useSharedValue(0); const fit = useSharedValue(0);
   const glow = useSharedValue(0); const tagline = useSharedValue(0);
   const veil = useSharedValue(1); const lift = useSharedValue(0);
+  // The spinner animates forever while mounted, so it only mounts once the wait is actually long.
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => { const timer = setTimeout(() => setSlow(true), 1200); return () => clearTimeout(timer); }, []);
 
   React.useEffect(() => {
     const total = introLength(mode, reduced);
@@ -85,7 +88,7 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
       {/* Below the wordmark (whose ink sits around the canvas centre ±16dp) without moving it. */}
       <Animated.View style={[{ marginTop: 92 }, taglineStyle]}><Text style={[type('body2', 'medium'), { color: colors.muted }]}>{INTRO_TAGLINE}</Text></Animated.View>
     </View>}
-    <FadeIn delay={1200} style={styles.waiting}><ActivityIndicator color={colors.accent} /></FadeIn>
+    {slow && !leaving && <FadeIn style={styles.waiting}><ActivityIndicator color={colors.accent} /></FadeIn>}
   </Animated.View>;
 }
 

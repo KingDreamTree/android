@@ -57,6 +57,20 @@ export function IllustrationStage({ source, width, height, glow = true, shadow =
   </View>;
 }
 
+/**
+ * 3D character in a circular frame (Figma 시안 5 coach: round background). Bust renders whose source is cut at
+ * the bottom or sides are scaled past the circle so those hard edges fall outside the mask and read as a portrait.
+ */
+export function Portrait({ source, size, overscan = 1, offsetX = 0, background = colors.raised, glow = true }: { source: ImageSourcePropType; size: number; /** image width relative to the circle */ overscan?: number; /** shift (fraction of size) to push a cut side out of view */ offsetX?: number; background?: string; glow?: boolean }) {
+  const img = Math.round(size * overscan);
+  return <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    {glow && <RadialGlow width={Math.round(size * 1.5)} opacity={0.24} style={{ position: 'absolute' }} />}
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: background }}>
+      <Image source={source} accessible={false} resizeMode="contain" style={{ position: 'absolute', width: img, height: img, bottom: -Math.round(size * 0.06), left: (size - img) / 2 + offsetX * size }} />
+    </View>
+  </View>;
+}
+
 const concrete = require('../../assets/textures/concrete-dark.webp');
 /** Full-bleed dark concrete texture (web onboarding background) fading into Gray 900 at top and bottom. */
 export function TextureBackground({ intensity = 0.55 }: { intensity?: number }) {
