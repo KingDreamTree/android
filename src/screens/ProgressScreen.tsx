@@ -2,7 +2,9 @@ import React, { useCallback } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Body, Button, Card, Empty, ErrorNotice, Header, Row, Screen, Title, colors, s, Text } from '../components/ui';
+import { Body, Button, Card, Empty, ErrorNotice, FeedbackBadge, Header, Row, Screen, Title, colors, metric, s, Text } from '../components/ui';
+import { AnimatedNumber } from '../components/motion';
+import { deltaTone } from '../lib/progress-chart';
 import ProgressChart from '../components/ProgressChart';
 import ProgressPhoto from '../components/ProgressPhoto';
 import { useProgressRecords } from '../state/ProgressState';
@@ -27,8 +29,10 @@ export default function ProgressScreen() {
       <Card>
         <Body muted>목표 레퍼런스 체형 유사도</Body>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <Text accessibilityLabel={validProgressScore(latest.similarity_score) ? `최근 체형 유사도 ${latest.similarity_score}점, 100점 만점` : '최근 기록의 유사도 점수 없음'} style={{ fontSize: 48, color: colors.accent, fontWeight: '600' }}>{validProgressScore(latest.similarity_score) ? Math.round(latest.similarity_score) : '—'}<Text style={{ fontSize: 16, color: colors.muted }}> / 100</Text></Text>
-          <View style={{ gap: 6, alignItems: 'flex-end' }}><Body muted style={{ fontSize: 12 }}>{progressDate(latest.measured_at)}</Body>{delta != null && <Body style={{ color: colors.accent, fontSize: 12 }}>첫 기록 대비 {delta > 0 ? '+' : ''}{delta}점</Body>}</View>
+          {validProgressScore(latest.similarity_score)
+            ? <AnimatedNumber value={Math.round(latest.similarity_score)} suffix=" / 100" accessibilityLabel={`최근 체형 유사도 ${latest.similarity_score}점, 100점 만점`} style={[metric.xl, { color: colors.accent }]} suffixStyle={{ fontSize: 16, color: colors.muted }} />
+            : <Text accessibilityLabel="최근 기록의 유사도 점수 없음" style={[metric.xl, { color: colors.muted }]}>—</Text>}
+          <View style={{ gap: 6, alignItems: 'flex-end' }}><Body muted style={{ fontSize: 12 }}>{progressDate(latest.measured_at)}</Body><DeltaBadge delta={delta} /></View>
         </Row>
         <ProgressChart items={sorted} />
         <Body muted style={{ fontSize: 12 }}>비교 가능한 부위 기준이에요. 촬영 자세·조명·옷차림에 따라 점수가 달라질 수 있어요.</Body>
@@ -40,4 +44,11 @@ export default function ProgressScreen() {
     </>}
     {nav.getState().routeNames.includes('History') && <Button secondary title="운동·루틴 변경 내역 보기" onPress={() => nav.navigate('History')} />}
   </Screen>;
+}
+
+/** 첫 기록 대비 변화: up = green, down = warning (never red — a dip is information, not an error). */
+function DeltaBadge({ delta }: { delta: number | null }) {
+  const tone = deltaTone(delta);
+  if (!tone) return null;
+  return tone.tone === 'neutral' ? <Body muted style={{ fontSize: 12 }}>첫 기록 대비 {tone.text}</Body> : <FeedbackBadge tone={tone.tone}>{`첫 기록 대비 ${tone.text}`}</FeedbackBadge>;
 }
