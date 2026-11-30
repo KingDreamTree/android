@@ -4,7 +4,7 @@
  * done = success check), a coach banner and two compact actions. Tapping a DAY opens its detail (시안 2).
  */
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, illustrations, radius, type } from '../components/ui';
@@ -30,7 +30,9 @@ export default function RoutineScreen() {
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
     <Header title="나의 루틴" />
     <ErrorNotice message={app.error} retry={() => void app.refresh()} />
-    {!routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
+    {/* Before the first sync the routine is unknown, not missing: no "make a routine" flash. */}
+    {!app.synced && !routine ? <ActivityIndicator color={colors.accent} style={{ marginTop: 48 }} />
+      : !routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
       <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} currentWeek={Math.min(routine.total_cycles, Math.max(1, routine.progress.cycle_no))} /></FadeIn>
       {/* Compact goal card (AG9): one-line headline, one-line body; focus areas live under 더보기 so DAY 1–3 fit the first S23 screen. */}
       <FadeIn index={1}><Card style={{ gap: 8, paddingVertical: 16 }}>

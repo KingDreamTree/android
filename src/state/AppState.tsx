@@ -22,7 +22,9 @@ const NEW_SESSION_STEPS: ActiveSession['steps'] = {
 };
 export type Draft = { /** restored without a known analysis mode: ask to restart, never guess */ modeUnknown?: boolean; sessionId: string; reference?: LocalPhoto; user?: LocalPhoto; mode: 'quick' | 'full'; uploaded?: boolean; inbodyId?: string; /** an inbody was uploaded in this draft at least once (R2) */ inbodyUploaded?: boolean; started?: boolean; /** photos chosen again since the last upload */ changed?: PhotoKindKey[] };
 type State = {
-  ready: boolean; signedIn: boolean; user: User | null; busy: boolean; error: string | null; notice: string | null;
+  ready: boolean; signedIn: boolean;
+  /** the first refresh after sign-in has finished (success or failure): screens may now show a settled state */
+  synced: boolean; user: User | null; busy: boolean; error: string | null; notice: string | null;
   config: MobileConfig | null; session: ActiveSession | null; draft: Draft | null;
   analysis: AnalysisResult | null; routine: RoutineDetail | null; today: TodayRoutine | null; coach: CoachChatResponse | null;
   login(): Promise<void>; logout(): Promise<void>; deleteAccount(): Promise<void>;
@@ -41,6 +43,7 @@ export const useApp = () => { const value = useContext(Context); if (!value) thr
 
 export function AppProvider({ children }: React.PropsWithChildren) {
   const [ready, setReady] = useState(false); const [signedIn, setSignedIn] = useState(false);
+  const [synced, setSynced] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   // One-off success message for the login screen (e.g. after account deletion).
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   // Per-account caches. Cleared on logout, account deletion and an expired login.
   const clearUserData = useCallback(async () => {
     epoch.current++;
+    setSynced(false);
     setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setToday(null); setUser(null); setBusy(false);
     await Promise.allSettled([clearPhotos(), ...['draft', 'coach', 'pendingCompletion', 'pendingCoachApply', NICKNAME_KEY, WORKOUT_PROGRESS_KEY].map(storage.remove)]);
   }, []);
@@ -99,26 +103,41 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       try {
         const [capabilities, active] = await Promise.all([api.config(), api.active()]);
         if (generation !== epoch.current) return;
-        setConfig(capabilities); setSession(active);
-        if (!active) { setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return; }
-        // Each view is stored on its own: a failing today/routine must not hide a finished analysis.
         const current = () => generation === epoch.current;
+        if (!active) {
+          setConfig(capabilities); setSession(null);
+          setAnalysis(null); setRoutine(null); setToday(null); setDraft(null); draftRef.current = null; setCoach(null); await storage.remove('draft'); await storage.remove('coach'); return;
+        }
+        // Read every view first and apply them together in one render: applying each as it arrived made Home
+        // walk through wrong intermediate states (session only → "analysing", + analysis → "make a routine",
+        // + routine → the real routine card). A failing view keeps its previous value, so a failing
+        // today/routine never hides a finished analysis.
+        const got: { analysis?: AnalysisResult | null; routine?: RoutineDetail | null; today?: TodayRoutine | null } = {};
         const views = await loadSessionViews({ analysis: () => api.analysis(active.session_id), routine: () => api.routine(active.session_id), today: () => api.today(active.session_id) }, {
-          analysis: value => { if (current()) setAnalysis(value?.overall?.status === 'DONE' ? value : null); },
-          routine: value => { if (current()) setRoutine(value); },
-          today: value => { if (current()) setToday(value); },
+          analysis: value => { got.analysis = value?.overall?.status === 'DONE' ? value : null; },
+          routine: value => { got.routine = value; },
+          today: value => { got.today = value; },
         });
         if (!current()) return;
-        if (views.error) setError(errorMessage(views.error));
+        // The draft decides the in-progress card when there is no result yet: recover it before showing anything.
+        // A failed recovery must not hold back the views that did load (they are still applied below).
+        let recovered: Draft | null | undefined; let draftError: unknown = null;
         if (draftRef.current?.sessionId !== active.session_id) {
-          const recovered = await restoreDraft(api, active, null);
-          if (generation !== epoch.current) return;
+          recovered = await restoreDraft(api, active, null).catch((err: unknown) => { draftError = err; return undefined; });
+          if (!current()) return;
+        }
+        setConfig(capabilities); setSession(active);
+        if ('analysis' in got) setAnalysis(got.analysis ?? null);
+        if ('routine' in got) setRoutine(got.routine ?? null);
+        if ('today' in got) setToday(got.today ?? null);
+        if (views.error || draftError) setError(errorMessage(views.error ?? draftError));
+        if (recovered !== undefined) {
           draftRef.current = recovered;
-          setDraft(draftRef.current); setCoach(null);
-          await storage.set('draft', draftRef.current); await storage.remove('coach');
+          setDraft(recovered); setCoach(null);
+          await storage.set('draft', recovered); await storage.remove('coach');
         }
       } catch (err) { if (generation === epoch.current) setError(errorMessage(err)); }
-      finally { if (generation === epoch.current) setBusy(false); }
+      finally { if (generation === epoch.current) { setBusy(false); setSynced(true); } }
     })();
     refreshing.current = work;
     try { await work; } finally { if (refreshing.current === work) refreshing.current = null; }
@@ -202,5 +221,5 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     await removePhoto(previous?.[kind]?.uri);
     if (kind === 'reference') await removePhoto(previous?.user?.uri);
   };
-  return <Context.Provider value={{ startNewMeasurement, prepareReplace, adoptAnalysis: setAnalysis, ready, signedIn, user, busy, error, notice, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ startNewMeasurement, prepareReplace, adoptAnalysis: setAnalysis, ready, signedIn, synced, user, busy, error, notice, config, session, draft, analysis, routine, today, coach, login, logout, deleteAccount, refresh, begin, updateDraft, setPhoto, saveCoach }}>{children}</Context.Provider>;
 }

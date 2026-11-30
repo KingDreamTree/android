@@ -40,8 +40,9 @@ export default function HomeScreen() {
   const stage = homeStage(input);
   const phase = analyzingPhase(input);
   const progress = app.routine?.progress ?? null;
-  // First refresh still running: show a skeleton rather than flashing the "before" card.
-  const loading = app.busy && !app.config;
+  // Until the first sync has finished (all of session, analysis, routine, today in hand), show a skeleton:
+  // never a guessed intermediate state. Later refreshes (pull, reconnect, foreground) keep the screen as is.
+  const loading = !app.synced;
 
   return <Screen refreshing={app.busy} onRefresh={() => { void app.refresh(); history.refresh(); }}>
       <View style={styles.top}>

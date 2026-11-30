@@ -1,6 +1,6 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
@@ -142,7 +142,9 @@ export default function AnalysisScreen() {
   const oneLine = result?.overall?.realistic_direction?.summary || result?.overall?.realistic_direction?.reason || result?.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.';
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()} footer={cta}>
     <Header title="나의 분석" /><ErrorNotice message={app.error} retry={() => void app.refresh()} /><ErrorNotice message={task.error} />
-    {!result ? <Empty title="아직 분석 결과가 없어요" text="목표와 현재 사진을 비교해 맞춤 방향을 찾아요." action={<Button title={app.draft?.started ? '분석 진행 확인' : '체형 분석 시작'} busy={task.busy} onPress={() => { if (app.draft?.started) nav.navigate('Analyze'); else start(); }} />} /> : <>
+    {/* Before the first sync the result is unknown, not missing: no empty-state flash. */}
+    {!app.synced && !result ? <ActivityIndicator color={colors.accent} style={{ marginTop: 48 }} />
+      : !result ? <Empty title="아직 분석 결과가 없어요" text="목표와 현재 사진을 비교해 맞춤 방향을 찾아요." action={<Button title={app.draft?.started ? '분석 진행 확인' : '체형 분석 시작'} busy={task.busy} onPress={() => { if (app.draft?.started) nav.navigate('Analyze'); else start(); }} />} /> : <>
       {result.overall?.score_source === 'LOCAL_SAMPLE' && <Label>샘플 리포트 · 실제 체형 평가가 아니에요</Label>}<Title>체형 비교 분석</Title>
       {/* Summary first: similarity + one-line direction. The full report is folded below. */}
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>

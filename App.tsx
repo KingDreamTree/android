@@ -18,6 +18,7 @@ import { DialogHost } from './src/components/dialog';
 import { useOffline } from './src/state/network';
 import { cameBackOnline } from './src/lib/network-view';
 import BrandIntro from './src/components/BrandIntro';
+import { SYNC_WAIT_MS, contentReady as launchReady } from './src/lib/launch-gate';
 import { OnboardingProvider, useOnboarding } from './src/state/OnboardingState';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import type { MainTabParams, RootStackParams } from './src/navigation';
@@ -84,8 +85,19 @@ function Navigation() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const [introPlayed, setIntroPlayed] = React.useState(false);
   const [introGone, setIntroGone] = React.useState(false);
+  // After the intro, wait a little for the first data sync so Home opens settled (lib/launch-gate.ts).
+  const [syncWaitOver, setSyncWaitOver] = React.useState(false);
+  React.useEffect(() => {
+    if (!introPlayed) return;
+    const timer = setTimeout(() => setSyncWaitOver(true), SYNC_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [introPlayed]);
+  // Latched: once the content is up it stays (a later sign-in starts a new sync, but must not unmount the app).
+  const [opened, setOpened] = React.useState(false);
+  const gateOpen = launchReady({ ready: app.ready, introPlayed, signedIn: app.signedIn, onboardingSeen: onboarding.seen, synced: app.synced, syncWaitOver });
+  React.useEffect(() => { if (gateOpen) setOpened(true); }, [gateOpen]);
   // "온보딩 다시 보기" (rehearsal) replays the full brand intro, as on a first launch.
-  React.useEffect(() => { if (onboarding.replay > 0) { setIntroPlayed(false); setIntroGone(false); } }, [onboarding.replay]);
+  React.useEffect(() => { if (onboarding.replay > 0) { setIntroPlayed(false); setIntroGone(false); setSyncWaitOver(false); setOpened(false); } }, [onboarding.replay]);
   const hidden = React.useRef(false);
   const hideSplash = React.useCallback(() => {
     if (hidden.current) return;
@@ -98,7 +110,7 @@ function Navigation() {
   React.useEffect(() => { const timer = setTimeout(() => { setBootExpired(true); hideSplash(); }, SPLASH_FAILSAFE_MS); return () => clearTimeout(timer); }, [hideSplash]);
   // Local reads first (fast): the native splash stays up meanwhile.
   if (((!fontsLoaded && !fontError) || !onboarding.loaded) && !bootExpired) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  const contentReady = app.ready && introPlayed;
+  const contentReady = opened || gateOpen;
   return <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <StatusBar style="light" />
     {contentReady && (!onboarding.seen
