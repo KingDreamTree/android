@@ -17,9 +17,8 @@ import { Text } from './ui';
 export const SPLASH_IMAGE_WIDTH = 220;
 
 /** One half of the wordmark on the full splash canvas (so both halves overlay exactly like the splash image). */
-export function WordmarkLayer({ part, size = SPLASH_IMAGE_WIDTH }: { part: 're' | 'fit'; size?: number }) {
+export function WordmarkLayer({ part, size = SPLASH_IMAGE_WIDTH, fill = part === 're' ? colors.ink : colors.accent }: { part: 're' | 'fit'; size?: number; /** default: brand colours (white RE:, Yellow FIT) */ fill?: string }) {
   const paths = part === 're' ? WORDMARK_RE : WORDMARK_FIT;
-  const fill = part === 're' ? colors.ink : colors.accent;
   return <Svg width={size} height={size} viewBox={`0 0 ${BRAND_CANVAS} ${BRAND_CANVAS}`} accessible={false}>
     {paths.map(d => <Path key={d.slice(0, 24)} d={d} fill={fill} />)}
   </Svg>;

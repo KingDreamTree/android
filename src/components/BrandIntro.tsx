@@ -1,13 +1,13 @@
 /**
  * Brand intro that takes over from the native splash. Its first frame is pixel-identical to the splash
- * (Gray 900, wordmark outlines on the same 220dp canvas in the screen centre, everything else at opacity 0 /
- * identity transform), so hiding the splash on its first layout shows no cut.
+ * (Gray 900, the all-white wordmark on the same 220dp canvas in the screen centre, everything else at opacity 0
+ * / identity transform), so hiding the splash on its first layout shows no cut.
  *
- * full (first run, ~1.6s, "landing + light sweep"): the room darkens (concrete texture + vignette), the wordmark
- *   lifts a little and lands with weight (contact shadow, one heavy haptic, a ≤120ms 2.5dp shake), a narrow Yellow 500
- *   band sweeps across the glyphs (clipped to the letter shapes), then the tagline appears.
- * short (returning, ~220ms): texture/vignette fade + a 3dp micro settle. No haptic, shake or sweep.
- * reduced motion: fades only, no haptic.
+ * full (first run, 1.7s): the room darkens, the white wordmark lifts a little and lands with weight (contact
+ *   shadow, one heavy haptic, a ≤120ms 2.5dp shake, cracks spreading in the concrete floor), then the landing's
+ *   energy rises into FIT, which fills with Yellow 500 from the bottom up; the tagline follows.
+ * short (returning, 280ms): darkness + 3dp micro settle + a quick FIT fill. No haptic, shake or cracks.
+ * reduced motion: fades only; FIT turns yellow by a 200ms crossfade.
  * Every number lives in lib/intro-timeline.ts (also the spec for the demo-video reproduction).
  *
  * The parent keeps it on top of the real content and sets `leaving` once that content is ready; it then fades
@@ -19,18 +19,22 @@ import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, w
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, yellow } from '../theme/tokens';
 import { type } from '../theme/typography';
-import { BRAND_CANVAS, WORDMARK_FIT, WORDMARK_RE } from './brand-paths';
+import { BRAND_CANVAS, WORDMARK_FIT } from './brand-paths';
 import { FloorShadow, SPLASH_IMAGE_WIDTH, TextureBackground, WordmarkLayer } from './brand';
+import { CRACK_REACH, IntroCracks } from './IntroCracks';
 import { FadeIn, useReducedMotion } from './motion';
 import { haptic } from './haptics';
 import { Text } from './ui';
-import { FULL, LEAVE, REDUCED, SHORT, introLength, slowSpinnerAfter, type Bezier } from '../lib/intro-timeline';
+import { CRACK_STYLE, FULL, LEAVE, REDUCED, SHORT, introLength, slowSpinnerAfter, type Bezier } from '../lib/intro-timeline';
 
 export const INTRO_TAGLINE = '목표 체형까지, 나에게 맞는 루틴으로';
 export { introLength };
 
 const bez = (c: Bezier) => Easing.bezier(c[0], c[1], c[2], c[3]);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const FILL = FULL.fill;
+/** Fill rect: tall enough to cover the FIT ink from its top edge (incl. feather) down past the baseline. */
+const FILL_HEIGHT = FILL.fromY - FILL.toY + 8;
 
 export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidden }: { mode: 'full' | 'short'; leaving: boolean; onLayout?: (e: LayoutChangeEvent) => void; onFinished: () => void; onHidden: () => void }) {
   const reduced = useReducedMotion();
@@ -38,7 +42,8 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
   // Every value starts at the splash-identical state.
   const dark = useSharedValue(0); const y = useSharedValue(0); const s = useSharedValue(1);
   const shadow = useSharedValue(0); const shadowX = useSharedValue(0.7); const shake = useSharedValue(0);
-  const sweepX = useSharedValue<number>(FULL.sweep.fromX); const tagline = useSharedValue(0);
+  const crack = useSharedValue(0); const front = useSharedValue(0); const dent = useSharedValue(0); const dust = useSharedValue(0);
+  const fillY = useSharedValue<number>(FILL.fromY); const fillFade = useSharedValue(0); const tagline = useSharedValue(0);
   const veil = useSharedValue(1); const lift = useSharedValue(0);
   const [slow, setSlow] = React.useState(false);
   React.useEffect(() => { const timer = setTimeout(() => setSlow(true), slowSpinnerAfter(mode, reduced)); return () => clearTimeout(timer); }, [mode, reduced]);
@@ -47,13 +52,16 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
     const timers: ReturnType<typeof setTimeout>[] = [];
     if (reduced) {
       const r = mode === 'full' ? REDUCED.full : REDUCED.short;
-      dark.value = withTiming(1, { duration: r.dark.duration, easing: bez(REDUCED.curve) });
-      if (mode === 'full') tagline.value = withDelay(REDUCED.full.tagline.start, withTiming(1, { duration: REDUCED.full.tagline.duration, easing: bez(REDUCED.curve) }));
+      const curve = bez(REDUCED.curve);
+      dark.value = withTiming(1, { duration: r.dark.duration, easing: curve });
+      fillFade.value = withDelay(r.fill.start, withTiming(1, { duration: r.fill.duration, easing: curve }));
+      if (mode === 'full') tagline.value = withDelay(REDUCED.full.tagline.start, withTiming(1, { duration: REDUCED.full.tagline.duration, easing: curve }));
     } else if (mode === 'short') {
       dark.value = withTiming(1, { duration: SHORT.dark.duration, easing: bez(SHORT.dark.curve) });
       y.value = withSequence(
         withTiming(SHORT.settle.up.translateY, { duration: SHORT.settle.up.duration, easing: bez(SHORT.settle.up.curve) }),
         withTiming(SHORT.settle.down.translateY, { duration: SHORT.settle.down.duration, easing: bez(SHORT.settle.down.curve) }));
+      fillY.value = withDelay(SHORT.fill.start, withTiming(FILL.toY, { duration: SHORT.fill.duration, easing: bez(SHORT.fill.curve) }));
     } else {
       const F = FULL;
       dark.value = withTiming(1, { duration: F.dark.duration, easing: bez(F.dark.curve) });
@@ -74,7 +82,13 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
         withTiming(F.shadow.spikeScaleX, { duration: F.shadow.spikeDuration, easing: bez(F.settle.curve) }),
         withTiming(1, { duration: F.shadow.fadeDuration, easing: bez(F.settle.curve) })));
       shake.value = withDelay(F.shake.start, withSequence(...F.shake.steps.map(step => withTiming(step.y, { duration: step.duration, easing: Easing.linear }))));
-      sweepX.value = withDelay(F.sweep.start, withTiming(F.sweep.toX, { duration: F.sweep.duration, easing: bez(F.sweep.curve) }));
+      const C = F.crack;
+      // Cracks: hidden until contact (a zero-length path must not show), then fade into the texture.
+      crack.value = withDelay(C.start, withSequence(withTiming(1, { duration: 1 }), withDelay(C.fadeStart - C.start - 1, withTiming(C.restOpacity, { duration: C.fadeDuration, easing: bez(C.fadeCurve) }))));
+      front.value = withDelay(C.start, withTiming(CRACK_REACH, { duration: C.duration, easing: bez(C.curve) }));
+      dent.value = withDelay(C.start, withTiming(1, { duration: C.dentDuration, easing: bez(F.settle.curve) }));
+      dust.value = withDelay(C.start, withTiming(1, { duration: C.dustDuration, easing: Easing.linear }));
+      fillY.value = withDelay(FILL.start, withTiming(FILL.toY, { duration: FILL.duration, easing: bez(FILL.curve) }));
       tagline.value = withDelay(F.tagline.start, withTiming(1, { duration: F.tagline.duration, easing: bez(F.tagline.curve) }));
       timers.push(setTimeout(() => haptic.land(), F.contact));
     }
@@ -99,14 +113,15 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
   const stageStyle = useAnimatedStyle(() => ({ transform: [{ translateY: shake.value }] }));
   const markStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { scale: s.value * (1 + (LEAVE.scale - 1) * lift.value) }] }));
   const shadowStyle = useAnimatedStyle(() => ({ opacity: shadow.value, transform: [{ scaleX: shadowX.value }] }));
+  const crackStyle = useAnimatedStyle(() => ({ opacity: crack.value }));
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: fillFade.value }));
   const taglineStyle = useAnimatedStyle(() => ({ opacity: tagline.value, transform: [{ translateY: reduced ? 0 : (1 - tagline.value) * FULL.tagline.translateY }] }));
-  const sweepProps = useAnimatedProps(() => ({ x: sweepX.value }));
-  const bloomProps = useAnimatedProps(() => {
-    const W = FULL.sweep;
-    const p = Math.min(1, Math.max(0, (sweepX.value - W.fromX) / (W.toX - W.fromX)));
-    return { x: sweepX.value + W.width / 2 - W.bloomWidth / 2, opacity: Math.sin(Math.PI * p) };
+  const fillProps = useAnimatedProps(() => ({ y: fillY.value }));
+  const highlightProps = useAnimatedProps(() => {
+    const p = Math.min(1, Math.max(0, (FILL.fromY - fillY.value) / (FILL.fromY - FILL.toY)));
+    return { y: fillY.value + FILL.feather - 3, opacity: Math.sin(Math.PI * p) * FILL.highlightOpacity };
   });
-  const sweeping = mode === 'full' && !reduced;
+  const cracking = mode === 'full' && !reduced;
 
   return <Animated.View onLayout={onLayout} pointerEvents={leaving ? 'none' : 'auto'} accessible accessibilityLabel={`RE:FIT. ${INTRO_TAGLINE}`} style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, zIndex: 20 }, veilStyle]}>
     {/* Darkness: concrete texture + vignette, both invisible on the first (splash-identical) frame. */}
@@ -118,34 +133,35 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
       </Svg>
     </Animated.View>
     <Animated.View style={[StyleSheet.absoluteFill, styles.center, stageStyle]}>
+      {/* Floor cracks: box placed so its origin is the contact point (screen centre + offsetY). For an
+          absolutely positioned, centred child, marginTop m moves it down by m/2. */}
+      {cracking && <Animated.View pointerEvents="none" style={[styles.layer, { marginTop: 2 * (CRACK_STYLE.box.offsetY + CRACK_STYLE.box.height / 2 - CRACK_STYLE.box.originY) }, crackStyle]}>
+        <IntroCracks front={front} dent={dent} dust={dust} />
+      </Animated.View>}
       {/* Contact shadow just under the glyphs (ink bottom ≈ canvas 585/1024 → +16dp below centre). */}
       <Animated.View pointerEvents="none" style={[styles.layer, { marginTop: 46 }, shadowStyle]}><FloorShadow width={170} /></Animated.View>
       <Animated.View style={markStyle}>
         <View style={{ width: SPLASH_IMAGE_WIDTH, height: SPLASH_IMAGE_WIDTH }}>
           <View style={StyleSheet.absoluteFill}><WordmarkLayer part="re" /></View>
-          <View style={StyleSheet.absoluteFill}><WordmarkLayer part="fit" /></View>
-          {/* Light sweep: a band clipped to the letter shapes plus a faint unclipped bloom travelling with it. */}
-          {sweeping && <Svg width={SPLASH_IMAGE_WIDTH} height={SPLASH_IMAGE_WIDTH} viewBox={`0 0 ${BRAND_CANVAS} ${BRAND_CANVAS}`} style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Defs>
-              <ClipPath id="introGlyphs">{[...WORDMARK_RE, ...WORDMARK_FIT].map(d => <Path key={d.slice(0, 24)} d={d} />)}</ClipPath>
-              <LinearGradient id="introBand" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={yellow[500]} stopOpacity={0} />
-                <Stop offset="0.25" stopColor={yellow[500]} stopOpacity={FULL.sweep.edgeOpacity} />
-                <Stop offset="0.5" stopColor={yellow[100]} stopOpacity={FULL.sweep.coreOpacity} />
-                <Stop offset="0.75" stopColor={yellow[500]} stopOpacity={FULL.sweep.edgeOpacity} />
-                <Stop offset="1" stopColor={yellow[500]} stopOpacity={0} />
-              </LinearGradient>
-              <RadialGradient id="introBloom" cx="50%" cy="50%" rx="50%" ry="50%">
-                <Stop offset="0" stopColor={yellow[200]} stopOpacity={FULL.sweep.bloomOpacity} />
-                <Stop offset="0.55" stopColor={yellow[200]} stopOpacity={FULL.sweep.bloomOpacity * 0.45} />
-                <Stop offset="1" stopColor={yellow[200]} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <AnimatedRect animatedProps={bloomProps} y={512 - FULL.sweep.bloomHeight / 2} width={FULL.sweep.bloomWidth} height={FULL.sweep.bloomHeight} fill="url(#introBloom)" />
-            <G clipPath="url(#introGlyphs)">
-              <AnimatedRect animatedProps={sweepProps} y={420} width={FULL.sweep.width} height={190} fill="url(#introBand)" />
-            </G>
-          </Svg>}
+          {/* FIT starts white, exactly like the splash. */}
+          <View style={StyleSheet.absoluteFill}><WordmarkLayer part="fit" fill={colors.ink} /></View>
+          {reduced
+            ? <Animated.View style={[StyleSheet.absoluteFill, fadeStyle]}><WordmarkLayer part="fit" /></Animated.View>
+            : <Svg width={SPLASH_IMAGE_WIDTH} height={SPLASH_IMAGE_WIDTH} viewBox={`0 0 ${BRAND_CANVAS} ${BRAND_CANVAS}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+              {/* Yellow rising inside the FIT glyphs: soft (feathered) top edge, a thin bright line riding it. */}
+              <Defs>
+                <ClipPath id="introFit">{WORDMARK_FIT.map(d => <Path key={d.slice(0, 24)} d={d} />)}</ClipPath>
+                <LinearGradient id="introFill" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={yellow[500]} stopOpacity={0} />
+                  <Stop offset={FILL.feather / FILL_HEIGHT} stopColor={yellow[500]} stopOpacity={1} />
+                  <Stop offset="1" stopColor={yellow[500]} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              <G clipPath="url(#introFit)">
+                <AnimatedRect animatedProps={fillProps} x={500} width={350} height={FILL_HEIGHT} fill="url(#introFill)" />
+                <AnimatedRect animatedProps={highlightProps} x={500} width={350} height={6} fill={yellow[100]} />
+              </G>
+            </Svg>}
         </View>
       </Animated.View>
     </Animated.View>
