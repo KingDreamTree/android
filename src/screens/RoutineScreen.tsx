@@ -7,7 +7,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, illustrations, radius, type , AccentBar } from '../components/ui';
+import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, illustrations, radius, type } from '../components/ui';
 import { FadeIn, PressableScale, ProgressFill } from '../components/motion';
 import { Portrait } from '../components/brand';
 import { useApp } from '../state/AppState';
@@ -96,8 +96,7 @@ function DayCard({ day, state, onPress }: { day: RoutineDay; state: StepState; o
   const focus = dayFocus(day);
   const meta = [`운동 ${day.exercises.length}개`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ');
   return <PressableScale scaleTo={0.985} haptic="selection" onPress={onPress} accessibilityRole="button" accessibilityLabel={`DAY ${day.day_order}${focus ? `, ${focus}` : ''}, ${meta}, ${done ? '완료' : current ? '오늘 할 차례' : '예정'}. 상세 보기`}
-    style={[styles.day, current && { backgroundColor: colors.selected }]}>
-    {current && <AccentBar />}
+    style={[styles.day, current && { borderColor: colors.accent, backgroundColor: colors.selected }]}>
     <View style={{ flex: 1, gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={[type('heading2', 'bold'), { color: current ? colors.accent : colors.ink }]}>DAY {day.day_order}</Text>
@@ -124,7 +123,7 @@ const styles = StyleSheet.create({
   focusChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.chip, backgroundColor: colors.raised },
   day: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, minHeight: 96, borderRadius: radius.dayCard, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  todayPill: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: radius.chip, backgroundColor: colors.raised },
+  todayPill: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.accent },
   donePill: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.chip, backgroundColor: colors.successSurface },
   coachBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   compact: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.raised },

@@ -42,7 +42,7 @@ export const surface = {
   /** screen background */ base: gray[900],
   card: gray[850],
   /** chips, tracks, image placeholders, secondary buttons */ raised: gray[800],
-  /** selected / in-progress card: Yellow 500 at 6% over the card surface — a whisper of warmth, never a yellow box (app extension) */ selected: '#3A382F',
+  /** selected / in-progress card: Yellow 500 at 10% over the card surface (app extension) */ selected: '#423F30',
   accent: yellow[500],
 } as const;
 export const text = {

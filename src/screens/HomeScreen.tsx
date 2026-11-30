@@ -192,10 +192,9 @@ function WeekStripView({ strip }: { strip: WeekDot[] }) {
     <Text style={[type('caption', 'medium'), { color: colors.muted }]}>이번 주 {done}/{strip.length}일</Text>
     <View style={{ flexDirection: 'row', gap: 8 }}>{strip.map((dot, i) => <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
       {dot === 'next'
-        // Today = the one yellow dot; done = yellow check on the neutral chip; later days = muted number.
-        ? <View style={[styles.weekDot, { backgroundColor: colors.raised }]}><Text style={[type('caption', 'bold'), { color: colors.ink }]}>{i + 1}</Text><Pulse peak={1.3} style={styles.todayDot}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} /></Pulse></View>
-        : <View style={[styles.weekDot, { backgroundColor: colors.raised }]}>
-          {dot === 'done' ? <Ionicons name="checkmark" size={16} color={colors.accent} /> : <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{i + 1}</Text>}
+        ? <Pulse peak={1.08}><View style={[styles.weekDot, { borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.selected }]}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>{i + 1}</Text></View></Pulse>
+        : <View style={[styles.weekDot, dot === 'done' ? { backgroundColor: colors.accent } : { backgroundColor: colors.raised }]}>
+          {dot === 'done' ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{i + 1}</Text>}
         </View>}
     </View>)}</View>
   </View>;
@@ -305,7 +304,6 @@ const styles = StyleSheet.create({
   iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
   hero: { padding: 20, gap: 16, borderRadius: radius.dayCard, borderWidth: 1, borderColor: colors.hairlight, backgroundColor: colors.surface },
-  todayDot: { position: 'absolute', bottom: 3 },
   skeleton: { backgroundColor: colors.raised, borderRadius: radius.xs },
   flowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flowStep: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.chip, backgroundColor: 'rgba(34,34,34,0.6)', borderWidth: 1, borderColor: colors.line },

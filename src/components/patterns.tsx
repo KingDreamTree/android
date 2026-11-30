@@ -37,9 +37,8 @@ export function ProcessSteps({ steps, current, accessibilityLabel, style }: { st
  */
 export function ChoiceChip({ label, selected, onPress, disabled = false, shape = 'box', accessibilityLabel, style }: { label: string; selected: boolean; onPress: () => void; disabled?: boolean; shape?: 'box' | 'pill'; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
   return <PressableScale haptic="selection" accessibilityRole="radio" accessibilityState={{ checked: selected, disabled }} accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress}
-    style={[{ minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: shape === 'pill' ? radius.chip : radius.control, borderWidth: 1, backgroundColor: selected ? colors.selected : colors.raised, borderColor: selected ? colors.lineStrong : colors.line }, disabled && { opacity: 0.5 }, style]}>
-    {/* Selected: warm tint + yellow label (+ check for non-colour cue), not a filled yellow block. */}
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{selected && <Ionicons name="checkmark" size={16} color={colors.accent} />}<Text style={[type('body1', selected ? 'bold' : 'medium'), { color: selected ? colors.accent : colors.ink }]}>{label}</Text></View>
+    style={[{ minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: shape === 'pill' ? radius.chip : radius.control, borderWidth: 1, backgroundColor: selected ? colors.accent : colors.raised, borderColor: selected ? colors.accent : colors.line }, disabled && { opacity: 0.5 }, style]}>
+    <Text style={[type('body1', selected ? 'bold' : 'medium'), { color: selected ? colors.onAccent : colors.ink }]}>{label}</Text>
   </PressableScale>;
 }
 

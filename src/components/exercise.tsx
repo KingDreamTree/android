@@ -8,7 +8,7 @@ import React from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { RoutineExercise } from '../../shared/contracts';
-import { AccentBar, colors, gray, radius, Text, type } from './ui';
+import { colors, gray, radius, Text, type } from './ui';
 import { PressableScale, Pulse } from './motion';
 import { exerciseChips, exerciseImage } from '../lib/routine-view';
 import { localizePartKeys } from '../lib/part-names';
@@ -58,8 +58,7 @@ export function StatChips({ exercise, style }: { exercise: Parameters<typeof exe
 /** Horizontal "다음 운동" card: name, muscle group, small illustration. Selected = yellow border. */
 export function ExerciseMiniCard({ exercise, selected = false, done = false, onPress, width = 148 }: { exercise: RoutineExercise; selected?: boolean; done?: boolean; onPress?: () => void; width?: number }) {
   return <PressableScale haptic={onPress ? 'selection' : false} disabled={!onPress} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${exercise.name}${done ? ', 완료' : ''}`}
-    style={{ width, padding: 12, gap: 8, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: selected ? colors.selected : colors.surface }}>
-    {selected && <AccentBar />}
+    style={{ width, padding: 12, gap: 8, borderRadius: radius.card, borderWidth: 1, borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.selected : colors.surface }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type('body2', 'bold'), { color: colors.ink }]} numberOfLines={2}>{exercise.name}</Text>
