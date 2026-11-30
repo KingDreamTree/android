@@ -15,3 +15,12 @@ test('change lines split on the first arrow', () => {
   assert.deepEqual(splitChange('세트 수를 줄였어요'), { text: '세트 수를 줄였어요' });
   assert.deepEqual(splitChange(' → 레그프레스'), { text: '→ 레그프레스' });
 });
+
+import { tipAt, WAIT_TIPS } from './wait-tips.ts';
+test('wait tips rotate and wrap', () => {
+  assert.equal(tipAt(0), WAIT_TIPS[0]);
+  assert.equal(tipAt(WAIT_TIPS.length + 1), WAIT_TIPS[1]);
+  assert.equal(tipAt(-1), WAIT_TIPS[1]);
+  assert.equal(tipAt(2.7), WAIT_TIPS[2]);
+  assert.equal(tipAt(3, []), '');
+});

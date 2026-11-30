@@ -1,8 +1,8 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState, Image, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppState, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors, Text, illustrations } from '../components/ui';
+import { Body, Button, ErrorNotice, Header, Screen, colors, Text, type } from '../components/ui';
+import { WaitingStage } from '../components/WaitingStage';
 import { useApp } from '../state/AppState';
 import { useProgressRecords } from '../state/ProgressState';
 import { api, ApiError } from '../lib/api';
@@ -12,6 +12,8 @@ import { useTask } from '../lib/useTask';
 import { usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 import type { RootStackParams } from '../navigation';
 
+/** Real analysis phases reported by runAnalysis (onPhase 0..3; 3 = done). */
+const ANALYZE_STEPS = ['사진과 자세 확인', '부위별 특징 비교', '나의 운동 방향 정리'] as const;
 const MODE_UNKNOWN = '이전 분석 방식을 확인하지 못했어요. 분석을 다시 시작해주세요.';
 
 export default function AnalyzeScreen({ navigation, route }: NativeStackScreenProps<RootStackParams, 'Analyze'>) {
@@ -88,16 +90,18 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     const listener = AppState.addEventListener('change', state => { if (state === 'active') onEnter(); });
     return () => listener.remove();
   }, [route.params?.force]);
-  return <Screen footer={<Button secondary title="홈에서 기다리기" onPress={() => navigation.popToTop()} />}>
-    <Header title="분석 중" back={() => navigation.goBack()} /><Badge>나만의 방향을 찾는 중</Badge>
-    <Title sub="사진과 체형 정보를 꼼꼼히 살펴보고 있어요. 홈으로 이동해도 서버의 분석은 계속 진행돼요.">변화의 출발점을{ '\n' }살펴보고 있어요.</Title>
-    <View style={{ alignItems: 'center', paddingVertical: 12 }}><Image source={illustrations.runner} accessible={false} resizeMode="contain" style={{ width: 150, height: 218 }} /></View>
-    <Label>분석 진행</Label><Progress value={[12, 42, 76, 100][stage]} />
-    <Card>{['사진과 자세 확인', '부위별 특징 비교', '나의 운동 방향 정리'].map((text, index) => <View key={text} accessible accessibilityLabel={`${index + 1}단계 ${text}, ${stage > index ? '완료' : stage === index ? '진행 중' : '대기'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Ionicons name={stage > index ? 'checkmark-circle' : stage === index ? 'ellipse' : 'ellipse-outline'} color={stage >= index ? colors.accent : colors.subtle} size={22} /><Text style={{ fontSize: 15, color: stage >= index ? colors.ink : colors.muted }}>{text}</Text></View>)}</Card>
+  return <Screen footer={<Button variant="secondary" title="홈에서 기다리기" onPress={() => navigation.popToTop()} />}>
+    <Header title="분석 중" back={() => navigation.goBack()} />
+    <View style={{ gap: 8 }}>
+      <Text style={[type('caption', 'bold'), { color: colors.accent }]}>나만의 방향을 찾는 중</Text>
+      <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>변화의 출발점을{'\n'}살펴보고 있어요</Text>
+      <Text style={[type('body2'), { color: colors.muted }]}>홈으로 이동해도 서버의 분석은 계속 진행돼요.</Text>
+    </View>
+    <WaitingStage steps={ANALYZE_STEPS} current={stage} />
     {notice && !task.error && <Body muted>{notice}</Body>}
     <ErrorNotice message={task.error} />
     {task.error === MODE_UNKNOWN ? <Button title="새로 분석 시작" onPress={() => startFresh(true)} />
       : task.error && <><Button title="분석 다시 시도" onPress={() => execute('resume')} /><Button secondary title="사진 바꾸기" onPress={replacePhotos} /></>}
-    <Body muted style={{ textAlign: 'center', fontSize: 12 }}>진행 표시는 처리 단계를 나타내요.{ '\n' }네트워크와 사진에 따라 몇 분 정도 걸릴 수 있어요.</Body>
+    <Text style={[type('caption'), { color: colors.subtle, textAlign: 'center' }]}>단계는 서버의 실제 처리 순서예요.{'\n'}네트워크와 사진에 따라 몇 분 정도 걸릴 수 있어요.</Text>
   </Screen>;
 }
