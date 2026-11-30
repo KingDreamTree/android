@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isConnectionFailure } from './api-error.ts';
+import { networkMessage } from './api-error.ts';
 import { ApiError, NetworkError, StorageError, createApi, type AuthTokens, type SecretStore } from './api-client.ts';
 import { LOGOUT_FAILED, logoutOrKeep, startSession } from './auth-flows.ts';
 import { analysisFinished, loadRoutineVersions, completionState, findAppliedRevision, restoreDraft } from './workflows.ts';
@@ -537,6 +539,24 @@ test('only a rejected fetch (TypeError) becomes the network error; other excepti
   await assert.rejects(badBody.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /RangeError: Invalid FormData part/.test(e.message));
   const notJson = client(() => new Response('<html>proxy</html>', { status: 200 }));
   await assert.rejects(notJson.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /SyntaxError/.test(e.message));
+});
+test('expo/fetch connection failures (plain Error "fetch failed: java.net...") become the friendly network error without raw Java text', async () => {
+  const raw = 'fetch failed: java.net.ConnectException: Failed to connect to api.refit.live/1.2.3.4:443';
+  for (const message of [raw, 'fetch failed: java.net.UnknownHostException: Unable to resolve host', 'java.net.SocketTimeoutException: timeout', 'javax.net.ssl.SSLHandshakeException: failed']) {
+    await assert.rejects(client(() => { throw new Error(message); }).me(), (e: unknown) => e instanceof NetworkError && e.message === networkMessage && !/java|fetch failed/.test(e.message));
+  }
+  // Pod upload: the token request succeeds, then the direct upload to the pod fails to connect.
+  const photo = { uri: 'file:///a.jpg' } as never;
+  const pod = createApi({ baseUrl: 'http://api/api/v1', podUrl: 'http://pod', tokens: memory(signedIn()), now: () => NOW, wait: async () => {}, uuid: () => 'request-1',
+    filePart: file => ({ name: 'photo.jpg', type: 'image/jpeg', uri: file.uri }) as never,
+    fetch: async url => { if (String(url).endsWith('/upload-token')) return json({ token: 't' }); throw new Error(raw); } });
+  const realFormData = globalThis.FormData;
+  globalThis.FormData = class { append() {} } as unknown as typeof FormData;
+  try { await assert.rejects(pod.pod('s', photo, photo, 'full', new AbortController().signal), (e: unknown) => e instanceof NetworkError && e.message === networkMessage); }
+  finally { globalThis.FormData = realFormData; }
+  // A real bug that merely mentions fetch is not a connection failure.
+  assert.equal(isConnectionFailure(new Error('Unexpected token in prefetch cache')), false);
+  assert.equal(isConnectionFailure(new RangeError('Invalid FormData part')), false);
 });
 test('photo parts come from the injected builder in all three uploads (Expo fetch needs name/type/bytes())', async () => {
   const OriginalFormData = globalThis.FormData;
