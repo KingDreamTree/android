@@ -4,7 +4,7 @@
  * / identity transform), so hiding the splash on its first layout shows no cut.
  *
  * full (first run, 1.7s): the room darkens, the white wordmark lifts a little and lands with weight (contact
- *   shadow, one heavy haptic, a ≤120ms 2.5dp shake, cracks spreading in the concrete floor), then the landing's
+ *   shadow, one heavy haptic, a ≤120ms 2.5dp shake, an impact crack spreading through the concrete floor), then the landing's
  *   energy rises into FIT, which fills with Yellow 500 from the bottom up; the tagline follows.
  * short (returning, 280ms): darkness + 3dp micro settle + a quick FIT fill. No haptic, shake or cracks.
  * reduced motion: fades only; FIT turns yellow by a 200ms crossfade.
@@ -21,11 +21,11 @@ import { colors, yellow } from '../theme/tokens';
 import { type } from '../theme/typography';
 import { BRAND_CANVAS, WORDMARK_FIT } from './brand-paths';
 import { FloorShadow, SPLASH_IMAGE_WIDTH, TextureBackground, WordmarkLayer } from './brand';
-import { CRACK_REACH, IntroCracks } from './IntroCracks';
+import { CRACK_BOX, IntroCrack } from './IntroCrack';
 import { FadeIn, useReducedMotion } from './motion';
 import { haptic } from './haptics';
 import { Text } from './ui';
-import { CRACK_STYLE, FULL, LEAVE, REDUCED, SHORT, introLength, slowSpinnerAfter, type Bezier } from '../lib/intro-timeline';
+import { CRACK_IMAGE, FULL, LEAVE, REDUCED, SHORT, introLength, slowSpinnerAfter, type Bezier } from '../lib/intro-timeline';
 
 export const INTRO_TAGLINE = '목표 체형까지, 나에게 맞는 루틴으로';
 export { introLength };
@@ -42,7 +42,7 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
   // Every value starts at the splash-identical state.
   const dark = useSharedValue(0); const y = useSharedValue(0); const s = useSharedValue(1);
   const shadow = useSharedValue(0); const shadowX = useSharedValue(0.7); const shake = useSharedValue(0);
-  const crack = useSharedValue(0); const front = useSharedValue(0); const dent = useSharedValue(0); const dust = useSharedValue(0);
+  const crack = useSharedValue(0); const reveal = useSharedValue(0); const dust = useSharedValue(0);
   const fillY = useSharedValue<number>(FILL.fromY); const fillFade = useSharedValue(0); const tagline = useSharedValue(0);
   const veil = useSharedValue(1); const lift = useSharedValue(0);
   const [slow, setSlow] = React.useState(false);
@@ -83,10 +83,13 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
         withTiming(1, { duration: F.shadow.fadeDuration, easing: bez(F.settle.curve) })));
       shake.value = withDelay(F.shake.start, withSequence(...F.shake.steps.map(step => withTiming(step.y, { duration: step.duration, easing: Easing.linear }))));
       const C = F.crack;
-      // Cracks: hidden until contact (a zero-length path must not show), then fade into the texture.
-      crack.value = withDelay(C.start, withSequence(withTiming(1, { duration: 1 }), withDelay(C.fadeStart - C.start - 1, withTiming(C.restOpacity, { duration: C.fadeDuration, easing: bez(C.fadeCurve) }))));
-      front.value = withDelay(C.start, withTiming(CRACK_REACH, { duration: C.duration, easing: bez(C.curve) }));
-      dent.value = withDelay(C.start, withTiming(1, { duration: C.dentDuration, easing: bez(F.settle.curve) }));
+      // Crack: hidden until contact, a brief brighter moment once revealed, then it sinks into the texture.
+      const settleAt = C.start + C.reveal.duration;
+      crack.value = withDelay(C.start, withSequence(
+        withTiming(C.peakOpacity, { duration: 1 }),
+        withDelay(C.reveal.duration - 1, withTiming(C.opacity, { duration: C.settleDuration, easing: bez(F.settle.curve) })),
+        withDelay(C.fadeStart - settleAt - C.settleDuration, withTiming(C.restOpacity, { duration: C.fadeDuration, easing: bez(C.fadeCurve) }))));
+      reveal.value = withDelay(C.start, withTiming(1, { duration: C.reveal.duration, easing: bez(C.reveal.curve) }));
       dust.value = withDelay(C.start, withTiming(1, { duration: C.dustDuration, easing: Easing.linear }));
       fillY.value = withDelay(FILL.start, withTiming(FILL.toY, { duration: FILL.duration, easing: bez(FILL.curve) }));
       tagline.value = withDelay(F.tagline.start, withTiming(1, { duration: F.tagline.duration, easing: bez(F.tagline.curve) }));
@@ -133,10 +136,11 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
       </Svg>
     </Animated.View>
     <Animated.View style={[StyleSheet.absoluteFill, styles.center, stageStyle]}>
-      {/* Floor cracks: box placed so its origin is the contact point (screen centre + offsetY). For an
-          absolutely positioned, centred child, marginTop m moves it down by m/2. */}
-      {cracking && <Animated.View pointerEvents="none" style={[styles.layer, { marginTop: 2 * (CRACK_STYLE.box.offsetY + CRACK_STYLE.box.height / 2 - CRACK_STYLE.box.originY) }, crackStyle]}>
-        <IntroCracks front={front} dent={dent} dust={dust} />
+      {/* Floor crack: the image's impact point sits on the contact point (screen centre + contactOffsetY). For an
+          absolutely positioned, centred child, marginTop m moves it down by m/2; it is wider than the screen
+          and overflows both sides equally. */}
+      {cracking && <Animated.View pointerEvents="none" style={[styles.layer, { marginTop: 2 * (CRACK_IMAGE.contactOffsetY + CRACK_BOX.height / 2 - CRACK_BOX.impactY) }, crackStyle]}>
+        <IntroCrack reveal={reveal} dust={dust} />
       </Animated.View>}
       {/* Contact shadow just under the glyphs (ink bottom ≈ canvas 585/1024 → +16dp below centre). */}
       <Animated.View pointerEvents="none" style={[styles.layer, { marginTop: 46 }, shadowStyle]}><FloorShadow width={170} /></Animated.View>

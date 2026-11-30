@@ -11,17 +11,21 @@ export const CURVE = {
 } as const satisfies Record<string, Bezier>;
 
 /**
- * Floor cracks: geometry in lib/intro-cracks.ts (seeded, baked). Drawn in a box centred on the contact point
- * (screen centre + offsetY, just under the glyph baseline). Style below; timing in FULL.crack.
+ * Floor crack: a photoreal impact-crack image (transparent WebP, 1536×576, from a 2048×768 master) laid on
+ * the floor under the wordmark. Which variant ships is chosen in src/components/IntroCrack.tsx (one require).
+ * The image's impact point (impact.x, impact.y as fractions of the image) sits on the contact point:
+ * screen centre + contactOffsetY (just under the glyph baseline, the centre of the contact shadow).
+ * Reveal: an elliptical soft mask (rx:ry = 3:1) centred on the impact point grows from 0 to mask.rx/ry; its
+ * last `feather` fraction fades out, so the edge of the reveal is soft and the cracks seem to run outward.
  */
-export const CRACK_STYLE = {
-  box: { width: 260, height: 40, originX: 130, originY: 8, offsetY: 20 },
-  /** recessed gap: tapered filled polygon */ fill: { color: '#0E0E0E', opacity: 0.8 },
-  /** lit upper lip (light from above): hairline just outside the upper edge */ lip: { color: '#FFFFFF', opacity: 0.07, width: 0.6 },
-  /** growing crack front narrows to a point over this many dp */ tip: 8,
-  /** small dent shadow at the contact point */ dent: { width: 70, height: 16, opacity: 0.18 },
-  /** floor around the cracks darkens slightly (ellipse inside the box: fades to 0 before its edges) */ shade: { width: 256, height: 38, opacity: 0.08 },
-  /** 4 tiny chips of concrete hop out low and vanish */ dust: [
+export const CRACK_IMAGE = {
+  width: 420, aspect: 576 / 1536,
+  impact: { x: 0.5, y: 0.37 },
+  contactOffsetY: 22,
+  /** final mask radii (dp): the fully opaque part (1 - feather) covers the whole image from the impact point */
+  mask: { rx: 470, ry: 157, feather: 0.2 },
+  /** the floor right around the cracks darkens slightly (revealed with them) */ shade: { rx: 190, ry: 46, opacity: 0.14 },
+  /** 4 tiny concrete chips hop out low and vanish */ dust: [
     { x: -9, dx: -30, h: 8, size: 1.6 }, { x: -4, dx: -15, h: 5, size: 1.2 }, { x: 6, dx: 19, h: 7, size: 1.4 }, { x: 11, dx: 33, h: 4.5, size: 1.2 },
   ],
 } as const;
@@ -40,11 +44,10 @@ export const FULL = {
   shadow: { buildStart: 300, buildDuration: 320, buildOpacity: 0.35, spikeDuration: 60, spikeOpacity: 0.6, spikeScaleX: 1.15, fadeDuration: 400, restOpacity: 0.25 },
   // screen shake on contact: 3 steps, ≤120ms total, 2.5dp max
   shake: { start: 620, steps: [{ y: 2.5, duration: 30 }, { y: -1.5, duration: 40 }, { y: 0, duration: 50 }] },
-  // cracks 620–800: one crack front runs outward from the contact point (drawn length 0 → longest crack);
-  //   each branch starts growing once the front has passed its split point. Dent/shade fade in 620–700,
-  //   dust hops 620–940. Visible from contact; 1100–1700 fade to restOpacity (sink into the texture),
-  //   then gone with the intro's exit fade.
-  crack: { start: 620, duration: 180, curve: CURVE.settle, dentDuration: 80, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
+  // crack 620: layer opacity 0 → peakOpacity (instant, with the haptic); 620–820 mask radius 0 → 100%
+  //   (fast start, soft end); 820–940 settles peakOpacity → opacity (a brief brighter moment);
+  //   620–940 dust; 1100–1700 fades to restOpacity (sinks into the texture), then leaves with the intro.
+  crack: { start: 620, reveal: { duration: 200, curve: CURVE.decelerate }, peakOpacity: 1, opacity: 0.95, settleDuration: 120, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
   // 680–1040 FIT fills with Yellow 500 from the bottom up (1024-unit splash canvas; FIT ink spans y 439–585).
   //   A Yellow rect clipped to the FIT glyphs moves its top edge from fromY (below the ink) to toY (above it);
   //   its top `feather` units fade from transparent (≈3dp soft edge). Ends exactly on the brand colours.
