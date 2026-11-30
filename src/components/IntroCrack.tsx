@@ -13,6 +13,7 @@ import Animated, { useAnimatedProps, useAnimatedStyle, type SharedValue } from '
 import Svg, { Defs, Ellipse, G, Image as SvgImage, Mask, RadialGradient, Stop } from 'react-native-svg';
 import { gray } from '../theme/tokens';
 import { CRACK_IMAGE } from '../lib/intro-timeline';
+import { MIN_SVG_RADIUS, safeRadius } from '../lib/svg-safe';
 
 export const CRACK_SOURCE = require('../../assets/textures/crack-impact-a.webp');
 
@@ -38,7 +39,8 @@ function Chip({ index, dust }: { index: number; dust: SharedValue<number> }) {
 
 /** `reveal` 0 → 1 grows the mask; `dust` 0 → 1 is the chips' hop. The parent handles the layer opacity. */
 export function IntroCrack({ reveal, dust }: { reveal: SharedValue<number>; dust: SharedValue<number> }) {
-  const maskProps = useAnimatedProps(() => ({ rx: CRACK_IMAGE.mask.rx * reveal.value, ry: CRACK_IMAGE.mask.ry * reveal.value }));
+  // Never 0: a gradient-filled ellipse with rx/ry 0 crashes Android ("ending radius must be > 0").
+  const maskProps = useAnimatedProps(() => ({ rx: safeRadius(CRACK_IMAGE.mask.rx * reveal.value), ry: safeRadius(CRACK_IMAGE.mask.ry * reveal.value) }));
   const solid = 1 - CRACK_IMAGE.mask.feather;
   return <View pointerEvents="none" style={{ width: W, height: H }}>
     <Svg width={W} height={H}>
@@ -54,7 +56,7 @@ export function IntroCrack({ reveal, dust }: { reveal: SharedValue<number>; dust
           <Stop offset="1" stopColor="#000000" stopOpacity={0} />
         </RadialGradient>
         <Mask id="crackMask" x={0} y={0} width={W} height={H} maskUnits="userSpaceOnUse">
-          <AnimatedEllipse animatedProps={maskProps} cx={IX} cy={IY} rx={0} ry={0} fill="url(#crackReveal)" />
+          <AnimatedEllipse animatedProps={maskProps} cx={IX} cy={IY} rx={MIN_SVG_RADIUS} ry={MIN_SVG_RADIUS} fill="url(#crackReveal)" />
         </Mask>
       </Defs>
       <G mask="url(#crackMask)">

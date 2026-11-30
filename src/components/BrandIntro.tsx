@@ -22,6 +22,7 @@ import { type } from '../theme/typography';
 import { BRAND_CANVAS, WORDMARK_FIT } from './brand-paths';
 import { FloorShadow, SPLASH_IMAGE_WIDTH, TextureBackground, WordmarkLayer } from './brand';
 import { CRACK_BOX, IntroCrack } from './IntroCrack';
+import { safeRadius } from '../lib/svg-safe';
 import { FadeIn, useReducedMotion } from './motion';
 import { haptic } from './haptics';
 import { Text } from './ui';
@@ -132,7 +133,7 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
       <TextureBackground intensity={FULL.dark.textureOpacity} />
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs><RadialGradient id="introVignette" cx="50%" cy="48%" rx="75%" ry="60%"><Stop offset="0.45" stopColor="#000000" stopOpacity={0} /><Stop offset="1" stopColor="#000000" stopOpacity={0.6} /></RadialGradient></Defs>
-        <Rect x={0} y={0} width={width} height={height} fill="url(#introVignette)" />
+        <Rect x={0} y={0} width={safeRadius(width)} height={safeRadius(height)} fill="url(#introVignette)" />
       </Svg>
     </Animated.View>
     <Animated.View style={[StyleSheet.absoluteFill, styles.center, stageStyle]}>

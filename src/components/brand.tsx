@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius, yellow } from '../theme/tokens';
 import { type } from '../theme/typography';
 import { BRAND_CANVAS, WORDMARK_FIT, WORDMARK_RE } from './brand-paths';
+import { safeRadius } from '../lib/svg-safe';
 import { Bounce, PressableScale } from './motion';
 import { Text } from './ui';
 
@@ -28,6 +29,8 @@ let glowId = 0;
 /** Soft radial light. Default: Yellow 500 at 22% fading to nothing (web feedback-*-glow.svg). */
 export function RadialGlow({ width, height = width, color = yellow[500], opacity = 0.22, style }: { width: number; height?: number; color?: string; opacity?: number; style?: StyleProp<ViewStyle> }) {
   const id = React.useMemo(() => `glow${++glowId}`, []);
+  // A 0 size would give the radial gradient a 0 radius, which crashes Android (lib/svg-safe.ts).
+  width = safeRadius(width); height = safeRadius(height);
   return <View pointerEvents="none" style={[{ width, height }, style]}>
     <Svg width={width} height={height} accessible={false}>
       <Defs><RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%"><Stop offset="0" stopColor={color} stopOpacity={opacity} /><Stop offset="1" stopColor={color} stopOpacity={0} /></RadialGradient></Defs>
