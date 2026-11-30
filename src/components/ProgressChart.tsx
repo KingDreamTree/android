@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import type { ProgressRecord } from '../../shared/contracts';
 import { colors } from './ui';
-import { progressChart, progressLabelIndexes, progressMonth } from '../lib/progress-history';
+import { progressChart, progressLabelIndexes, progressMonth, sameProgressGoal } from '../lib/progress-history';
 
 export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
   const points = progressChart(items);
@@ -15,7 +15,7 @@ export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
       {points.map((point, index) => {
         const prev = points[index - 1];
         return <React.Fragment key={point.item.record_id}>
-          {point.y != null && prev?.y != null && prev.item.target_session_id === point.item.target_session_id && prev.item.score_source === point.item.score_source && <Line x1={prev.x} x2={point.x} y1={prev.y} y2={point.y} stroke={colors.accent} strokeWidth={2.5} />}
+          {point.y != null && prev?.y != null && sameProgressGoal(prev.item, point.item) && <Line x1={prev.x} x2={point.x} y1={prev.y} y2={point.y} stroke={colors.accent} strokeWidth={2.5} />}
           {point.y != null && <Circle cx={point.x} cy={point.y} r={4} fill={colors.accent} />}
           {labels.has(index) && <SvgText x={point.x} y={149} textAnchor="middle" fill={colors.muted} fontSize={12}>{progressMonth(point.item.measured_at)}</SvgText>}
         </React.Fragment>;

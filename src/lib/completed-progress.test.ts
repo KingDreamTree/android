@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCompletedProgress, type CompletedProgressDeps, type CompletedProgressInput } from './completed-progress.ts';
 import { getProgressRecord } from '../data/monthly-progress.ts';
+import { progressStats, sameProgressGoal } from './progress-history.ts';
 
 async function input(userId = 'account-a', sessionId = 'live-session'): Promise<CompletedProgressInput> {
   const analysis = (await getProgressRecord('2026-11')).analysis;
@@ -99,4 +100,14 @@ test('logout while copying cancels the pending save and removes its photo copies
   await began; const clearing = store.clear('account-a'); release();
   await assert.rejects(pending, /계정이 변경/); await clearing;
   assert.equal((await store.history('account-a')).items.length, 3); assert.equal(disk.files.size, 0);
+});
+
+test('live December joins the bundled months as one goal series, so line and delta connect', async () => {
+  const disk = memory(); const store = createCompletedProgress(disk.deps);
+  await store.save(await input());
+  const { items } = await store.history('account-a');
+  const [nov, dec] = items.slice(-2);
+  assert.equal(nov.score_source, 'DEMO'); assert.equal(dec.score_source, 'RULE');
+  assert.equal(sameProgressGoal(nov, dec), true);
+  assert.equal(progressStats(items).delta, 81 - 62);
 });
