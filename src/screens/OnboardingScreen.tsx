@@ -2,16 +2,20 @@
  * First-run onboarding (3 pages). Shown once per device (storage 'onboardingVersion'); the last page continues
  * straight into Kakao login, or home for someone already signed in (rehearsal reset from 마이페이지).
  *
- * Motion: pager-view swipe; the illustration and its chips move slower than the page (parallax, UI thread);
+ * Each page shows 1–2 decorative mini UI cards (a preview of the feature) beside the art, never over the face or
+ * hands. They rise after the text the first time the page is shown.
+ * Motion: pager-view swipe; the illustration and its cards move slower than the page (parallax, UI thread);
  * the indicator's active dot stretches with the swipe; each page's text enters in sequence the first time it is
- * shown. Reduced motion: no parallax, float or rise — text fades only.
+ * shown. Reduced motion: no parallax, float or rise — text fades only, cards are static.
  */
 import React from 'react';
 import { BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import PagerView from 'react-native-pager-view';
+import Svg, { Circle, Polyline } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
 import Animated, { interpolateColor, useAnimatedStyle, useEvent, useHandler, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Body, Button, ErrorNotice, Text, Wordmark, colors, gray, illustrations, radius, type } from '../components/ui';
+import { Body, Button, ErrorNotice, Text, Wordmark, colors, elevation, gray, illustrations, radius, type } from '../components/ui';
 import { IllustrationStage, KakaoButton, Portrait, TextureBackground } from '../components/brand';
 import { PressableScale, useReducedMotion } from '../components/motion';
 import { duration, easing } from '../theme/motion';
@@ -20,17 +24,13 @@ import { useOnboarding } from '../state/OnboardingState';
 import { useTask } from '../lib/useTask';
 import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';
 
-/** side: which edge the chip hugs; inset: distance from that edge as a fraction of the art area (≥16dp is guaranteed by the page padding). */
-type Chip = { text: string; tone: 'accent' | 'neutral' | 'success'; side: 'left' | 'right'; inset: number; y: number };
-type Slide = { key: string; step: string; title: [string, string, string]; body: string; image: number; chips: Chip[]; /** bust render cut at the edges: show it in a round portrait frame */ portrait?: boolean };
+/** cards: which mini UI preview the page shows; the art moves aside (artShift, fraction of the stage width) to make room. */
+type Slide = { key: string; step: string; title: [string, string, string]; body: string; image: number; cards: 'compare' | 'routine' | 'coach'; artShift: number; /** bust render cut at the edges: show it in a round portrait frame */ portrait?: boolean };
 /** title = [before, highlighted, after] */
 const SLIDES: Slide[] = [
-  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표와 현재 사진 두 장으로 부위별 차이를 알려드려요.', image: illustrations.photoGuide,
-    chips: [{ text: '목표 사진', tone: 'accent', side: 'left', inset: 0.02, y: 0.18 }, { text: '현재 사진', tone: 'neutral', side: 'right', inset: 0.02, y: 0.52 }] },
-  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동 횟수만 고르면 약한 부위 중심으로 루틴을 짜드려요.', image: illustrations.onboardingHero,
-    chips: [{ text: '주 3일 · 4주 플랜', tone: 'accent', side: 'right', inset: 0.02, y: 0.08 }, { text: '부위별 집중', tone: 'neutral', side: 'left', inset: 0, y: 0.9 }] },
-  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '힘들었던 점을 말하면 루틴을 바꾸고, 변화는 매달 기록해요.', image: illustrations.coachApplied,
-    chips: [{ text: '스쿼트 → 레그프레스', tone: 'success', side: 'left', inset: 0, y: 0.02 }, { text: '이번 달 유사도 기록', tone: 'neutral', side: 'right', inset: 0, y: 0.86 }], portrait: true },
+  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표와 현재 사진 두 장으로 부위별 차이를 알려드려요.', image: illustrations.photoGuide, cards: 'compare', artShift: -0.17 },
+  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동 횟수만 고르면 약한 부위 중심으로 루틴을 짜드려요.', image: illustrations.onboardingHero, cards: 'routine', artShift: 0.12 },
+  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '힘들었던 점을 말하면 루틴을 바꾸고, 변화는 매달 기록해요.', image: illustrations.coachApplied, cards: 'coach', artShift: 0.04, portrait: true },
 ];
 
 /** pager-view onPageScroll → shared value (README "Reanimated onPageScroll handler"). */
@@ -104,11 +104,68 @@ function Dot({ index, progress }: { index: number; progress: SharedValue<number>
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-function ChipView({ chip }: { chip: Chip }) {
-  const palette = chip.tone === 'accent' ? { bg: colors.accent, fg: colors.onAccent, border: colors.accent }
-    : chip.tone === 'success' ? { bg: colors.successSurface, fg: colors.success, border: colors.successBase }
-    : { bg: 'rgba(59,59,59,0.92)', fg: colors.ink, border: colors.line };
-  return <View style={[styles.chip, { backgroundColor: palette.bg, borderColor: palette.border }]}><Text style={[type('caption', 'bold'), { color: palette.fg }]}>{chip.text}</Text></View>;
+/* Mini UI cards: decorative previews (hidden from screen readers; the page text says the same). Neutral card
+ * surface; Yellow only on text, dots and lines. Font scale is capped so they keep their size next to the art. */
+const CARD_W = 148;
+const SCALE_CAP = 1.15;
+function MiniCard({ children, width = CARD_W, tone = 'neutral' }: React.PropsWithChildren<{ width?: number; tone?: 'neutral' | 'success' }>) {
+  return <View style={[styles.card, elevation[1], { width }, tone === 'success' && { backgroundColor: colors.successSurface, borderColor: colors.successBase }]}>{children}</View>;
+}
+function Caption({ children, color = colors.muted, bold = false }: { children: React.ReactNode; color?: string; bold?: boolean }) {
+  return <Text maxFontSizeMultiplier={SCALE_CAP} numberOfLines={1} style={[type('caption', bold ? 'bold' : 'medium'), { color }]}>{children}</Text>;
+}
+/** A photo slot with a body silhouette and Yellow part dots (fractions of the frame). */
+function Frame({ label, dots }: { label: string; dots: [number, number][] }) {
+  return <View style={{ flex: 1, gap: 4 }}>
+    <Caption>{label}</Caption>
+    <View style={styles.frame}>
+      <Ionicons name="body" size={40} color={gray[600]} />
+      {dots.map(([x, y]) => <View key={`${x}-${y}`} style={[styles.partDot, { left: `${x * 100}%`, top: `${y * 100}%` }]} />)}
+    </View>
+  </View>;
+}
+function CompareCard() {
+  return <MiniCard>
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      <Frame label="목표" dots={[[0.28, 0.3], [0.62, 0.62]]} />
+      <Frame label="현재" dots={[[0.28, 0.3], [0.62, 0.62]]} />
+    </View>
+    <View style={styles.rowBetween}><Caption>유사도</Caption><Text maxFontSizeMultiplier={SCALE_CAP} style={[type('body2', 'bold'), { color: colors.accent, fontVariant: ['tabular-nums'] }]}>70</Text></View>
+  </MiniCard>;
+}
+function RoutineCards() {
+  return <View>
+    {/* Next day peeks out behind today's card. */}
+    <View style={{ marginLeft: 14, marginBottom: -8, opacity: 0.7 }}><MiniCard width={CARD_W - 14}><Caption>DAY 2 · 당기기</Caption></MiniCard></View>
+    <MiniCard>
+      <View style={styles.rowBetween}><Caption color={colors.accent} bold>DAY 1</Caption><View style={styles.pill}><Caption>주 3회</Caption></View></View>
+      <Text maxFontSizeMultiplier={SCALE_CAP} numberOfLines={1} style={[type('body2', 'bold'), { color: colors.ink }]}>밀기</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {[0, 1, 2].map(i => <View key={i} style={styles.setDot} />)}
+        <Caption>운동 3개</Caption>
+      </View>
+    </MiniCard>
+  </View>;
+}
+function SwapCard() {
+  return <MiniCard tone="success" width={176}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Ionicons name="swap-horizontal" size={14} color={colors.success} />
+      <Caption color={colors.success} bold>스쿼트 → 레그프레스</Caption>
+    </View>
+  </MiniCard>;
+}
+/** Monthly similarity 45 → 55 → 70 as a three-point Yellow line. */
+function TrendCard() {
+  const w = CARD_W - 20; const h = 30; const values = [45, 55, 70];
+  const pts = values.map((v, i) => [Math.round((i / (values.length - 1)) * (w - 8)) + 4, Math.round(h - 4 - ((v - 40) / 35) * (h - 8))] as const);
+  return <MiniCard>
+    <View style={styles.rowBetween}><Caption>유사도</Caption><Text maxFontSizeMultiplier={SCALE_CAP} style={[type('caption', 'bold'), { color: colors.ink, fontVariant: ['tabular-nums'] }]}>45 → <Text maxFontSizeMultiplier={SCALE_CAP} style={[type('caption', 'bold'), { color: colors.accent }]}>70</Text></Text></View>
+    <Svg width={w} height={h}>
+      <Polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke={colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {pts.map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={i === pts.length - 1 ? 3.5 : 2.5} fill={i === pts.length - 1 ? colors.accent : gray[500]} />)}
+    </Svg>
+  </MiniCard>;
 }
 
 /** Fades (and, with motion, rises 14dp) as `value` goes 0 → 1. */
@@ -118,27 +175,44 @@ function Rise({ value, reduced, children }: React.PropsWithChildren<{ value: Sha
 }
 
 function SlideView({ slide, index, progress, width, shown, reduced }: { slide: Slide; index: number; progress: SharedValue<number>; width: number; shown: boolean; reduced: boolean }) {
-  // Parallax: the page itself moves by -width per page; the art drifts back 40% of that, chips 20% (closer = faster).
+  // Parallax: the page itself moves by -width per page; the art drifts back 40% of that, cards 20% (closer = faster).
   const art = useAnimatedStyle(() => ({ transform: [{ translateX: reduced ? 0 : (progress.value - index) * width * 0.4 }] }));
   const near = useAnimatedStyle(() => ({ transform: [{ translateX: reduced ? 0 : (progress.value - index) * width * 0.2 }] }));
   const enter = [useSharedValue(0), useSharedValue(0), useSharedValue(0)];
+  const cards = useSharedValue(0);
   React.useEffect(() => {
     if (!shown) return;
     enter.forEach((v, i) => { v.value = withDelay(i * 80, withTiming(1, { duration: reduced ? duration.reduced : duration.slow, easing: easing.decelerate })); });
+    // Cards follow the text (after the body starts), so the page reads title → body → preview.
+    cards.value = reduced ? 1 : withDelay(3 * 80 + 120, withTiming(1, { duration: duration.slow, easing: easing.decelerate }));
     // enter values are stable shared values
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, reduced]);
   // The art fits whatever height is left after the text (large fonts / short screens shrink it, never overlap it).
   const [artArea, setArtArea] = React.useState(0);
   const artH = Math.max(120, Math.min(300, Math.round(width * 0.78), artArea ? artArea - 16 : 300));
+  const stageW = width - 48;
+  // Below this the cards would crowd the art (very short screens / huge fonts): show the art alone, centred.
+  const withCards = artH >= 190;
+  const shift = withCards ? Math.round(slide.artShift * stageW) : 0;
+  const cardStyle = useAnimatedStyle(() => ({ opacity: cards.value, transform: [{ translateY: reduced ? 0 : (1 - cards.value) * 14 }] }));
   return <View style={{ flex: 1, paddingHorizontal: 24 }}>
     <View onLayout={e => setArtArea(Math.round(e.nativeEvent.layout.height))} style={{ flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Animated.View style={art}>{slide.portrait
-        ? <Portrait source={slide.image} size={Math.round(artH * 0.74)} overscan={1.04} offsetX={0.06} />
-        : <IllustrationStage source={slide.image} width={Math.round(artH * 0.92)} height={artH} float={!reduced} />}</Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, near]}>
-        {slide.chips.map(chip => <View key={chip.text} style={{ position: 'absolute', top: `${chip.y * 100}%`, [chip.side]: `${chip.inset * 100}%` }}><ChipView chip={chip} /></View>)}
-      </Animated.View>
+      <View style={{ width: stageW, height: artH + 12, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={[art, { left: shift }]}>{slide.portrait
+          ? <View style={{ marginTop: withCards ? 24 : 0 }}><Portrait source={slide.image} size={Math.round(artH * (withCards ? 0.7 : 0.74))} overscan={1.04} offsetX={0.06} /></View>
+          : <IllustrationStage source={slide.image} width={Math.round(artH * (withCards ? 0.86 : 0.92))} height={withCards ? Math.round(artH * 0.94) : artH} float={!reduced} />}</Animated.View>
+        {withCards && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, near]}>
+          <Animated.View style={[StyleSheet.absoluteFill, cardStyle]}>
+            {slide.cards === 'compare' && <View style={{ position: 'absolute', right: 0, bottom: '6%' }}><CompareCard /></View>}
+            {slide.cards === 'routine' && <View style={{ position: 'absolute', left: 0, bottom: '4%' }}><RoutineCards /></View>}
+            {slide.cards === 'coach' && <>
+              <View style={{ position: 'absolute', left: 0, top: 0 }}><SwapCard /></View>
+              <View style={{ position: 'absolute', right: 0, bottom: 0 }}><TrendCard /></View>
+            </>}
+          </Animated.View>
+        </Animated.View>}
+      </View>
     </View>
     {/* Text scrolls inside the page if it outgrows ~half of it (200% font scale), so it never runs under the footer. */}
     <ScrollView style={{ flexGrow: 0, maxHeight: '58%' }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
@@ -155,5 +229,10 @@ const styles = StyleSheet.create({
   bottom: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 16 },
   dots: { flexDirection: 'row', gap: 6, alignSelf: 'center', height: 8, alignItems: 'center' },
   dot: { height: 8, borderRadius: 4 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.chip, borderWidth: 1 },
+  card: { padding: 10, gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairlight, backgroundColor: 'rgba(45,45,45,0.96)' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  frame: { height: 60, borderRadius: 8, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  partDot: { position: 'absolute', width: 7, height: 7, marginLeft: -3.5, marginTop: -3.5, borderRadius: 4, backgroundColor: colors.accent },
+  pill: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.chip, backgroundColor: colors.raised },
+  setDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent },
 });
