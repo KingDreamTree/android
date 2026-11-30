@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, gray, illustrations, radius, type, yellow } from '../components/ui';
+import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, gray, illustrations, radius, type, yellow , AccentBar } from '../components/ui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeOut, SlideInLeft, SlideInRight, ZoomIn } from 'react-native-reanimated';
 import { FadeIn, PressableScale, enterAnimation, useReducedMotion } from '../components/motion';
@@ -177,9 +177,10 @@ function Segments({ exercises, checked, step, onPick }: { exercises: RoutineExer
 const STEP_ART_HEIGHT = 180;
 function StepCard({ exercise: e, index, done, onUncheck }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void }) {
   const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
-  return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
+  return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { backgroundColor: colors.successSurface }]}>
+    {done && <AccentBar color={colors.successBase} />}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 }}>
-      <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>Step {index + 1}</Text></View>
+      <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>Step {index + 1}</Text></View>
       {e.muscle_group ? <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
       <View style={{ flex: 1 }} />
       {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={12} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
@@ -215,7 +216,7 @@ function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null
 
 const styles = StyleSheet.create({
   toggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.surface },
-  stepBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip, backgroundColor: colors.accent },
+  stepBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip, backgroundColor: colors.selected },
   donePill: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.chip, backgroundColor: colors.successSurface },
   summary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.chip, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },

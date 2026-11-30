@@ -3,6 +3,7 @@ import { Alert, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Progress, Row, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
+import { ChoiceChip } from '../components/patterns';
 import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
 import { poll } from '../lib/async';
@@ -117,7 +118,7 @@ export default function InbodyScreen() {
     }) : undefined} />
     {detail && <>
       <Title sub="잘못 읽힌 수치는 직접 수정해주세요. 빈칸은 모르는 값으로 남겨둘 수 있어요.">읽어온 수치를 확인해요</Title>
-      <Card><Text style={{ fontWeight: '700', color: colors.ink }}>성별</Text><Row>{[['MALE', '남성'], ['FEMALE', '여성']].map(([key, label]) => <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: values.gender === key }} onPress={() => setValues(v => ({ ...v, gender: v.gender === key ? '' : key }))} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: values.gender === key ? colors.accent : colors.raised }}><Text style={{ color: values.gender === key ? colors.onAccent : colors.ink }}>{label}</Text></Pressable>)}</Row>
+      <Card><Text style={{ fontWeight: '700', color: colors.ink }}>성별</Text><Row>{[['MALE', '남성'], ['FEMALE', '여성']].map(([key, label]) => <ChoiceChip key={key} label={label} selected={values.gender === key} onPress={() => setValues(v => ({ ...v, gender: v.gender === key ? '' : key }))} style={{ flex: 1 }} />)}</Row>
         {fields.slice(0, expanded ? fields.length : 6).map(([key, label]) => <Field key={key} label={label} keyboardType="decimal-pad" value={values[key] || ''} onChangeText={value => setValues(v => ({ ...v, [key]: value }))} hint={fieldErrors[key] || detail.validation[key]?.message} hintTone={fieldErrors[key] ? 'error' : 'warning'} />)}
          <Field label="측정일 (YYYY-MM-DD)" hint={fieldErrors.measured_at} placeholder="2026-11-23" keyboardType="numbers-and-punctuation" onBlur={() => { const date = normalizeMeasuredAt(values.measured_at); if ('value' in date && date.value) setValues(v => ({ ...v, measured_at: date.value! })); }} value={values.measured_at ?? detail.measured_at ?? ''} onChangeText={value => setValues(v => ({ ...v, measured_at: value }))} />
         <Button secondary title={expanded ? '간단히 보기' : 'BMI · 부위별 수치 더 보기'} onPress={() => setExpanded(!expanded)} />

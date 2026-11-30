@@ -105,7 +105,7 @@ function Dot({ index, progress }: { index: number; progress: SharedValue<number>
 }
 
 function ChipView({ chip }: { chip: Chip }) {
-  const palette = chip.tone === 'accent' ? { bg: colors.accent, fg: colors.onAccent, border: colors.accent }
+  const palette = chip.tone === 'accent' ? { bg: 'rgba(58,56,47,0.95)', fg: colors.accent, border: colors.hairlight }
     : chip.tone === 'success' ? { bg: colors.successSurface, fg: colors.success, border: colors.successBase }
     : { bg: 'rgba(59,59,59,0.92)', fg: colors.ink, border: colors.line };
   return <View style={[styles.chip, { backgroundColor: palette.bg, borderColor: palette.border }]}><Text style={[type('caption', 'bold'), { color: palette.fg }]}>{chip.text}</Text></View>;

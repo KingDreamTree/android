@@ -61,7 +61,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'des
 const buttonTone: Record<ButtonVariant, { container: ViewStyle; text: string }> = {
   /** Figma next_button / start_button: Yellow 500 fill */ primary: { container: { backgroundColor: colors.accent }, text: colors.onAccent },
   /** neutral secondary on dark: Gray 800 fill */ secondary: { container: { backgroundColor: colors.raised }, text: colors.ink },
-  /** Figma "그대로 둘게요": transparent + 1px Yellow 500 border + yellow label */ outline: { container: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accent }, text: colors.accent },
+  /** secondary choice next to a primary ("그대로 둘게요"): transparent + neutral hairline + ink label. Yellow stays on the one primary CTA (user feedback: yellow outlines read cheap). */ outline: { container: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.lineStrong }, text: colors.ink },
   /** text-only action (skip, previous step) */ ghost: { container: { backgroundColor: 'transparent' }, text: colors.ink },
   destructive: { container: { backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.dangerBase }, text: colors.danger },
 };
@@ -123,6 +123,13 @@ export function Field({ label, hint, hintTone = 'error', ...props }: TextInputPr
       {tone && <Ionicons name={tone.icon} size={20} color={tone.border} accessible={false} style={{ position: 'absolute', right: 14 }} />}
     </View>
     {hint && tone && <Text style={[typeStyle('caption'), { color: tone.text }]}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
+}
+/**
+ * Meaningful emphasis (selected, today, in progress) without a yellow outline: a 3dp accent bar on the left edge.
+ * Put it first inside a card that has the `colors.selected` tint; the card keeps its normal hairline.
+ */
+export function AccentBar({ color = colors.accent }: { color?: string }) {
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderTopRightRadius: 2, borderBottomRightRadius: 2, backgroundColor: color }} />;
 }
 /** Figma feedback_badge: success tint, 1px green border, check icon. Used for "applied" chips in coach / results. */
 export function FeedbackBadge({ children, tone = 'success' }: React.PropsWithChildren<{ tone?: 'success' | 'warning' | 'danger' | 'info' }>) {

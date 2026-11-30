@@ -42,7 +42,7 @@ export const surface = {
   /** screen background */ base: gray[900],
   card: gray[850],
   /** chips, tracks, image placeholders, secondary buttons */ raised: gray[800],
-  /** selected / in-progress card: Yellow 500 at 10% over the card surface (app extension) */ selected: '#423F30',
+  /** selected / in-progress card: Yellow 500 at 6% over the card surface — a whisper of warmth, never a yellow box (app extension) */ selected: '#3A382F',
   accent: yellow[500],
 } as const;
 export const text = {
@@ -56,6 +56,7 @@ export const text = {
 } as const;
 export const border = {
   subtle: gray[750],
+  /** soft white highlight edge for raised surfaces (replaces decorative yellow outlines) */ highlight: 'rgba(255, 255, 255, 0.07)',
   /** inputs */ strong: gray[700],
   accent: yellow[500],
 } as const;
@@ -74,6 +75,7 @@ export const colors = {
   subtle: text.tertiary,
   placeholder: text.placeholder,
   line: border.subtle,
+  hairlight: border.highlight,
   lineStrong: border.strong,
   accent: yellow[500],
   dark: gray[900],
@@ -113,6 +115,7 @@ export const radius = {
 export const elevation = {
   0: {},
   /** cards that float above a photo or gradient */ 1: { boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.28)' },
+  /** hero cards: soft, wide, downward — depth without a coloured edge */ hero: { boxShadow: '0px 10px 28px rgba(0, 0, 0, 0.38)' },
   /** bottom sheets, sticky footers */ 2: { boxShadow: '0px -4px 20px rgba(0, 0, 0, 0.36)' },
   /** dialogs, toasts */ 3: { boxShadow: '0px 12px 32px rgba(0, 0, 0, 0.45)' },
   glow: { boxShadow: '0px 0px 18px rgba(255, 226, 80, 0.45)' },

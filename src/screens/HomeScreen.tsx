@@ -5,12 +5,12 @@
  * state — nothing is invented.
  */
 import React, { useCallback } from 'react';
-import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
-import { Badge, Button, ErrorNotice, Screen, Text, Wordmark, colors, gray, illustrations, metric, radius, type, yellow } from '../components/ui';
+import { Badge, Button, ErrorNotice, Screen, Text, Wordmark, colors, elevation, gray, illustrations, metric, radius, type } from '../components/ui';
 import { AnimatedNumber, FadeIn, PressableScale, ProgressFill, Pulse, ScoreRing } from '../components/motion';
 import { IllustrationStage, Portrait, RadialGlow } from '../components/brand';
 import { useApp } from '../state/AppState';
@@ -65,12 +65,19 @@ export default function HomeScreen() {
 
 // ─── Hero ────────────────────────────────────────────────────────────────────
 
-function HeroShell({ tone, children }: React.PropsWithChildren<{ tone: 'accent' | 'neutral' }>) {
-  // Figma scales only: Yellow 900 → Gray 850 for the active routine, Gray 800 → Gray 850 otherwise.
-  const gradient = tone === 'accent' ? [yellow[900], gray[850], gray[850]] as const : [gray[800], gray[850]] as const;
-  return <View style={[styles.hero, { borderColor: tone === 'accent' ? yellow[800] : colors.line }]}>
-    <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-    <RadialGlow width={260} opacity={tone === 'accent' ? 0.18 : 0.1} style={{ position: 'absolute', top: -90, right: -70 }} />
+/**
+ * Neutral hero surface (user feedback: yellow outline + yellow-tinted gradient read cheap). Depth comes from a
+ * quiet Gray 800 → Gray 900 gradient, a faint white top-left sheen, a 7% white hairline and a soft shadow.
+ * Yellow is left for information only: the progress ring, today's dot and the one primary CTA. `tone` is kept
+ * for call sites but no longer changes colour.
+ */
+function HeroShell({ children }: React.PropsWithChildren<{ tone: 'accent' | 'neutral' }>) {
+  return <View style={[styles.hero, elevation.hero as ViewStyle]}>
+    {/* Background layers clipped to the card (the card itself must not clip, or the shadow would be cut). */}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.dayCard, overflow: 'hidden' }]}>
+      <LinearGradient colors={[gray[800], gray[850], gray[900]]} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <RadialGlow width={280} color="#FFFFFF" opacity={0.05} style={{ position: 'absolute', top: -120, left: -90 }} />
+    </View>
     {children}
   </View>;
 }
@@ -107,7 +114,7 @@ function BeforeHero({ busy, onStart }: { busy: boolean; onStart: () => void }) {
   return <HeroShell tone="neutral">
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
       <HeroText label="오늘의 액션" title={'목표 체형과\n지금의 나를 비교해요'} body="사진 두 장이면 준비가 끝나요." />
-      <IllustrationStage source={illustrations.photoGuide} width={92} height={124} />
+      <IllustrationStage source={illustrations.photoGuide} width={92} height={124} glow={false} />
     </View>
     <View style={styles.flowRow}>{['사진 등록', 'AI 분석', '맞춤 루틴'].map((step, i) => <React.Fragment key={step}>
       {i > 0 && <Ionicons name="chevron-forward" size={14} color={colors.subtle} />}
@@ -127,7 +134,7 @@ function AnalyzingHero({ phase, busy, onStart }: { phase: AnalyzingPhase; busy: 
   return <HeroShell tone="neutral">
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
       <HeroText label={copy.label} title={copy.title} body={copy.body} live={phase === 'running'} />
-      <IllustrationStage source={illustrations.coachThinking} width={96} height={110} />
+      <IllustrationStage source={illustrations.coachThinking} width={96} height={110} glow={false} />
     </View>
     {phase === 'running' && parts && <ProgressFill value={(parts.done / parts.total) * 100} height={6} />}
     <Button title={copy.cta} variant={phase === 'failed' ? 'outline' : 'primary'} busy={busy} onPress={onStart} />
@@ -144,7 +151,7 @@ function AnalyzedHero() {
       {valid ? <ScoreRing score={score} size={88} stroke={7} accessibilityLabel={`목표 체형 유사도 ${Math.round(score)}점, 100점 만점`}>
         <AnimatedNumber value={Math.round(score)} style={[metric.md, { color: colors.ink }]} delay={200} />
         <Text style={[type('caption'), { color: colors.muted }]}>유사도</Text>
-      </ScoreRing> : <IllustrationStage source={illustrations.coachApplied} width={96} height={96} />}
+      </ScoreRing> : <IllustrationStage source={illustrations.coachApplied} width={96} height={96} glow={false} />}
     </View>
     <Button title="결과 보고 루틴 만들기" icon="arrow-forward" onPress={() => nav.navigate('Main', { screen: 'Analysis' })} />
   </HeroShell>;
@@ -182,9 +189,10 @@ function WeekStripView({ strip }: { strip: WeekDot[] }) {
     <Text style={[type('caption', 'medium'), { color: colors.muted }]}>이번 주 {done}/{strip.length}일</Text>
     <View style={{ flexDirection: 'row', gap: 8 }}>{strip.map((dot, i) => <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
       {dot === 'next'
-        ? <Pulse peak={1.08}><View style={[styles.weekDot, { borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.selected }]}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>{i + 1}</Text></View></Pulse>
-        : <View style={[styles.weekDot, dot === 'done' ? { backgroundColor: colors.accent } : { backgroundColor: colors.raised }]}>
-          {dot === 'done' ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{i + 1}</Text>}
+        // Today = the one yellow dot; done = yellow check on the neutral chip; later days = muted number.
+        ? <View style={[styles.weekDot, { backgroundColor: colors.raised }]}><Text style={[type('caption', 'bold'), { color: colors.ink }]}>{i + 1}</Text><Pulse peak={1.3} style={styles.todayDot}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} /></Pulse></View>
+        : <View style={[styles.weekDot, { backgroundColor: colors.raised }]}>
+          {dot === 'done' ? <Ionicons name="checkmark" size={16} color={colors.accent} /> : <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{i + 1}</Text>}
         </View>}
     </View>)}</View>
   </View>;
@@ -196,7 +204,7 @@ function CompletedHero({ busy, onReanalyze }: { busy: boolean; onReanalyze: () =
   return <HeroShell tone="accent">
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
       <HeroText label="4주 완주" title={'4주 루틴을\n모두 마쳤어요'} body={`${shown ? `${shown.completedCount}회 운동 완료. ` : ''}변화된 몸을 다시 찍어 목표와 비교해보세요.`} />
-      <IllustrationStage source={illustrations.workoutComplete} width={104} height={110} />
+      <IllustrationStage source={illustrations.workoutComplete} width={104} height={110} glow={false} />
     </View>
     <Button title="변화된 몸 다시 분석하기" icon="scan-outline" busy={busy} onPress={onReanalyze} />
     <Button variant="outline" title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} />
@@ -293,7 +301,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
   iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  hero: { padding: 20, gap: 16, borderRadius: radius.dayCard, borderWidth: 1, overflow: 'hidden' },
+  hero: { padding: 20, gap: 16, borderRadius: radius.dayCard, borderWidth: 1, borderColor: colors.hairlight, backgroundColor: colors.surface },
+  todayDot: { position: 'absolute', bottom: 3 },
   skeleton: { backgroundColor: colors.raised, borderRadius: radius.xs },
   flowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flowStep: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.chip, backgroundColor: 'rgba(34,34,34,0.6)', borderWidth: 1, borderColor: colors.line },
