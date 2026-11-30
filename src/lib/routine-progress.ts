@@ -23,7 +23,7 @@ export function displayProgress(progress: RoutineProgress): DisplayProgress {
   };
 }
 
-export const ROUTINE_LOADING_STEPS = ['비교 결과 데이터 불러오는 중', '가능한 운동 일수 분석 중', '오늘의 루틴 생성 중', '4주간 핵심 목표 생성 중'] as const;
+export const ROUTINE_LOADING_STEPS = ['분석 결과 확인', '운동 횟수 반영', '맞춤 루틴 구성', '4주 목표 정리'] as const;
 /** The routine job only has PENDING/PROCESSING/DONE: map what exists onto the 4 steps (web beginRoutine). */
 export function routineJobPhase(status: string | undefined): 0 | 1 | 2 | 3 {
   return status === 'DONE' ? 3 : status === 'PROCESSING' ? 2 : status === 'PENDING' ? 1 : 0;

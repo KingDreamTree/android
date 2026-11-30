@@ -1,6 +1,6 @@
 /**
  * 루틴 (Figma 시안 1 "목표 체형 레퍼런스"): week tabs mapped from cycle_no/total_cycles (status only — the data has
- * no per-week plan), "4주간 핵심목표" card, vertical DAY cards (today = yellow border + tinted surface + yellow arrow,
+ * no per-week plan), "4주 핵심 목표" card, vertical DAY cards (today = yellow border + tinted surface + yellow arrow,
  * done = success check), a coach banner and two compact actions. Tapping a DAY opens its detail (시안 2).
  */
 import React from 'react';
@@ -30,11 +30,11 @@ export default function RoutineScreen() {
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
     <Header title="나의 루틴" />
     <ErrorNotice message={app.error} retry={() => void app.refresh()} />
-    {!routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="운동 루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
+    {!routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
       <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} currentWeek={Math.min(routine.total_cycles, Math.max(1, routine.progress.cycle_no))} /></FadeIn>
       {/* Compact goal card (AG9): one-line headline, one-line body; focus areas live under 더보기 so DAY 1–3 fit the first S23 screen. */}
       <FadeIn index={1}><Card style={{ gap: 8, paddingVertical: 16 }}>
-        <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주간 핵심목표</Text>
+        <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주 핵심 목표</Text>
         <Text numberOfLines={moreGoal ? undefined : 1} style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
         {routine.strategy?.body ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreGoal }} accessibilityLabel={moreGoal ? '핵심목표 접기' : '핵심목표 더보기'} onPress={() => setMoreGoal(v => !v)} style={{ gap: 2 }}>
           <Text numberOfLines={moreGoal ? undefined : 1} style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(routine.strategy.body, known)}</Text>
@@ -56,7 +56,6 @@ export default function RoutineScreen() {
         {routine.days.map((day, i) => <FadeIn key={day.day_order} index={i + 2}>
           <DayCard day={day} state={dayState(day.day_order, routine.progress)} onPress={() => nav.navigate('RoutineDay', { dayOrder: day.day_order })} />
         </FadeIn>)}
-        <Text style={[type('caption'), { color: colors.muted }]}>주 {routine.exercise_days_per_week}회를 모두 마치면 한 주가 끝나요. 요일은 상관없어요.</Text>
       </View>
       {(routine.notices?.length ? routine.notices : routine.notice ? [{ title: '운동 안내', body: routine.notice }] : []).map((notice, i) => <Card key={i} style={{ gap: 8 }}><Text style={[type('body1', 'bold'), { color: colors.ink }]}>{notice.title}</Text><Body muted style={type('body2')}>{notice.body}</Body></Card>)}
       <PressableScale scaleTo={0.985} accessibilityRole="button" accessibilityLabel="코치에게 루틴 조정 요청" onPress={() => nav.navigate('Coach')} style={styles.coachBanner}>
@@ -65,10 +64,9 @@ export default function RoutineScreen() {
         <Ionicons name="chevron-forward" size={18} color={colors.muted} />
       </PressableScale>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <CompactAction icon="git-branch-outline" title="변경 이력" onPress={() => nav.navigate('History')} />
+        <CompactAction icon="git-branch-outline" title="운동 기록" onPress={() => nav.navigate('History')} />
         <CompactAction icon="calendar-number-outline" title="운동 횟수 다시 설정" onPress={() => nav.navigate('RoutineSetup')} />
       </View>
-      <Text style={[type('caption'), { color: colors.subtle }]}>{routine.disclaimer}</Text>
     </>}
   </Screen>;
 }
