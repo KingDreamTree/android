@@ -80,7 +80,7 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
     {(showMask || showBox) && <Svg pointerEvents="none" viewBox={layout.viewBox} preserveAspectRatio={layout.preserveAspectRatio} style={{ position: 'absolute', width: '100%', height: '100%' }}>
       {showMask ? <Path d={mask!.path} fill={color} fillOpacity={MASK_OPACITY} /> : <Rect x={entry!.bbox.x} y={entry!.bbox.y} width={entry!.bbox.w} height={entry!.bbox.h} fill="transparent" stroke={color} strokeWidth={3} strokeDasharray="8 4" vectorEffect="non-scaling-stroke" />}
     </Svg>}
-  </View>{photoFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{showBox && <Text style={{ color: colors.muted, fontSize: 11 }}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
+  </View>{photoFailed && <Text style={[type('caption'), { color: colors.muted }]}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{showBox && <Text style={[type('caption'), { color: colors.muted }]}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
 }
 
 /** Status-color dot for a part chip (Figma semantic base colors; neutral = Gray 500). */
@@ -141,7 +141,7 @@ export default function AnalysisScreen() {
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         {hasScore(result.overall?.similarity_score) && <ScoreRing score={result.overall!.similarity_score!} size={116} stroke={9} accessibilityLabel={`체형 유사도 ${Math.round(result.overall!.similarity_score!)}점, 100점 만점, 비교 가능한 부위 기준`}>
           <AnimatedNumber value={Math.round(result.overall!.similarity_score!)} style={[metric.lg, { color: colors.ink }]} delay={200} />
-          <Text style={[type('caption'), { color: colors.muted, fontSize: 11, lineHeight: 14 }]}>/ 100 유사도</Text>
+          <Text style={[type('caption'), { color: colors.muted }]}>/ 100 유사도</Text>
         </ScoreRing>}
         <View style={{ flex: 1, gap: 6 }}><Badge>한 줄 요약</Badge><Body>{oneLine}</Body></View>
       </Card>

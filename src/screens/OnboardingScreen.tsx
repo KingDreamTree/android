@@ -7,7 +7,7 @@
  * shown. Reduced motion: no parallax, float or rise — text fades only.
  */
 import React from 'react';
-import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import PagerView from 'react-native-pager-view';
 import Animated, { interpolateColor, useAnimatedStyle, useEvent, useHandler, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -128,9 +128,11 @@ function SlideView({ slide, index, progress, width, shown, reduced }: { slide: S
     // enter values are stable shared values
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, reduced]);
-  const artH = Math.min(300, Math.round(width * 0.78));
+  // The art fits whatever height is left after the text (large fonts / short screens shrink it, never overlap it).
+  const [artArea, setArtArea] = React.useState(0);
+  const artH = Math.max(120, Math.min(300, Math.round(width * 0.78), artArea ? artArea - 16 : 300));
   return <View style={{ flex: 1, paddingHorizontal: 24 }}>
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+    <View onLayout={e => setArtArea(Math.round(e.nativeEvent.layout.height))} style={{ flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <Animated.View style={art}>{slide.portrait
         ? <Portrait source={slide.image} size={Math.round(artH * 0.86)} overscan={1.04} offsetX={0.06} />
         : <IllustrationStage source={slide.image} width={Math.round(artH * 0.92)} height={artH} float={!reduced} />}</Animated.View>
@@ -138,11 +140,12 @@ function SlideView({ slide, index, progress, width, shown, reduced }: { slide: S
         {slide.chips.map(chip => <View key={chip.text} style={{ position: 'absolute', top: `${chip.y * 100}%`, [chip.side]: `${chip.inset * 100}%` }}><ChipView chip={chip} /></View>)}
       </Animated.View>
     </View>
-    <View style={{ gap: 12, paddingBottom: 8, minHeight: 190 }}>
+    {/* Text scrolls inside the page if it outgrows ~half of it (200% font scale), so it never runs under the footer. */}
+    <ScrollView style={{ flexGrow: 0, maxHeight: '58%' }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
       <Rise value={enter[0]} reduced={reduced}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>{`0${index + 1} · ${slide.step}`}</Text></Rise>
       <Rise value={enter[1]} reduced={reduced}><Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>{slide.title[0]}<Text style={[type('heading1', 'bold'), { color: colors.accent }]}>{slide.title[1]}</Text>{slide.title[2]}</Text></Rise>
       <Rise value={enter[2]} reduced={reduced}><Body muted>{slide.body}</Body></Rise>
-    </View>
+    </ScrollView>
   </View>;
 }
 

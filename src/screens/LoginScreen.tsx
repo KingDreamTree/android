@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorNotice, Text, Wordmark, colors, illustrations, radius, type } from '../components/ui';
 import { IllustrationStage, KakaoButton, TextureBackground } from '../components/brand';
@@ -18,7 +18,8 @@ export default function LoginScreen() {
   return <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <TextureBackground />
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1 }}>
-      <View style={styles.body}>
+      {/* Scrolls when large fonts or a short screen need more room than the window (never overlaps the footer). */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <FadeIn><Wordmark /></FadeIn>
         <FadeIn index={1} style={{ gap: 12, paddingTop: 20 }}>
           <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>내가 원하는 체형,{'\n'}나에게 맞는 <Text style={[type('heading1', 'bold'), { color: colors.accent }]}>루틴.</Text></Text>
@@ -33,7 +34,7 @@ export default function LoginScreen() {
             <Text style={[type('body2', 'medium'), { color: colors.ink }]}>{label}</Text>
           </View>)}
         </FadeIn>
-      </View>
+      </ScrollView>
       <View style={styles.footer}>
         {notice && !task.error && <View accessibilityRole="alert" style={styles.notice}><Text style={[type('body2'), { color: colors.success }]}>{notice}</Text></View>}
         <ErrorNotice message={task.error ?? error} />
@@ -44,7 +45,7 @@ export default function LoginScreen() {
   </View>;
 }
 const styles = StyleSheet.create({
-  body: { flex: 1, paddingHorizontal: 20, paddingTop: 12 },
+  body: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12 },
   steps: { flexDirection: 'row', paddingTop: 16, paddingBottom: 8, borderTopWidth: 1, borderTopColor: colors.line },
   footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 12 },
   notice: { padding: 16, borderRadius: radius.card, backgroundColor: colors.successSurface, borderWidth: 1, borderColor: colors.successBase },

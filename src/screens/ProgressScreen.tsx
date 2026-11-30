@@ -2,8 +2,9 @@ import React, { useCallback } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Body, Button, Card, Empty, ErrorNotice, FeedbackBadge, Header, Row, Screen, Title, colors, metric, s, Text } from '../components/ui';
+import { Body, Button, Card, Empty, ErrorNotice, FeedbackBadge, Header, Row, Screen, Title, colors, metric, numeric, s, Text, type } from '../components/ui';
 import { AnimatedNumber } from '../components/motion';
+import { PressableScale } from '../components/motion';
 import { deltaTone } from '../lib/progress-chart';
 import ProgressChart from '../components/ProgressChart';
 import ProgressPhoto from '../components/ProgressPhoto';
@@ -38,9 +39,9 @@ export default function ProgressScreen() {
         <Body muted style={{ fontSize: 12 }}>비교 가능한 부위 기준이에요. 촬영 자세·조명·옷차림에 따라 점수가 달라질 수 있어요.</Body>
       </Card>
       <Text accessibilityRole="header" style={s.subtitle}>월별 분석 기록</Text>
-      {[...sorted].reverse().map(record => <Pressable key={record.record_id} accessibilityRole="button" accessibilityLabel={`${progressDate(record.measured_at)} 분석 결과, ${record.similarity_score == null ? '점수 없음' : `${record.similarity_score}점`}`} onPress={() => nav.navigate('ProgressDetail', { recordId: record.record_id })} style={({ pressed }) => [s.card, { opacity: pressed ? .7 : 1 }]}>
-        <Row><ProgressPhoto photo={record.user_photo} title={`${progressDate(record.measured_at)} 사진`} compact /><View style={{ flex: 1, gap: 6 }}><Body style={{ fontWeight: '600' }}>{progressDate(record.measured_at)}</Body><Body muted style={{ fontSize: 12 }}>분석 결과 보기</Body></View><Text style={{ color: colors.accent, fontSize: 22, fontWeight: '600' }}>{record.similarity_score == null ? '—' : `${Math.round(record.similarity_score)}점`}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
-      </Pressable>)}
+      {[...sorted].reverse().map(record => <PressableScale key={record.record_id} accessibilityRole="button" accessibilityLabel={`${progressDate(record.measured_at)} 분석 결과, ${record.similarity_score == null ? '점수 없음' : `${record.similarity_score}점`}`} onPress={() => nav.navigate('ProgressDetail', { recordId: record.record_id })} scaleTo={0.985} style={s.card}>
+        <Row><ProgressPhoto photo={record.user_photo} title={`${progressDate(record.measured_at)} 사진`} compact /><View style={{ flex: 1, gap: 6 }}><Text style={[type('body1', 'medium'), { color: colors.ink }]}>{progressDate(record.measured_at)}</Text><Body muted style={{ fontSize: 12 }}>분석 결과 보기</Body></View><Text style={[type('heading2', 'bold'), numeric, { color: colors.accent }]}>{record.similarity_score == null ? '—' : `${Math.round(record.similarity_score)}점`}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
+      </PressableScale>)}
     </>}
     {nav.getState().routeNames.includes('History') && <Button secondary title="운동·루틴 변경 내역 보기" onPress={() => nav.navigate('History')} />}
   </Screen>;

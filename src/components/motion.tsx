@@ -6,7 +6,7 @@
  * - reduced motion: no translation, scale or loops; content still appears with a short fade
  */
 import React from 'react';
-import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import Animated, {
   cancelAnimation, FadeIn as ReFadeIn, FadeInDown, FadeOut, ReduceMotion, useAnimatedProps, useAnimatedStyle,
@@ -122,6 +122,10 @@ function Digit({ digit, style, lineHeight, delay }: { digit: number; style: Styl
   </View>;
 }
 
+/** System font scale applied to big numbers: follows the setting, capped at 1.6× so a score still fits its ring. */
+export function fontScaleFactor(fontScale: number | undefined): number {
+  return Math.min(1.6, Math.max(1, Number.isFinite(fontScale) ? fontScale! : 1));
+}
 const group = (text: string) => text.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** "87" → "87", 1234.5 (1 decimal) → "1,234.5". */
 export function formatNumber(value: number, decimals = 0) {
@@ -138,19 +142,26 @@ export function AnimatedNumber({ value, decimals = 0, prefix = '', suffix = '', 
   const reduced = useReducedMotion();
   const label = formatNumber(value, decimals);
   const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle;
-  const lineHeight = flat.lineHeight ?? Math.round((flat.fontSize ?? 16) * 1.2);
+  // The user's font size setting applies to the number too (Codex R6). Every Text here opts out of automatic
+  // scaling and gets the same explicit scale instead, so the rolling digits, the clipping row height, the suffix
+  // and the reduced-motion plain text all end up the same size.
+  const scale = fontScaleFactor(useWindowDimensions().fontScale);
+  const fontSize = Math.round((flat.fontSize ?? 16) * scale);
+  const lineHeight = Math.round((flat.lineHeight ?? (flat.fontSize ?? 16) * 1.2) * scale);
+  const suffixFlat = (StyleSheet.flatten(suffixStyle) ?? {}) as TextStyle;
+  const suffixScaled = [suffixStyle, suffixFlat.fontSize ? { fontSize: Math.round(suffixFlat.fontSize * scale) } : null];
   // Pretendard family from fontWeight when the style does not name one (motion.tsx cannot import ui.tsx's Text).
-  const textStyle = [numeric, style, flat.fontFamily ? null : fontFor(flat.fontWeight), { lineHeight }];
+  const textStyle = [numeric, style, flat.fontFamily ? null : fontFor(flat.fontWeight), { fontSize, lineHeight }];
   const a11y = accessibilityLabel ?? `${prefix}${label}${suffix}`;
   // Remount digit columns (and roll again from 0) only when the number of characters changes.
   const chars = label.split('');
-  if (reduced) return <Text accessibilityLabel={a11y} style={textStyle}>{prefix}{label}{suffix ? <Text style={suffixStyle}>{suffix}</Text> : null}</Text>;
+  if (reduced) return <Text allowFontScaling={false} accessibilityLabel={a11y} style={textStyle}>{prefix}{label}{suffix ? <Text allowFontScaling={false} style={suffixScaled}>{suffix}</Text> : null}</Text>;
   return <View accessible accessibilityRole="text" accessibilityLabel={a11y} style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-    {prefix ? <Text style={textStyle}>{prefix}</Text> : null}
+    {prefix ? <Text allowFontScaling={false} style={textStyle}>{prefix}</Text> : null}
     {chars.map((char, i) => /\d/.test(char)
       ? <Digit key={`${chars.length}-${i}`} digit={Number(char)} style={textStyle} lineHeight={lineHeight} delay={delay + i * 40} />
-      : <Text key={`${chars.length}-${i}`} style={textStyle}>{char}</Text>)}
-    {suffix ? <Text style={[textStyle, suffixStyle]}>{suffix}</Text> : null}
+      : <Text allowFontScaling={false} key={`${chars.length}-${i}`} style={textStyle}>{char}</Text>)}
+    {suffix ? <Text allowFontScaling={false} style={[textStyle, suffixScaled]}>{suffix}</Text> : null}
   </View>;
 }
 

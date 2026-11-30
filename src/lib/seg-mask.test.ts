@@ -114,3 +114,12 @@ test('mask path cache: same map/label/bbox reuses the path, a new map does not',
   const fresh = { width: 3, height: 2, data: new Uint8Array([0, 7, 0, 0, 7, 7]) };
   assert.equal(maskPathCached(fresh, 7, bbox), maskPath(fresh, 7, bbox));
 });
+
+import { MASK_PATHS_PER_MAP, clearLabelMapCache, maskPathCacheSize } from './seg-mask.ts';
+test('mask path cache is bounded (LRU) and cleared with the map cache (Codex R9)', () => {
+  const map = { width: 4, height: 4, data: new Uint8Array(16).fill(1) };
+  for (let i = 0; i < MASK_PATHS_PER_MAP + 10; i++) maskPathCached(map, 1, { x: 0, y: 0, w: 1 + (i % 4), h: 1 + Math.floor(i / 4) });
+  assert.equal(maskPathCacheSize(map), MASK_PATHS_PER_MAP);
+  clearLabelMapCache();
+  assert.equal(maskPathCacheSize(map), 0);
+});

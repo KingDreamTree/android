@@ -89,9 +89,12 @@ function Navigation() {
     hidden.current = true;
     void SplashScreen.hideAsync().catch(() => undefined);
   }, []);
-  React.useEffect(() => { const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS); return () => clearTimeout(timer); }, [hideSplash]);
+  // Failsafe (Codex R10): after 3s stop waiting for local reads too — render with the system font / default
+  // (returning-user) onboarding flag rather than an empty background under a hidden splash.
+  const [bootExpired, setBootExpired] = React.useState(false);
+  React.useEffect(() => { const timer = setTimeout(() => { setBootExpired(true); hideSplash(); }, SPLASH_FAILSAFE_MS); return () => clearTimeout(timer); }, [hideSplash]);
   // Local reads first (fast): the native splash stays up meanwhile.
-  if ((!fontsLoaded && !fontError) || !onboarding.loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  if (((!fontsLoaded && !fontError) || !onboarding.loaded) && !bootExpired) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const contentReady = app.ready && introPlayed;
   return <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <StatusBar style="light" />

@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
   bubble: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20 },
   coach: { flexShrink: 1, backgroundColor: colors.raised, borderTopLeftRadius: 6 },
   user: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: colors.accent, borderBottomRightRadius: 6 },
-  quick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  quick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   change: { gap: 6, padding: 16, borderRadius: radius.card, backgroundColor: colors.raised },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 16, paddingRight: 6, paddingVertical: 6, borderRadius: radius.chip, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
-  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });
