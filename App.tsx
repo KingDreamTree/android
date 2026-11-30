@@ -1,7 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { spring } from './src/theme/motion';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -42,10 +43,22 @@ const SPLASH_FAILSAFE_MS = 3000;
 
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<MainTabParams>();
-const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { Home: 'home-outline', Analysis: 'scan-outline', Routine: 'barbell-outline', Profile: 'person-outline' };
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+/** [inactive outline, active filled] */
+const icons: Record<string, [IconName, IconName]> = { Home: ['home-outline', 'home'], Analysis: ['scan-outline', 'scan'], Routine: ['barbell-outline', 'barbell'], Profile: ['person-outline', 'person'] };
+/** Active tab: filled icon with a yellow indicator that springs in above it; inactive: outline in Gray 400. */
+function TabIcon({ name, focused, color, size }: { name: string; focused: boolean; color: string; size: number }) {
+  const on = useSharedValue(focused ? 1 : 0);
+  React.useEffect(() => { on.value = withSpring(focused ? 1 : 0, spring.snappy); }, [focused, on]);
+  const bar = useAnimatedStyle(() => ({ opacity: on.value, transform: [{ scaleX: 0.3 + 0.7 * on.value }] }));
+  return <View style={{ alignItems: 'center' }}>
+    <Animated.View style={[{ position: 'absolute', top: -9, width: 20, height: 3, borderRadius: 2, backgroundColor: colors.accent }, bar]} />
+    <Ionicons name={icons[name][focused ? 1 : 0]} color={color} size={size} />
+  </View>;
+}
 function Tabs() {
   const insets = useSafeAreaInsets();
-  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, animation: 'fade', tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...type('caption', 'medium'), lineHeight: undefined }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
+  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, animation: 'fade', tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...type('caption', 'medium'), lineHeight: undefined }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size, focused }) => <TabIcon name={route.name} focused={focused} color={color} size={size} /> })}>
     <Tab.Screen name="Home" component={HomeScreen} options={{ title: '홈' }} /><Tab.Screen name="Analysis" component={AnalysisScreen} options={{ title: '분석' }} /><Tab.Screen name="Routine" component={RoutineScreen} options={{ title: '루틴' }} /><Tab.Screen name="Profile" component={ProfileScreen} options={{ title: '마이' }} />
   </Tab.Navigator>;
 }

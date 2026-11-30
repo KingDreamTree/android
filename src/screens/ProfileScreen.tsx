@@ -3,7 +3,9 @@ import { Alert, Linking, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, radius, s, Text } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, metric, radius, s, Text, type } from '../components/ui';
+import { AnimatedNumber } from '../components/motion';
+import { NavigationRow } from '../components/patterns';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';
@@ -33,10 +35,21 @@ export default function ProfileScreen() {
   const contact = () => void supportTask.run(async () => { await Linking.openURL(SUPPORT_URL).catch(() => { throw new Error('문의 페이지를 열지 못했어요. 브라우저에서 ' + SUPPORT_URL + ' 로 접속해주세요.'); }); });
   const shown = app.routine ? displayProgress(app.routine.progress) : null;
   const busy = logoutTask.busy || deleteTask.busy;
-  const row = (title: string, icon: React.ComponentProps<typeof Ionicons>['name'], action: () => void) => <Pressable key={title} accessibilityRole="button" onPress={action} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: 1, borderBottomColor: colors.line }}><Ionicons name={icon} size={20} color={colors.ink} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15 }}>{title}</Text><Ionicons name="chevron-forward" size={16} color={colors.muted} /></Pressable>;
+  const row = (title: string, icon: React.ComponentProps<typeof Ionicons>['name'], action: () => void) => <NavigationRow key={title} icon={icon} title={title} onPress={action} />;
   return <Screen><Header title="마이페이지" />
     <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[s.subtitle, { fontSize: 23 }]}>카카오 회원</Text><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
-    <Card><Row>{[[String(shown?.completedCount ?? 0), '완료한 운동'], [app.routine ? `${app.routine.exercise_days_per_week}일` : '—', '주간 운동'], [shown ? `${shown.percent}%` : '—', '루틴 진행률']].map(([value, title]) => <View key={title} style={{ flex: 1, gap: 7, alignItems: 'center' }}><Text style={{ color: colors.accent, fontSize: 26, fontWeight: '600' }}>{value}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text></View>)}</Row></Card>
+    <Card style={{ flexDirection: 'row', paddingVertical: 18, paddingHorizontal: 8 }}>{([
+      { icon: 'checkmark-done-outline', value: shown?.completedCount ?? null, suffix: '회', title: '완료한 운동' },
+      { icon: 'calendar-outline', value: app.routine?.exercise_days_per_week ?? null, suffix: '일', title: '주간 운동' },
+      { icon: 'pie-chart-outline', value: shown?.percent ?? null, suffix: '%', title: '루틴 진행률' },
+    ] as const).map((stat, i) => <View key={stat.title} style={{ flex: 1, flexDirection: 'row' }}>
+      {i > 0 && <View style={{ width: 1, marginVertical: 6, backgroundColor: colors.line }} />}
+      <View accessible accessibilityLabel={`${stat.title} ${stat.value == null ? '없음' : `${stat.value}${stat.suffix}`}`} style={{ flex: 1, gap: 6, alignItems: 'center' }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={stat.icon} size={16} color={colors.accent} /></View>
+        {stat.value == null ? <Text style={[metric.md, { color: colors.muted }]}>—</Text> : <AnimatedNumber value={stat.value} suffix={stat.suffix} style={[metric.md, { color: colors.ink }]} suffixStyle={{ fontSize: 13, color: colors.muted }} />}
+        <Text style={[type('caption'), { color: colors.muted }]}>{stat.title}</Text>
+      </View>
+    </View>)}</Card>
     <Label>나의 활동</Label>
     {row('운동·변경 기록', 'calendar-outline', () => nav.navigate('Progress'))}
     {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
