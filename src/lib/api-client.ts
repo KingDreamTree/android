@@ -1,5 +1,5 @@
 import { poll } from './async.ts';
-import { ApiError, NetworkError, StorageError, networkMessage, toApiError } from './api-error.ts';
+import { ApiError, NetworkError, StorageError, networkMessage, toApiError, isConnectionFailure } from './api-error.ts';
 import { createAuth, type AuthTokens, type SecretStore } from './auth-client.ts';
 import type { ActiveSession, AnalysisResult, AnalysisProgress, User, Session, Job,
   InbodyDetail, RoutineDetail, TodayRoutine, CoachChatMessage, CoachChatResponse,
@@ -44,7 +44,7 @@ function logApiError(method: string, path: string, error: unknown) {
   console.warn('[api]', method, path, e?.name, e?.message);
 }
 /**
- * Only a rejected fetch() (RN: TypeError 'Network request failed') is a network error. Any other JS exception
+ * Only a rejected fetch() (RN: TypeError 'Network request failed'; expo/fetch: Error 'fetch failed: ...') is a network error. Any other JS exception
  * (building the request, reading the body...) keeps its own message so the real cause stays visible.
  */
 function unexpectedError(error: unknown): Error {
@@ -68,7 +68,7 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
       catch (error) {
         logApiError(init.method || 'GET', path, error);
         if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
-        throw error instanceof TypeError ? new NetworkError(networkMessage) : unexpectedError(error);
+        throw isConnectionFailure(error) ? new NetworkError(networkMessage) : unexpectedError(error);
       }
       // 401 on a protected API: refresh once (shared with concurrent requests) and retry the original request once.
       if (response.status === 401 && token && attempt === 0) { token = await auth.renew(token); continue; }
@@ -171,7 +171,7 @@ const api = {
         catch (error) {
           logApiError('POST', 'POD /upload', error);
           if (signal.aborted) throw new Error('작업이 취소됐어요.');
-          throw error instanceof TypeError ? new NetworkError(networkMessage) : unexpectedError(error);
+          throw isConnectionFailure(error) ? new NetworkError(networkMessage) : unexpectedError(error);
         }
         const data = await response.json().catch(() => ({}));
         if (response.ok || (response.status === 409 && data.error?.code === 'ANALYSIS_IN_PROGRESS')) return data as PodUploadResponse;
