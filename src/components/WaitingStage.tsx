@@ -16,9 +16,10 @@ export function WaitingStage({ steps, current, accessibilityLabel }: { steps: re
   const reduced = useReducedMotion();
   const [tick, setTick] = React.useState(0);
   React.useEffect(() => { const timer = setInterval(() => setTick(t => t + 1), TIP_INTERVAL_MS); return () => clearInterval(timer); }, []);
-  return <View style={{ gap: 20 }}>
-    <View style={{ alignItems: 'center', paddingTop: 4 }}><IllustrationStage source={illustrations.onboardingHero} width={210} height={156} float={!reduced} /></View>
-    <View style={{ padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}>
+  // Compact (F-06): the tip card must stay readable above the footer on a 360×780dp screen.
+  return <View style={{ gap: 14 }}>
+    <View style={{ alignItems: 'center' }}><IllustrationStage source={illustrations.onboardingHero} width={168} height={124} float={!reduced} /></View>
+    <View style={{ padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}>
       <ProcessSteps steps={steps} current={current} accessibilityLabel={accessibilityLabel} />
     </View>
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: radius.card, backgroundColor: colors.infoSurface, minHeight: 64 }}>

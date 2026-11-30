@@ -90,8 +90,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     const listener = AppState.addEventListener('change', state => { if (state === 'active') onEnter(); });
     return () => listener.remove();
   }, [route.params?.force]);
-  return <Screen footer={<Button variant="secondary" title="홈에서 기다리기" onPress={() => navigation.popToTop()} />}>
-    <Header title="분석 중" back={() => navigation.goBack()} />
+  return <Screen footer={<Button variant="secondary" title="홈에서 기다리기" onPress={() => navigation.popToTop()} />} header={<Header title="분석 중" back={() => navigation.goBack()} />}>
     <View style={{ gap: 8 }}>
       <Text style={[type('caption', 'bold'), { color: colors.accent }]}>나만의 방향을 찾는 중</Text>
       <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>변화의 출발점을{'\n'}살펴보고 있어요</Text>

@@ -28,8 +28,8 @@ export default function RoutineSetupScreen() {
     // Show the whole new routine (strategy, notices, all Days) first, like the web custom-routine screen.
     if (!signal.aborted) nav.navigate('Main', { screen: 'Routine' });
   });
-  if (task.busy) return <Screen>
-    <Header title="맞춤 루틴 생성" />
+  // Same exits as the analysis wait (F-07): back, or wait on home — the server keeps generating either way.
+  if (task.busy) return <Screen header={<Header title="맞춤 루틴 생성" back={() => nav.goBack()} />} footer={<Button variant="secondary" title="홈에서 기다리기" onPress={() => nav.navigate('Main', { screen: 'Home' })} />}>
     <View style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>맞춤 루틴을{'\n'}만들고 있어요</Text>
       <Text style={[type('body2'), { color: colors.muted }]}>화면을 닫아도 서버에서 계속 만들어져요.</Text>
