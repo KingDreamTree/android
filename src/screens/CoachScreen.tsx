@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
@@ -96,6 +96,15 @@ export default function CoachScreen() {
   });
   const newConversation = () => dialog.alert('현재 루틴으로 새 대화를 시작할까요?', pending ? '적용 요청은 서버에서 계속 처리될 수 있어요. 먼저 현재 루틴과 변경 이력을 확인해주세요.' : '이전 대화를 정리하고 현재 루틴을 기준으로 다시 상담해요.', [{ text: '돌아가기', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
   const limitReached = Boolean(history && history.turn >= history.max_turns);
+  // F-05: when the summary appears, show it from its top (the coach portrait) instead of scrolling to the very end,
+  // which cut the portrait under the fixed header on 360×780dp.
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView> | null>(null); const summaryY = React.useRef<number | null>(null);
+  const reducedMotion = useReducedMotion();
+  React.useEffect(() => {
+    if (!finalized) return;
+    const id = setTimeout(() => { if (summaryY.current != null) scroll.current?.scrollTo({ y: Math.max(0, summaryY.current - 8), animated: !reducedMotion }); }, 350);
+    return () => clearTimeout(id);
+  }, [finalized, reducedMotion]);
   const canType = ready && !pending && Boolean(app.routine) && !finalized && !limitReached;
   if (outcome) return <Screen footer={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보러 가기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />}>
     <Header title="나의 코치" back={() => nav.goBack()} />
@@ -105,13 +114,13 @@ export default function CoachScreen() {
       <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>{outcome === 'applied' ? '바뀐 내용은 루틴과 변경 이력에서 확인할 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}</Text>
     </FadeIn>
   </Screen>;
-  return <Screen followContent footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined} header={<Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{history.turn} / {history.max_turns}</Badge> : undefined} />}>
+  return <Screen scrollRef={scroll} followContent={!finalized} footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined} header={<Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{`대화 ${history.turn}/${history.max_turns}`}</Badge> : undefined} />}>
     {!app.routine ? <Empty title="루틴을 만든 후 이야기해요" text="운동 루틴이 준비되면 피로도와 어려운 동작을 함께 조정할 수 있어요." action={<Button title="루틴 만들기" onPress={() => { if (app.analysis) nav.navigate('RoutineSetup'); else nav.navigate('Main', { screen: 'Home' }); }} />} /> : <>
       {app.config?.local_demo && <Badge>샘플 코치 · 실제 AI 상담은 연결 전입니다</Badge>}
       {!messages.length && !sending && <FadeIn style={{ gap: 14 }}>
         <CoachBubble text={'안녕하세요! 오늘 운동은 어떠셨나요?\n강도, 불편한 동작, 바꾸고 싶은 점을 알려주시면 다음 운동을 함께 조정해볼게요.'} />
         <View style={{ gap: 8, paddingLeft: 48 }}>{QUICK_QUESTIONS.map(value => <PressableScale key={value} haptic="selection" accessibilityRole="button" accessibilityLabel={`빠른 질문: ${value}`} disabled={task.busy || !ready || Boolean(pending)} onPress={() => send(value)} style={styles.quick}>
-          <Text style={[type('body2', 'medium'), { color: colors.ink }]}>{value}</Text><Ionicons name="arrow-up-circle" size={18} color={colors.accent} />
+          <Text style={[type('body2', 'medium'), { color: colors.ink }]}>{value}</Text><Ionicons name="arrow-up-circle-outline" size={18} color={colors.muted} />
         </PressableScale>)}</View>
       </FadeIn>}
       {messages.map((m, i) => m.role === 'user' ? <UserBubble key={i} text={m.text} /> : <CoachBubble key={i} text={m.text} />)}
@@ -120,9 +129,9 @@ export default function CoachScreen() {
       <ErrorNotice message={task.error} />
       {pending && <Card style={{ gap: 12 }}><Body>전송한 변경의 적용 결과를 확인하고 있어요.</Body>{canResend ? <Button title="다시 적용" busy={task.busy} onPress={resend} /> : <Button variant="secondary" title="적용 결과 확인" busy={task.busy} onPress={() => void task.run(() => checkPending(pending))} />}<Button variant="ghost" title="현재 루틴 보기" onPress={() => nav.navigate('Main', { screen: 'Routine' })} /></Card>}
       {/* 24dp + hairline between the chat and the summary (시안 5 is its own section). */}
-      {finalized && <View style={{ gap: 16, marginTop: 2, paddingTop: 24, borderTopWidth: 1, borderTopColor: colors.line }}>
+      {finalized && <View onLayout={e => { summaryY.current = e.nativeEvent.layout.y; }} style={{ gap: 12, marginTop: 2, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line }}>
         <FadeIn style={{ alignItems: 'center', gap: 12 }}>
-          <Portrait source={illustrations.coachReflection} size={128} />
+          <Portrait source={illustrations.coachReflection} size={104} />
           <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink, textAlign: 'center' }]}>좋아요! 정리해드릴게요.</Text>
           {finalized.summary ? <Text style={[type('body2'), { color: colors.muted, textAlign: 'center' }]}>{finalized.summary}</Text> : null}
         </FadeIn>

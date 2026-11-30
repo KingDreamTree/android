@@ -85,6 +85,8 @@ function Navigation() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const [introPlayed, setIntroPlayed] = React.useState(false);
   const [introGone, setIntroGone] = React.useState(false);
+  // "온보딩 다시 보기" (rehearsal) replays the full brand intro, as on a first launch.
+  React.useEffect(() => { if (onboarding.replay > 0) { setIntroPlayed(false); setIntroGone(false); } }, [onboarding.replay]);
   const hidden = React.useRef(false);
   const hideSplash = React.useCallback(() => {
     if (hidden.current) return;
@@ -104,7 +106,7 @@ function Navigation() {
       ? <Animated.View key="onboarding" entering={FadeIn.duration(240)} style={{ flex: 1 }}><OnboardingScreen /></Animated.View>
       : <Animated.View key="app" entering={FadeIn.duration(240)} style={{ flex: 1 }}><MainNavigation /></Animated.View>)}
     <DialogHost />
-    {!introGone && <BrandIntro mode={onboarding.seenAtLaunch ? 'short' : 'full'} leaving={contentReady} onLayout={hideSplash} onFinished={() => setIntroPlayed(true)} onHidden={() => setIntroGone(true)} />}
+    {!introGone && <BrandIntro key={onboarding.replay} mode={onboarding.seenAtLaunch ? 'short' : 'full'} leaving={contentReady} onLayout={hideSplash} onFinished={() => setIntroPlayed(true)} onHidden={() => setIntroGone(true)} />}
   </View>;
 }
 function MainNavigation() {

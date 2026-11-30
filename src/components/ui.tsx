@@ -24,7 +24,8 @@ export function Text(props: TextProps) {
   const family = flat?.fontFamily;
   const weight = flat?.fontWeight;
   const remap = !family || (family.startsWith('Pretendard') && weight != null && weight !== 'normal');
-  return <RNText {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
+  // Android: balanced line breaking avoids a lone 1–2 character last line ("다.", "요.") in Korean paragraphs (F-22).
+  return <RNText textBreakStrategy="balanced" {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
 }
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
 /** In-flow offline notice (top of every Screen). Screen-level "server unreachable" cards hide meanwhile. */
@@ -38,8 +39,8 @@ export function OfflineNotice() {
 }
 /** Auto-follow distance for chat-like screens (dp from the bottom). */
 export const FOLLOW_SLACK = 80;
-export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
-  const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
+export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false, scrollRef }: React.PropsWithChildren<{ /** lets a screen scroll to a section (e.g. the coach summary) */ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
+  const insets = useSafeAreaInsets(); const ownScroll = React.useRef<React.ComponentRef<typeof ScrollView> | null>(null); const scroll = scrollRef ?? ownScroll;
   // followContent: only follow new content while the reader is already near the end (within FOLLOW_SLACK dp);
   // someone scrolled up to reread is never yanked down. A ref, not state: no re-render per scroll event.
   const nearEnd = React.useRef(true);
@@ -49,7 +50,7 @@ export function Screen({ children, header, footer, dark = false, refreshing, onR
       {/* Offline notice sits in the layout flow above the header: it pushes content down, never covers the back button. */}
       <OfflineNotice />
       {header && <View style={s.fixedHeader}>{header}</View>}
-      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
@@ -69,7 +70,7 @@ export function Body({ children, muted = false, style }: React.PropsWithChildren
 export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
 export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
-export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={[typeStyle('caption', 'bold'), { color: colors.accent }]}>{children}</Text></View>; }
+export function Badge({ children, dark = false, style }: React.PropsWithChildren<{ dark?: boolean; style?: StyleProp<ViewStyle> }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }, style]}><Text style={[typeStyle('caption', 'bold'), { color: colors.accent }]}>{children}</Text></View>; }
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
 const buttonTone: Record<ButtonVariant, { container: ViewStyle; text: string }> = {
   /** Figma next_button / start_button: Yellow 500 fill */ primary: { container: { backgroundColor: colors.accent }, text: colors.onAccent },

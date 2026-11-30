@@ -28,9 +28,9 @@ const SLIDES: Slide[] = [
   { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표 사진과 현재 사진 두 장이면 충분해요. AI가 부위별 차이를 찾아 유사도로 알려드려요.', image: illustrations.photoGuide,
     chips: [{ text: '목표 사진', tone: 'accent', side: 'left', inset: 0.02, y: 0.18 }, { text: '현재 사진', tone: 'neutral', side: 'right', inset: 0.02, y: 0.52 }] },
   { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동할 수 있는 날만 고르면, 차이가 큰 부위를 중심으로 매일의 운동을 짜드려요.', image: illustrations.onboardingHero,
-    chips: [{ text: '주 3일 · 4주 플랜', tone: 'accent', side: 'right', inset: 0.02, y: 0.08 }, { text: '부위별 집중', tone: 'neutral', side: 'left', inset: 0.04, y: 0.62 }] },
+    chips: [{ text: '주 3일 · 4주 플랜', tone: 'accent', side: 'right', inset: 0.02, y: 0.08 }, { text: '부위별 집중', tone: 'neutral', side: 'left', inset: 0, y: 0.9 }] },
   { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '운동 후 힘들었던 점을 말하면 루틴을 바꿔드려요. 다시 찍은 사진으로 목표에 얼마나 가까워졌는지 확인하세요.', image: illustrations.coachApplied,
-    chips: [{ text: '스쿼트 → 레그프레스', tone: 'success', side: 'left', inset: 0, y: 0.1 }, { text: '이번 달 유사도 기록', tone: 'neutral', side: 'right', inset: 0, y: 0.7 }], portrait: true },
+    chips: [{ text: '스쿼트 → 레그프레스', tone: 'success', side: 'left', inset: 0, y: 0.02 }, { text: '이번 달 유사도 기록', tone: 'neutral', side: 'right', inset: 0, y: 0.86 }], portrait: true },
 ];
 
 /** pager-view onPageScroll → shared value (README "Reanimated onPageScroll handler"). */
@@ -134,7 +134,7 @@ function SlideView({ slide, index, progress, width, shown, reduced }: { slide: S
   return <View style={{ flex: 1, paddingHorizontal: 24 }}>
     <View onLayout={e => setArtArea(Math.round(e.nativeEvent.layout.height))} style={{ flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <Animated.View style={art}>{slide.portrait
-        ? <Portrait source={slide.image} size={Math.round(artH * 0.86)} overscan={1.04} offsetX={0.06} />
+        ? <Portrait source={slide.image} size={Math.round(artH * 0.74)} overscan={1.04} offsetX={0.06} />
         : <IllustrationStage source={slide.image} width={Math.round(artH * 0.92)} height={artH} float={!reduced} />}</Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, near]}>
         {slide.chips.map(chip => <View key={chip.text} style={{ position: 'absolute', top: `${chip.y * 100}%`, [chip.side]: `${chip.inset * 100}%` }}><ChipView chip={chip} /></View>)}

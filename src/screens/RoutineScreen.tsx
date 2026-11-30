@@ -32,15 +32,16 @@ export default function RoutineScreen() {
     <ErrorNotice message={app.error} retry={() => void app.refresh()} />
     {!routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="운동 루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
       <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} currentWeek={Math.min(routine.total_cycles, Math.max(1, routine.progress.cycle_no))} /></FadeIn>
-      <FadeIn index={1}><Card style={{ gap: 12 }}>
+      {/* Compact goal card (AG9): one-line headline, one-line body; focus areas live under 더보기 so DAY 1–3 fit the first S23 screen. */}
+      <FadeIn index={1}><Card style={{ gap: 8, paddingVertical: 16 }}>
         <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주간 핵심목표</Text>
-        <Text numberOfLines={2} style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
+        <Text numberOfLines={moreGoal ? undefined : 1} style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
         {routine.strategy?.body ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreGoal }} accessibilityLabel={moreGoal ? '핵심목표 접기' : '핵심목표 더보기'} onPress={() => setMoreGoal(v => !v)} style={{ gap: 2 }}>
-          <Text numberOfLines={moreGoal ? undefined : 2} style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(routine.strategy.body, known)}</Text>
+          <Text numberOfLines={moreGoal ? undefined : 1} style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(routine.strategy.body, known)}</Text>
           <Text style={[type('caption', 'bold'), { color: colors.muted }]}>{moreGoal ? '접기' : '더보기'}</Text>
         </Pressable> : null}
-        {routine.focus_areas.length > 0 && <View style={styles.focusRow}>{partNamesKo(routine.focus_areas, known).map(area => <View key={area} style={styles.focusChip}><Text style={[type('caption', 'medium'), { color: colors.ink }]}>{area}</Text></View>)}</View>}
-        <View style={{ gap: 8, paddingTop: 4 }}>
+        {(moreGoal || !routine.strategy?.body) && routine.focus_areas.length > 0 && <View style={styles.focusRow}>{partNamesKo(routine.focus_areas, known).map(area => <View key={area} style={styles.focusChip}><Text style={[type('caption', 'medium'), { color: colors.ink }]}>{area}</Text></View>)}</View>}
+        <View style={{ gap: 6, paddingTop: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={[type('caption', 'medium'), { color: colors.muted }]}>주 {routine.exercise_days_per_week}일 · {routine.total_cycles}주</Text>
             <Text style={[type('caption', 'bold'), { color: colors.ink, fontVariant: ['tabular-nums'] }]}>{shown.completedCount} / {shown.totalCount}회 · {shown.percent}%</Text>
