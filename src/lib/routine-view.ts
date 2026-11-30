@@ -76,3 +76,10 @@ export function restNote(e: Parameters<typeof exerciseChips>[0]): string | null 
 export function noteCoversRir(note: string | null | undefined): boolean {
   return Boolean(note && /여유|RIR|남[는기겨]|더 할 수/.test(note));
 }
+
+/** Feedback when a week tab is tapped (tabs show status only; there is no per-week plan to open). */
+export function weekTabHint(week: number, state: StepState, currentWeek: number): string {
+  if (state === 'done') return `${week}주차는 마쳤어요. 같은 DAY 구성을 반복해요.`;
+  if (state === 'current') return `지금 ${week}주차를 진행 중이에요. 이번 주 DAY를 모두 마치면 다음 주차가 열려요.`;
+  return `${currentWeek}주차를 마치면 ${week}주차가 열려요.`;
+}

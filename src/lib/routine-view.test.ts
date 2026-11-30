@@ -56,3 +56,10 @@ test('posture guide skips the RIR line when the note already covers it', () => {
   assert.equal(noteCoversRir('허리를 곧게 펴고 천천히 내려가세요.'), false);
   assert.equal(noteCoversRir(null), false);
 });
+
+import { weekTabHint } from './routine-view.ts';
+test('week tab hints explain locked future weeks', () => {
+  assert.equal(weekTabHint(3, 'upcoming', 1), '1주차를 마치면 3주차가 열려요.');
+  assert.ok(weekTabHint(1, 'current', 1).startsWith('지금 1주차'));
+  assert.ok(weekTabHint(1, 'done', 2).includes('마쳤어요'));
+});

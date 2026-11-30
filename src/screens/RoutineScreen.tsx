@@ -4,7 +4,7 @@
  * done = success check), a coach banner and two compact actions. Tapping a DAY opens its detail (시안 2).
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, illustrations, radius, type } from '../components/ui';
@@ -15,7 +15,8 @@ import type { RootNavigation } from '../navigation';
 import { displayProgress } from '../lib/routine-progress';
 import { useTask } from '../lib/useTask';
 import { useReanalyze } from '../state/useStartAnalysis';
-import { cycleTabs, dayState, type StepState } from '../lib/routine-view';
+import { cycleTabs, dayState, weekTabHint, type StepState } from '../lib/routine-view';
+import { haptic } from '../components/haptics';
 import { dayFocus } from '../lib/home-state';
 import { localizePartKeys, partNamesKo } from '../lib/part-names';
 import type { RoutineDay } from '../../shared/contracts';
@@ -25,15 +26,19 @@ export default function RoutineScreen() {
   const routine = app.routine; const shown = routine ? displayProgress(routine.progress) : null;
   // Server name_ko from the analysis wins over the static map for focus-area keys.
   const known = app.analysis?.parts ?? [];
+  const [moreGoal, setMoreGoal] = React.useState(false);
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
     <Header title="나의 루틴" />
     <ErrorNotice message={app.error} retry={() => void app.refresh()} />
     {!routine || !shown ? <Empty image={illustrations.runner} title="나만의 운동 리듬을 만들어요" text="일주일에 운동할 수 있는 횟수에 맞춰 4주 루틴을 구성해드려요." action={<Button title="운동 루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} /> : <>
-      <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} /></FadeIn>
+      <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} currentWeek={Math.min(routine.total_cycles, Math.max(1, routine.progress.cycle_no))} /></FadeIn>
       <FadeIn index={1}><Card style={{ gap: 12 }}>
         <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주간 핵심목표</Text>
-        <Text style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
-        {routine.strategy?.body ? <Body muted style={type('body2')}>{localizePartKeys(routine.strategy.body, known)}</Body> : null}
+        <Text numberOfLines={2} style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
+        {routine.strategy?.body ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreGoal }} accessibilityLabel={moreGoal ? '핵심목표 접기' : '핵심목표 더보기'} onPress={() => setMoreGoal(v => !v)} style={{ gap: 2 }}>
+          <Text numberOfLines={moreGoal ? undefined : 2} style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(routine.strategy.body, known)}</Text>
+          <Text style={[type('caption', 'bold'), { color: colors.muted }]}>{moreGoal ? '접기' : '더보기'}</Text>
+        </Pressable> : null}
         {routine.focus_areas.length > 0 && <View style={styles.focusRow}>{partNamesKo(routine.focus_areas, known).map(area => <View key={area} style={styles.focusChip}><Text style={[type('caption', 'medium'), { color: colors.ink }]}>{area}</Text></View>)}</View>}
         <View style={{ gap: 8, paddingTop: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -42,9 +47,8 @@ export default function RoutineScreen() {
           </View>
           <ProgressFill value={shown.percent} height={6} />
         </View>
-        {routine.progress.is_completed
-          ? <View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" busy={task.busy} onPress={reanalyze} /><ErrorNotice message={task.error} /></View>
-          : <Button title="오늘의 운동 시작" icon="play" onPress={() => nav.navigate('Workout')} />}
+        {/* In progress the only filled yellow is today's DAY arrow below; the card has no CTA of its own. */}
+        {routine.progress.is_completed && <View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" busy={task.busy} onPress={reanalyze} /><ErrorNotice message={task.error} /></View>}
       </Card></FadeIn>
       <View style={{ gap: 12 }}>
         <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>이번 주 DAY</Text>
@@ -68,16 +72,23 @@ export default function RoutineScreen() {
   </Screen>;
 }
 
-function WeekTabs({ tabs }: { tabs: { week: number; state: StepState }[] }) {
-  return <View accessibilityRole="tablist" style={styles.tabs}>{tabs.map(tab => {
-    const current = tab.state === 'current';
-    return <View key={tab.week} accessible accessibilityRole="tab" accessibilityState={{ selected: current }} accessibilityLabel={`${tab.week}주차, ${tab.state === 'done' ? '완료' : current ? '진행 중' : '예정'}`} style={[styles.tab, current && { borderBottomColor: colors.accent }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {tab.state === 'done' && <Ionicons name="checkmark" size={14} color={colors.successBase} />}
-        <Text style={[type('body2', current ? 'bold' : 'medium'), { color: current ? colors.ink : tab.state === 'done' ? colors.muted : colors.subtle }]}>{tab.week}주차</Text>
-      </View>
-    </View>;
-  })}</View>;
+/** Week tabs are status, not navigation: tapping one explains it; future weeks show a lock. */
+function WeekTabs({ tabs, currentWeek }: { tabs: { week: number; state: StepState }[]; currentWeek: number }) {
+  const [hint, setHint] = React.useState<string | null>(null);
+  return <View style={{ gap: 8 }}>
+    <View style={styles.tabs}>{tabs.map(tab => {
+      const current = tab.state === 'current'; const locked = tab.state === 'upcoming';
+      return <Pressable key={tab.week} accessibilityRole="button" accessibilityState={{ selected: current, disabled: locked }} accessibilityLabel={`${tab.week}주차, ${tab.state === 'done' ? '완료' : current ? '진행 중' : '잠김'}`}
+        onPress={() => { haptic.selection(); setHint(weekTabHint(tab.week, tab.state, currentWeek)); }} style={[styles.tab, current && { borderBottomColor: colors.accent }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {tab.state === 'done' && <Ionicons name="checkmark" size={14} color={colors.successBase} />}
+          {locked && <Ionicons name="lock-closed-outline" size={12} color={colors.muted} />}
+          <Text style={[type('body2', current ? 'bold' : 'medium'), { color: current ? colors.ink : colors.muted }]}>{tab.week}주차</Text>
+        </View>
+      </Pressable>;
+    })}</View>
+    {hint && <FadeIn key={hint} distance={4}><Text accessibilityLiveRegion="polite" style={[type('caption'), { color: colors.muted }]}>{hint}</Text></FadeIn>}
+  </View>;
 }
 
 function DayCard({ day, state, onPress }: { day: RoutineDay; state: StepState; onPress: () => void }) {
@@ -89,7 +100,7 @@ function DayCard({ day, state, onPress }: { day: RoutineDay; state: StepState; o
     <View style={{ flex: 1, gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={[type('heading2', 'bold'), { color: current ? colors.accent : colors.ink }]}>DAY {day.day_order}</Text>
-        {current && <View style={styles.todayPill}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>오늘</Text></View>}
+        {current && <View style={styles.todayPill}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>오늘</Text></View>}
         {done && <View style={styles.donePill}><Ionicons name="checkmark" size={12} color={colors.success} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></View>}
       </View>
       {focus ? <Text style={[type('body2', 'medium'), { color: colors.ink }]} numberOfLines={1}>{focus}</Text> : null}
@@ -107,12 +118,12 @@ function CompactAction({ icon, title, onPress }: { icon: React.ComponentProps<ty
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
   focusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   focusChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.chip, backgroundColor: colors.raised },
   day: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, minHeight: 96, borderRadius: radius.dayCard, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  todayPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.chip, backgroundColor: colors.accent },
+  todayPill: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.accent },
   donePill: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.chip, backgroundColor: colors.successSurface },
   coachBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   compact: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.raised },

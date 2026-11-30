@@ -12,7 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { Badge, Button, ErrorNotice, Screen, Text, Wordmark, colors, gray, illustrations, metric, radius, type, yellow } from '../components/ui';
 import { AnimatedNumber, FadeIn, PressableScale, ProgressFill, Pulse, ScoreRing } from '../components/motion';
-import { IllustrationStage, RadialGlow } from '../components/brand';
+import { IllustrationStage, Portrait, RadialGlow } from '../components/brand';
 import { useApp } from '../state/AppState';
 import { useProgressRecords } from '../state/ProgressState';
 import { useTask } from '../lib/useTask';
@@ -143,7 +143,7 @@ function AnalyzedHero() {
       <HeroText label="분석 완료" title={'나에게 맞는 루틴을\n만들 차례예요'} body="결과를 확인하고 운동할 날을 고르세요." />
       {valid ? <ScoreRing score={score} size={88} stroke={7} accessibilityLabel={`목표 체형 유사도 ${Math.round(score)}점, 100점 만점`}>
         <AnimatedNumber value={Math.round(score)} style={[metric.md, { color: colors.ink }]} delay={200} />
-        <Text style={[type('caption'), { color: colors.muted, fontSize: 10, lineHeight: 14 }]}>유사도</Text>
+        <Text style={[type('caption'), { color: colors.muted }]}>유사도</Text>
       </ScoreRing> : <IllustrationStage source={illustrations.coachApplied} width={96} height={96} />}
     </View>
     <Button title="결과 보고 루틴 만들기" icon="arrow-forward" onPress={() => nav.navigate('Main', { screen: 'Analysis' })} />
@@ -168,7 +168,7 @@ function RoutineHero() {
       </View>
       <ScoreRing score={shown.percent} size={96} stroke={8} delay={150} accessibilityLabel={`전체 루틴 ${shown.percent}% 진행, ${shown.completedCount}/${shown.totalCount}회 완료`}>
         <AnimatedNumber value={shown.percent} suffix="%" style={[metric.md, { color: colors.ink }]} suffixStyle={{ fontSize: 13 }} delay={250} />
-        <Text style={[type('caption'), { color: colors.muted, fontSize: 10, lineHeight: 14 }]}>{shown.completedCount}/{shown.totalCount}회</Text>
+        <Text style={[type('caption'), { color: colors.muted }]}>{shown.completedCount}/{shown.totalCount}회</Text>
       </ScoreRing>
     </View>
     <WeekStripView strip={strip} />
@@ -225,7 +225,7 @@ function SimilarityCard({ data, busy, error, onPress }: { data: import('../../sh
         </View>
         <Delta delta={summary.delta} />
         {summary.points.length > 1 && <Sparkline points={summary.points} />}
-        {summary.includesDemo && <Text style={[type('caption'), { color: colors.subtle, fontSize: 10, lineHeight: 14 }]}>예시 기록 포함</Text>}
+        {summary.includesDemo && <Text style={[type('caption'), { color: colors.muted }]}>예시 기록 포함</Text>}
       </View>}
   </MiniCard>;
 }
@@ -234,11 +234,9 @@ function Delta({ delta }: { delta: number | null }) {
   if (delta == null) return <Text style={[type('caption'), { color: colors.muted }]}>첫 기록이에요</Text>;
   const value = Math.round(delta);
   if (value === 0) return <Text style={[type('caption', 'medium'), { color: colors.muted }]}>첫 기록과 같아요</Text>;
+  // Same wording/colours as the progress screen badge: +n green, -n warning, sign only (no extra arrow).
   const up = value > 0;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-    <Ionicons name={up ? 'arrow-up' : 'arrow-down'} size={12} color={up ? colors.success : colors.muted} />
-    <Text style={[type('caption', 'bold'), { color: up ? colors.success : colors.muted, fontVariant: ['tabular-nums'] }]}>{`${up ? '+' : ''}${value}점 · 첫 기록 대비`}</Text>
-  </View>;
+  return <Text style={[type('caption', 'bold'), { color: up ? colors.success : colors.warning, fontVariant: ['tabular-nums'] }]}>{`${up ? '+' : ''}${value}점 · 첫 기록 대비`}</Text>;
 }
 
 /** Tiny trend line (oldest → latest) with the latest point marked. Drawn at the measured width so strokes stay crisp. */
@@ -272,7 +270,8 @@ function WeekCard({ onPress }: { onPress: () => void }) {
         <Text style={[type('body1', 'medium'), { color: colors.muted, marginBottom: 4 }]}> / {strip.length}일</Text>
       </View>
       <Text style={[type('caption'), { color: colors.muted }]}>{week}주차 · 전체 {shown.percent}%</Text>
-      <ProgressFill value={shown.percent} height={6} />
+      {/* The bar shows this week (done / target), matching the big number above; overall % stays in the caption. */}
+      <ProgressFill value={strip.length ? (done / strip.length) * 100 : 0} height={6} />
     </View>
   </MiniCard>;
 }
@@ -281,15 +280,12 @@ function CoachCard({ onPress }: { onPress: () => void }) {
   const app = useApp();
   const recent = app.coach?.reply?.trim();
   return <PressableScale scaleTo={0.985} accessibilityRole="button" accessibilityLabel={`AI 코치에게 물어보기${recent ? `. 최근 대화: ${recent}` : ''}`} onPress={onPress} style={styles.coach}>
-    <View style={styles.avatar}>
-      <RadialGlow width={92} opacity={0.3} style={{ position: 'absolute', top: -14, left: -14 }} />
-      <IllustrationStage source={illustrations.coachThinking} width={60} height={60} glow={false} shadow={false} />
-    </View>
+    <Portrait source={illustrations.coachThinking} size={60} glow={false} />
     <View style={{ flex: 1, gap: 4 }}>
       <Text style={[type('body1', 'bold'), { color: colors.ink }]}>AI 코치에게 물어보기</Text>
       <Text numberOfLines={2} style={[type('caption'), { color: colors.muted }]}>{recent ? `최근 대화 · ${recent}` : '운동이 힘들었던 부분을 말하면 루틴을 조정해드려요.'}</Text>
     </View>
-    <View style={styles.coachArrow}><Ionicons name="arrow-forward" size={18} color={colors.onAccent} /></View>
+    <View style={styles.coachArrow}><Ionicons name="chevron-forward" size={18} color={colors.ink} /></View>
   </PressableScale>;
 }
 
@@ -305,5 +301,5 @@ const styles = StyleSheet.create({
   mini: { flex: 1, padding: 16, gap: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, minHeight: 150 },
   coach: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  coachArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  coachArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
 });

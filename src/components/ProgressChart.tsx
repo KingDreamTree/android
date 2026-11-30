@@ -8,8 +8,8 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } 
 import type { ProgressRecord } from '../../shared/contracts';
 import { colors, Text, type } from './ui';
 import { FadeIn } from './motion';
-import { progressLabelIndexes, progressMonth } from '../lib/progress-history';
-import { progressChartModel } from '../lib/progress-chart';
+import { progressLabelIndexes, progressMonth, sameProgressGoal } from '../lib/progress-history';
+import { labelPlacement, progressChartModel } from '../lib/progress-chart';
 
 const HEIGHT = 190;
 
@@ -36,12 +36,12 @@ export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
           const latest = p === model.latest;
           return <React.Fragment key={p.item.record_id}>
             {p.y != null && <Circle cx={p.x} cy={p.y} r={latest ? 5.5 : 4} fill={latest ? colors.accent : colors.surface} stroke={colors.accent} strokeWidth={2} />}
-            {p.y != null && p.score != null && <SvgText x={p.x} y={p.y - 11} textAnchor="middle" fill={latest ? colors.accent : colors.ink} fontSize={latest ? 12 : 11} fontWeight={latest ? 'bold' : 'normal'}>{Math.round(p.score)}</SvgText>}
+            {p.y != null && p.score != null && (() => { const prev = model.points[index - 1]; const next = model.points[index + 1]; const at = labelPlacement(prev && sameProgressGoal(prev.item, p.item) ? prev.y : null, p.y, next && sameProgressGoal(next.item, p.item) ? next.y : null); return <SvgText x={p.x + at.dx} y={p.y + at.dy} textAnchor={at.anchor} fill={latest ? colors.accent : colors.ink} fontSize={latest ? 12 : 11} fontWeight={latest ? 'bold' : 'normal'}>{Math.round(p.score)}</SvgText>; })()}
             {labels.has(index) && <SvgText x={p.x} y={HEIGHT - 6} textAnchor="middle" fill={colors.muted} fontSize={11}>{progressMonth(p.item.measured_at)}</SvgText>}
           </React.Fragment>;
         })}
       </Svg></FadeIn>}
     </View>
-    {model && !axisFull && <Text style={[type('caption'), { color: colors.subtle, textAlign: 'right', fontSize: 10, lineHeight: 14 }]}>축 범위 {model.range.lo}–{model.range.hi}점 (변화를 보기 쉽게 확대)</Text>}
+    {model && !axisFull && <Text style={[type('caption'), { color: colors.muted, textAlign: 'right' }]}>축 범위 {model.range.lo}–{model.range.hi}점 (변화를 보기 쉽게 확대)</Text>}
   </View>;
 }
