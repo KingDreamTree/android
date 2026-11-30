@@ -12,7 +12,7 @@ import { ExerciseIllustration, ExerciseMiniCard, StatChips } from '../components
 import { enterAnimation, useReducedMotion } from '../components/motion';
 import { useApp } from '../state/AppState';
 import { dayFocus } from '../lib/home-state';
-import { dayState, exerciseVideo, restNote } from '../lib/routine-view';
+import { dayState, exerciseVideo, noteCoversRir, restNote } from '../lib/routine-view';
 import { loadText } from '../lib/exercise-format';
 import { localizePartKeys } from '../lib/part-names';
 import type { RootNavigation, RootStackParams } from '../navigation';
@@ -37,13 +37,13 @@ export default function RoutineDayScreen() {
     <Animated.View key={exercise.order_index} entering={enterAnimation(reduced)} style={{ gap: 16 }}>
       <StatChips exercise={exercise} />
       {restNote(exercise) ? <Text style={[type('body2'), { color: colors.muted }]}>{restNote(exercise)}</Text> : null}
-      <Card style={{ gap: 14, borderRadius: radius.dayCard }}>
+      <Card style={{ gap: 10, borderRadius: radius.dayCard }}>
         <View style={{ gap: 2 }}>
           <Text style={[type('heading2', 'bold'), { color: colors.ink }]}>{exercise.name}</Text>
           {exercise.muscle_group ? <Text style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
         </View>
-        <ExerciseIllustration exercise={exercise} height={196} />
-        {exercise.rir != null && <Body style={type('body2')}>약 {exercise.rir}회 더 할 수 있는 여유를 남기고 멈춰요.</Body>}
+        <ExerciseIllustration exercise={exercise} height={160} />
+        {exercise.rir != null && !noteCoversRir(exercise.note) && <Body style={type('body2')}>약 {exercise.rir}회 더 할 수 있는 여유를 남기고 멈춰요.</Body>}
         {exercise.load_guide && <View style={{ backgroundColor: colors.raised, padding: 12, borderRadius: radius.control, gap: 4 }}>
           <Text style={[type('body2', 'bold'), { color: colors.accent }]}>무게 {loadText(exercise)}</Text>
           <Text style={[type('caption'), { color: colors.muted }]}>{localizePartKeys(exercise.load_guide.basis)} · 남은 횟수 기준에 맞춰 조절해주세요.</Text>

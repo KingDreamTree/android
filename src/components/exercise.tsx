@@ -60,7 +60,8 @@ export function ExerciseMiniCard({ exercise, selected = false, done = false, onP
   return <PressableScale haptic={onPress ? 'selection' : false} disabled={!onPress} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${exercise.name}${done ? ', 완료' : ''}`}
     style={{ width, padding: 12, gap: 8, borderRadius: radius.card, borderWidth: 1, borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.selected : colors.surface }}>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-      <View style={{ flex: 1, gap: 2 }}>
+      {/* Fixed text height (2-line name + group) so every card's illustration starts on the same line (F-14). */}
+      <View style={{ flex: 1, gap: 2, minHeight: 60 }}>
         <Text style={[type('body2', 'bold'), { color: colors.ink }]} numberOfLines={2}>{exercise.name}</Text>
         {exercise.muscle_group ? <Text style={[type('caption'), { color: colors.muted }]} numberOfLines={1}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
       </View>

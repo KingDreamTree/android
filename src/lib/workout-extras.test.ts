@@ -36,3 +36,11 @@ test('rest timer: start, tick, pause, resume, done, skip, reset', () => {
   assert.equal(clock(90), '1:30'); assert.equal(clock(5), '0:05');
   assert.equal(createTimer(0).total, 1);
 });
+
+import { logTime } from './date-format.ts';
+test('log time has no seconds', () => {
+  const t = logTime(new Date(2026, 10, 30, 19, 4, 56).toISOString());
+  assert.equal(t, '2026. 11. 30. 오후 7:04');
+  assert.equal(logTime(new Date(2026, 0, 2, 0, 5).toISOString()), '2026. 1. 2. 오전 12:05');
+  assert.equal(logTime('nope'), '');
+});

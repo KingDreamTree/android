@@ -141,7 +141,8 @@ export default function WorkoutScreen() {
     : <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
         <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flex: 1 }]}>{label.step}{label.next ? <Text style={{ color: colors.ink }}>{`  ·  NEXT  ${label.next}`}</Text> : null}</Text>
-        {!allChecked && <Pressable accessibilityRole="button" accessibilityLabel="여기까지 하고 완료 기록하기" onPress={confirm} style={{ minHeight: 48, minWidth: 48, paddingLeft: 12, justifyContent: 'center' }}><Text style={[type('caption', 'medium'), { color: colors.muted, textDecorationLine: 'underline' }]}>여기까지 완료</Text></Pressable>}
+        {/* Early finish only while more than the current exercise is left (F-18): on the last one it would duplicate the main button. */}
+        {!allChecked && exercises.length - checked.length > 1 && step < exercises.length - 1 && <Pressable accessibilityRole="button" accessibilityLabel="여기까지 하고 완료 기록하기" onPress={confirm} style={{ minHeight: 48, minWidth: 48, paddingLeft: 12, justifyContent: 'center' }}><Text style={[type('caption', 'medium'), { color: colors.muted, textDecorationLine: 'underline' }]}>여기까지 완료</Text></Pressable>}
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}><Button variant="secondary" title="자세가이드" icon="body-outline" onPress={() => current && setGuide(current)} /></View>
@@ -202,7 +203,7 @@ function Segments({ exercises, checked, step, onPick }: { exercises: RoutineExer
 }
 
 /** Fixed height of the step illustration (dp): keeps header + title + segments + card + footer on one S23 screen. */
-const STEP_ART_HEIGHT = 180;
+const STEP_ART_HEIGHT = 168;
 function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void; restSlot?: React.ReactNode }) {
   const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
   return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
