@@ -13,6 +13,7 @@ import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shar
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
 import { localizePartKeys, partNameKo } from '../lib/part-names';
+import { alignSegmentation, mediaGeneration } from '../lib/analysis-media';
 import { useMeasureOptions, useNewMeasurement, usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 
 type Size = { width: number; height: number };
@@ -94,17 +95,24 @@ export default function AnalysisScreen() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [bodyParts, setBodyParts] = useState<BodyPart[]>([]);
   const [photos, setPhotos] = useState<{ reference?: string; user?: string }>({});
-  const loadedSession = useRef<string | null>(null);
+  // Media generation (session + local photos): a same-session photo replacement starts a new one (Codex R1).
+  const loadedGeneration = useRef<string | null>(null);
   const result = app.analysis; const pickable = result ? judgedParts(result.parts) : []; const part = pickable.find(p => p.class_name === selected);
   // name_ko from the result, then body-parts, then the static map; never the raw class_name.
   const partName = (p: { class_name: string; name_ko?: string | null }) => p.name_ko?.trim() ? displayPartName(p.name_ko) : partNameKo(p.class_name, bodyParts);
   const sessionId = app.session?.session_id;
+  const generation = mediaGeneration(sessionId, app.draft);
+  // prepareReplace clears the result first: drop the old photos and masks right away, not when the new result lands.
+  useEffect(() => {
+    if (result) return;
+    setSegmentation(null); setPhotos({}); loadedGeneration.current = null;
+  }, [result]);
   useEffect(() => {
     if (!sessionId || !result) return;
     let active = true; const id = sessionId;
     // A refresh hands over a new result object for the same session: keep the chosen part and the photos on screen.
     setSelected(previous => retainSelection(previous, result.parts));
-    if (loadedSession.current !== id) { setSegmentation(null); setPhotos({}); loadedSession.current = id; }
+    if (loadedGeneration.current !== generation) { setSegmentation(null); setPhotos({}); loadedGeneration.current = generation; }
     setMediaError(null);
     void (async () => {
       const [reference, user] = await Promise.all([api.photo(id, 'reference'), api.photo(id, 'user')]);
@@ -116,11 +124,12 @@ export default function AnalysisScreen() {
         const [ref, own] = await Promise.all([get(reference.photo_id), get(user.photo_id)]);
         return { reference: ref, user: own, comparable: { class_names: [], count: 0, sufficient: false, min_required: 0, reference_only: [], user_only: [], excluded: [], cross_paired: false } };
       });
-      if (active) setSegmentation(data);
+      // Only the segmentation of the photos the server reports as current (never an older upload's mask).
+      if (active) setSegmentation(alignSegmentation(data, reference.photo_id, user.photo_id));
     })().catch(error => { if (active) setMediaError(errorMessage(error)); });
     void api.bodyParts().then(data => { if (active) setBodyParts(data.items); }).catch(() => undefined);
     return () => { active = false; };
-  }, [sessionId, result]);
+  }, [sessionId, result, generation]);
   // The next step stays visible (footer) instead of sitting under a long report.
   const cta = result ? <Button title={app.routine ? '나의 루틴 이어가기' : '분석에 맞는 루틴 만들기'} icon="barbell-outline" onPress={() => nav.navigate(app.routine ? 'Workout' : 'RoutineSetup')} /> : undefined;
   const oneLine = result?.overall?.realistic_direction?.summary || result?.overall?.realistic_direction?.reason || result?.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.';
