@@ -3,9 +3,31 @@ import { getProgressHistory, getProgressRecord } from '../data/monthly-progress.
 
 // The December live demonstration follows the three bundled historical months.
 export const LIVE_PROGRESS_MONTH = '2026-12';
+export type PhotoKind = 'reference' | 'user';
 export type CompletedProgressInput = {
-  userId: string; sessionId: string; referenceUri: string; userUri: string; analysis: AnalysisResult;
+  userId: string; sessionId: string;
+  /** on-device photo paths; '' when the device no longer has the original (e.g. a draft restored from the server) */
+  referenceUri: string; userUri: string;
+  analysis: AnalysisResult;
+  /**
+   * Fallback for a missing local photo: downloads this session's photo from the server and returns a local uri,
+   * or null when the server keeps no file (pod pipeline). Only called when the record actually needs saving.
+   */
+  fetchPhoto?: (kind: PhotoKind) => Promise<string | null>;
 };
+/** Neither the device nor the server has the session's photo: the record cannot be saved (nothing to retry). */
+export class ProgressPhotoUnavailableError extends Error {
+  constructor() { super('서버에 이 분석의 사진이 없어 변화 기록을 저장할 수 없어요.'); this.name = 'ProgressPhotoUnavailableError'; }
+}
+/**
+ * What to show for a failed save. A save the app attempted on its own in the background (recovering a completion
+ * after a restart) fails quietly: the user can do nothing about it. Only a save right after the user's own
+ * analysis shows the retryable notice.
+ */
+export function progressFailureNotice(error: unknown, origin: 'auto' | 'user', describe: (error: unknown) => string): string | null {
+  if (origin === 'auto') return null;
+  return `분석은 완료됐지만 변화 기록을 저장하지 못했어요. ${describe(error)}`;
+}
 type Snapshot = { version: 1; userId: string; signature: string; record: ProgressDetail };
 export type CompletedProgressDeps = {
   read(userId: string): Promise<Snapshot | null>;
@@ -36,10 +58,12 @@ export function createCompletedProgress(deps: CompletedProgressDeps) {
   }
   return {
     save(input: CompletedProgressInput): Promise<boolean> {
-      const captured = copy(input); const epoch = generation(input.userId);
+      const { fetchPhoto, ...plain } = input;
+      const captured = copy(plain); const epoch = generation(input.userId);
       return serial(async () => {
         const overall = captured.analysis.overall;
-        if (!captured.userId || !captured.sessionId || !captured.referenceUri || !captured.userUri || overall?.status !== 'DONE') {
+        const hasPhotos = Boolean(captured.referenceUri && captured.userUri) || Boolean(fetchPhoto);
+        if (!captured.userId || !captured.sessionId || !hasPhotos || overall?.status !== 'DONE') {
           throw new Error('완료된 분석과 목표·현재 사진이 있어야 변화 기록을 저장할 수 있어요.');
         }
         if (overall.similarity_score != null && (!Number.isFinite(overall.similarity_score) || overall.similarity_score < 0 || overall.similarity_score > 100)) {
@@ -48,13 +72,23 @@ export function createCompletedProgress(deps: CompletedProgressDeps) {
         const alive = () => { if (generation(captured.userId) !== epoch) throw new Error('로그인 계정이 변경되어 기록 저장을 중단했어요.'); };
         alive();
         const previous = await read(captured.userId);
-        const signature = JSON.stringify(captured);
+        // A photo that has to come from the server is identified by its session and kind, so an unchanged
+        // analysis is recognised before anything is downloaded (and the local-photo signature stays as before).
+        const serverKey = (kind: PhotoKind) => `server:${captured.sessionId}:${kind}`;
+        const signature = JSON.stringify({ ...captured, referenceUri: captured.referenceUri || serverKey('reference'), userUri: captured.userUri || serverKey('user') });
         if (previous?.signature === signature) return false;
+        const source = async (kind: PhotoKind, local: string) => {
+          if (local) return local;
+          const fetched = fetchPhoto ? await fetchPhoto(kind) : null;
+          if (!fetched) throw new ProgressPhotoUnavailableError();
+          alive();
+          return fetched;
+        };
         const savedUris: string[] = [];
         try {
           const attempt = `${Date.now()}-${++sequence}`;
-          const reference = await deps.copyPhoto(captured.referenceUri, captured.userId, `${attempt}-reference`); savedUris.push(reference);
-          const own = await deps.copyPhoto(captured.userUri, captured.userId, `${attempt}-user`); savedUris.push(own);
+          const reference = await deps.copyPhoto(await source('reference', captured.referenceUri), captured.userId, `${attempt}-reference`); savedUris.push(reference);
+          const own = await deps.copyPhoto(await source('user', captured.userUri), captured.userId, `${attempt}-user`); savedUris.push(own);
           alive();
           // Same goal series as the bundled months: progress-history.ts joins line/delta by target_session_id.
           const record: ProgressDetail = {
