@@ -5,7 +5,7 @@
  * - NavigationRow: HomeScreen "나의 활동", ProfileScreen menu rows
  */
 import React from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, Text, type } from './ui';
 import { FadeIn, Pulse, PressableScale } from './motion';
@@ -43,14 +43,15 @@ export function ChoiceChip({ label, selected, onPress, disabled = false, shape =
 }
 
 /** List row that navigates: leading icon, title + optional detail, trailing chevron. 56dp min height, hairline below. */
-export function NavigationRow({ icon, title, detail, onPress, last = false, accessibilityLabel }: { icon: IconName; title: string; detail?: string; onPress: () => void; /** omit the bottom hairline */ last?: boolean; accessibilityLabel?: string }) {
-  return <PressableScale scaleTo={0.985} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (detail ? `${title}, ${detail}` : title)} onPress={onPress}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: detail ? 14 : 0, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
-    <Ionicons name={icon} size={22} color={colors.ink} />
+export function NavigationRow({ icon, title, detail, onPress, last = false, accessibilityLabel, tone = 'default', disabled = false, busy = false }: { icon: IconName; title: string; detail?: string; onPress: () => void; /** omit the bottom hairline */ last?: boolean; accessibilityLabel?: string; /** danger: destructive action (status danger text tint) */ tone?: 'default' | 'danger'; disabled?: boolean; busy?: boolean }) {
+  const ink = tone === 'danger' ? colors.danger : colors.ink;
+  return <PressableScale scaleTo={0.985} accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} accessibilityLabel={accessibilityLabel ?? (detail ? `${title}, ${detail}` : title)} disabled={disabled || busy} onPress={onPress}
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: detail ? 14 : 0, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line, opacity: disabled && !busy ? 0.5 : 1 }}>
+    <Ionicons name={icon} size={22} color={ink} />
     <View style={{ flex: 1, gap: 2 }}>
-      <Text style={[type('body1', 'medium'), { color: colors.ink }]}>{title}</Text>
+      <Text style={[type('body1', 'medium'), { color: ink }]}>{title}</Text>
       {detail ? <Text style={[type('caption'), { color: colors.muted }]}>{detail}</Text> : null}
     </View>
-    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    {busy ? <ActivityIndicator color={ink} /> : <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
   </PressableScale>;
 }

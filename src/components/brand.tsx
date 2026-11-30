@@ -81,6 +81,13 @@ export function TextureBackground({ intensity = 0.55 }: { intensity?: number }) 
 }
 
 const KAKAO = { bg: '#FEE500', symbol: '#000000', label: 'rgba(0, 0, 0, 0.85)' } as const;
+const KAKAO_SYMBOL = 'M12 3C5.92 3 1 6.81 1 11.5c0 3.02 2.04 5.67 5.1 7.17l-1.02 3.7c-.09.32.27.57.54.38l4.37-2.9c.65.1 1.32.15 2.01.15 6.08 0 11-3.81 11-8.5S18.08 3 12 3Z';
+/** Small Kakao badge (yellow circle + black speech bubble) for "카카오 계정 연결됨". */
+export function KakaoMark({ size = 20 }: { size?: number }) {
+  return <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: KAKAO.bg, alignItems: 'center', justifyContent: 'center' }}>
+    <Svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24"><Path fill={KAKAO.symbol} d={KAKAO_SYMBOL} /></Svg>
+  </View>;
+}
 /** Kakao login button per Kakao design guide (#FEE500, black speech-bubble symbol, 85% black label). */
 export function KakaoButton({ onPress, busy = false, label = '카카오로 시작하기', hint }: { onPress: () => void; busy?: boolean; label?: string; hint?: string }) {
   return <PressableScale haptic="tap" accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onPress}

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, metric, radius, s, Text, type } from '../components/ui';
 import { AnimatedNumber } from '../components/motion';
 import { NavigationRow } from '../components/patterns';
+import { KakaoMark } from '../components/brand';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';
@@ -38,7 +39,7 @@ export default function ProfileScreen() {
     ]);
   }));
   const checkConnection = () => void connectionTask.run(async signal => { const result = await api.health(signal); setConnection(result.status === 'ok' ? result.mode === 'local_demo' ? '로컬 체험 서버에 연결되어 있어요. AI 결과는 샘플로 제공돼요.' : '서버에 정상적으로 연결되어 있어요.' : '서버 상태를 다시 확인해주세요.'); });
-  const logout = () => Alert.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요. 서버에 저장된 분석과 운동 기록은 그대로예요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
+  const logout = () => Alert.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요.\n로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
   // Two steps: intent, then the exact scope. Success feedback is shown on the login screen.
   const remove = () => Alert.alert('계정을 탈퇴할까요?', '탈퇴하면 RE:FIT의 모든 기록이 사라져요.', [{ text: '취소', style: 'cancel' }, {
     text: '계속', style: 'destructive', onPress: () => Alert.alert('삭제되는 데이터를 확인해주세요', '• 등록한 사진과 체형 분석 결과\n• 인바디 수치\n• 루틴과 운동·변경 기록\n\n삭제 후에는 복원할 수 없습니다.', [{ text: '취소', style: 'cancel' }, { text: '모두 삭제하고 탈퇴', style: 'destructive', onPress: () => void deleteTask.run(app.deleteAccount) }]),
@@ -50,7 +51,7 @@ export default function ProfileScreen() {
   const busy = logoutTask.busy || deleteTask.busy;
   const row = (title: string, icon: React.ComponentProps<typeof Ionicons>['name'], action: () => void) => <NavigationRow key={title} icon={icon} title={title} onPress={action} />;
   return <Screen><Header title="마이페이지" />
-    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[type('heading2', 'bold'), { color: colors.ink }]}>카카오 회원</Text><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
+    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[type('heading2', 'bold'), { color: colors.ink }]}>카카오 회원</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><KakaoMark size={18} /><Text style={[type('caption', 'medium'), { color: colors.ink }]}>카카오 계정 연결됨</Text></View><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
     <Card style={{ flexDirection: 'row', paddingVertical: 18, paddingHorizontal: 8 }}>{([
       { icon: 'checkmark-done-outline', value: shown?.completedCount ?? null, suffix: '회', title: '완료한 운동' },
       { icon: 'calendar-outline', value: week ? weekDone(week) : null, suffix: week ? `/${week.length}일` : '일', title: '이번 주 운동' },
@@ -63,18 +64,20 @@ export default function ProfileScreen() {
         <Text style={[type('caption'), { color: colors.muted }]}>{stat.title}</Text>
       </View>
     </View>)}</Card>
-    <Label>나의 활동</Label>
-    {row('월별 변화 기록', 'trending-up-outline', () => nav.navigate('Progress'))}
-    {row('운동·루틴 변경 기록', 'time-outline', () => nav.navigate('History'))}
-    {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
-    <Label>도움말</Label>
-    {row('문의하기', 'mail-outline', contact)}
-    <ErrorNotice message={supportTask.error} />
-    {debug && <><Label>개발용 · 연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button secondary title="서버 연결 확인" busy={connectionTask.busy} onPress={checkConnection} /><ErrorNotice message={connectionTask.error} /></Card></>}
-    <Label>계정</Label>
-    <Card><Badge>카카오 로그인</Badge><Body muted style={{ fontSize: 13 }}>로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.</Body><Button secondary title="로그아웃" busy={logoutTask.busy} disabled={busy} onPress={logout} /><ErrorNotice message={logoutTask.error} /></Card>
-    <Pressable accessibilityRole="button" accessibilityState={{ busy: deleteTask.busy, disabled: busy }} disabled={busy} onPress={remove} style={{ minHeight: 48, justifyContent: 'center', borderRadius: radius.md }}><Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' }}>{deleteTask.busy ? '계정과 데이터를 삭제하는 중…' : '계정 탈퇴 및 데이터 삭제'}</Text></Pressable>
-    <ErrorNotice message={deleteTask.error} />
-    <Pressable onPress={versionTap} accessibilityLabel={`RE:FIT 버전 ${APP_VERSION}`} style={{ minHeight: 48, justifyContent: 'center' }}><Body muted style={{ textAlign: 'center', fontSize: 12 }}>RE:FIT · 버전 {APP_VERSION}</Body></Pressable>
+    {/* Sections share one rhythm: label, then rows with hairlines (no extra gap between rows). */}
+    <View style={styles.section}><Label>나의 활동</Label><View>
+      {row('월별 변화 기록', 'trending-up-outline', () => nav.navigate('Progress'))}
+      {row('운동·루틴 변경 기록', 'time-outline', () => nav.navigate('History'))}
+      {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
+    </View></View>
+    <View style={styles.section}><Label>도움말</Label><View>{row('문의하기', 'mail-outline', contact)}</View><ErrorNotice message={supportTask.error} /></View>
+    {debug && <View style={styles.section}><Label>개발용 · 연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button variant="secondary" title="서버 연결 확인" busy={connectionTask.busy} onPress={checkConnection} /><ErrorNotice message={connectionTask.error} /></Card></View>}
+    <View style={styles.section}><Label>계정</Label><View>
+      <NavigationRow icon="log-out-outline" title="로그아웃" onPress={logout} busy={logoutTask.busy} disabled={busy} />
+      <NavigationRow icon="person-remove-outline" title={deleteTask.busy ? '계정과 데이터를 삭제하는 중…' : '계정 탈퇴'} tone="danger" onPress={remove} busy={deleteTask.busy} disabled={busy} accessibilityLabel="계정 탈퇴 및 데이터 삭제" />
+    </View><ErrorNotice message={logoutTask.error} /><ErrorNotice message={deleteTask.error} /></View>
+    <Pressable onPress={versionTap} accessibilityLabel={`RE:FIT 버전 ${APP_VERSION}`} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>RE:FIT · 버전 {APP_VERSION}</Text></Pressable>
   </Screen>;
 }
+
+const styles = StyleSheet.create({ section: { gap: 4 } });
