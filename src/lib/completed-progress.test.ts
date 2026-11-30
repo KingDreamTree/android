@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCompletedProgress, type CompletedProgressDeps, type CompletedProgressInput } from './completed-progress.ts';
+import { ProgressPhotoUnavailableError, createCompletedProgress, progressFailureNotice, type CompletedProgressDeps, type CompletedProgressInput } from './completed-progress.ts';
 import { getProgressRecord } from '../data/monthly-progress.ts';
 import { progressStats, sameProgressGoal } from './progress-history.ts';
 
@@ -110,4 +110,43 @@ test('live December joins the bundled months as one goal series, so line and del
   assert.equal(nov.is_demo, true); assert.equal(dec.is_demo, false);
   assert.equal(sameProgressGoal(nov, dec), true);
   assert.equal(progressStats(items).delta, 81 - 45);
+});
+
+test('a draft restored from the server (no local photos) saves December from the server photos', async () => {
+  const disk = memory(); const store = createCompletedProgress(disk.deps);
+  const fetched: string[] = []; const copiedFrom: string[] = [];
+  const deps = { ...disk.deps, copyPhoto: async (uri: string, id: string, key: string) => { copiedFrom.push(uri); return disk.deps.copyPhoto(uri, id, key); } };
+  const capture = { ...(await input()), referenceUri: '', userUri: '', fetchPhoto: async (kind: 'reference' | 'user') => { fetched.push(kind); return `file:///cache/server-${kind}.jpg`; } };
+  const withServer = createCompletedProgress(deps);
+  assert.equal(await withServer.save(capture), true);
+  assert.deepEqual(fetched, ['reference', 'user']);
+  assert.deepEqual(copiedFrom, ['file:///cache/server-reference.jpg', 'file:///cache/server-user.jpg']);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55, 81]);
+  // The next launch recognises the same analysis before downloading anything.
+  assert.equal(await withServer.save(capture), false);
+  assert.deepEqual(fetched, ['reference', 'user']);
+});
+
+test('one missing local photo is filled from the server; the existing local one is used as is', async () => {
+  const disk = memory(); const fetched: string[] = [];
+  const store = createCompletedProgress(disk.deps);
+  const capture = { ...(await input()), referenceUri: '', fetchPhoto: async (kind: 'reference' | 'user') => { fetched.push(kind); return `file:///cache/server-${kind}.jpg`; } };
+  assert.equal(await store.save(capture), true);
+  assert.deepEqual(fetched, ['reference']);
+});
+
+test('no photo on the device or the server: nothing is saved, no partial copies, a typed error', async () => {
+  const disk = memory(); const store = createCompletedProgress(disk.deps);
+  const capture = { ...(await input()), referenceUri: '', userUri: '', fetchPhoto: async () => null };
+  await assert.rejects(store.save(capture), ProgressPhotoUnavailableError);
+  assert.equal(disk.files.size, 0);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55]);
+});
+
+test('a background (auto) save failure shows no notice; the user flow keeps the retryable notice', () => {
+  const describe = (error: unknown) => (error as Error).message;
+  assert.equal(progressFailureNotice(new ProgressPhotoUnavailableError(), 'auto', describe), null);
+  assert.equal(progressFailureNotice(new Error('disk full'), 'auto', describe), null);
+  const notice = progressFailureNotice(new Error('disk full'), 'user', describe);
+  assert.ok(notice?.startsWith('분석은 완료됐지만 변화 기록을 저장하지 못했어요.') && notice.endsWith('disk full'));
 });
