@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Progress, Row, Screen, Title, colors, Text } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, FeedbackBadge, Field, Header, Label, Progress, Row, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { api, ApiError } from '../lib/api';
 import { choosePhotos, removePhoto } from '../lib/photos';
@@ -31,14 +31,15 @@ function numberValue(value: string) {
 }
 
 export default function InbodyScreen() {
-  const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
+  // Separate tasks (F-08): reading a result sheet must not spin the "analyze" buttons, and vice versa.
+  const app = useApp(); const task = useTask(); const uploadTask = useTask(); const nav = useNavigation<RootNavigation>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [detail, setDetail] = useState<InbodyDetail | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState('');
   const [segmentValues, setSegmentValues] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState(false); const [status, setStatus] = useState('');
-  const inbodyId = app.draft?.inbodyId; const { run } = task;
+  const inbodyId = app.draft?.inbodyId; const { run } = uploadTask;
   const load = (result: InbodyDetail) => {
     // A warning on a field hidden by the collapsed form must be visible.
     if (needsExpand(Object.keys(result.validation), fields.slice(0, 6).map(([key]) => key))) setExpanded(true);
@@ -55,7 +56,7 @@ export default function InbodyScreen() {
   // Unsaved edits or an OCR upload in progress: confirm before leaving (hardware back too).
   const edited = detail != null && JSON.stringify([values, segmentValues]) !== loaded;
   useLeaveGuard(edited || Boolean(status), '입력을 그만할까요?', edited ? '수정한 인바디 수치가 저장되지 않아요.' : '결과지를 읽는 중이에요. 나가면 다시 올려야 할 수 있어요.');
-  const upload = () => void task.run(async signal => {
+  const upload = () => void uploadTask.run(async signal => {
     if (!app.draft) throw new Error('먼저 사진 두 장을 등록해주세요.');
     const files = await choosePhotos(true, app.config?.inbody_max_files ?? 5); if (!files.length) return;
     try {
@@ -108,23 +109,32 @@ export default function InbodyScreen() {
     }
     nav.navigate('Analyze');
   });
-  return <Screen footer={<><Button title={detail ? '수치 확인하고 분석하기' : '인바디 없이 분석하기'} busy={task.busy} onPress={() => proceed(!detail)} />{detail && <Button secondary title="이번에는 인바디 없이 진행" disabled={task.busy} onPress={() => proceed(true)} />}</>}>
-    <Header title="인바디 정보" back={() => nav.goBack()} right={<Badge>3 / 3 · 선택</Badge>} /><Progress value={100} />
+  const reading = uploadTask.busy;
+  return <Screen header={<View style={{ gap: 8, paddingBottom: 8 }}><Header title="인바디 정보" back={() => nav.goBack()} right={<Badge>3 / 3 · 선택</Badge>} /><Progress value={100} /></View>}
+    footer={<><Button title={detail ? '수치 확인하고 분석하기' : '인바디 없이 분석하기'} busy={task.busy} disabled={reading} onPress={() => proceed(!detail)} />{detail && <Button secondary title="이번에는 인바디 없이 진행" disabled={task.busy || reading} onPress={() => proceed(true)} />}</>}>
     <Label>인바디 입력 · 선택</Label><Title sub="인바디 결과지가 있다면 더 구체적인 운동 방향을 찾을 수 있어요. 없어도 괜찮아요.">숫자로 더 알아보는{ '\n' }나의 몸</Title>
-    <Card><Body>결과지 전체가 선명하게 나오도록 선택해주세요. 여러 페이지는 한 번에 올릴 수 있어요.</Body><Button secondary title={detail ? '결과지 다시 선택' : '인바디 결과지 선택'} icon="document-text-outline" busy={task.busy} onPress={upload} />{status && <Body muted>{status}</Body>}</Card>
-    <ErrorNotice message={task.error} retry={app.draft?.inbodyId ? () => void task.run(async signal => {
+    {/* After a sheet was read the upload card shrinks to one row (F-15) so the values are what you see first. */}
+    {detail && !reading
+      ? <Row style={{ justifyContent: 'space-between' }}><FeedbackBadge>수치를 읽어왔어요</FeedbackBadge><Button variant="ghost" title="결과지 다시 선택" icon="document-text-outline" onPress={upload} /></Row>
+      : <Card><Body>결과지 전체가 선명하게 나오도록 선택해주세요. 여러 페이지는 한 번에 올릴 수 있어요.</Body><Button secondary title={detail ? '결과지 다시 선택' : '인바디 결과지 선택'} icon="document-text-outline" busy={reading} disabled={task.busy} onPress={upload} />{status && <Body muted>{status}</Body>}</Card>}
+    <ErrorNotice message={uploadTask.error} retry={app.draft?.inbodyId ? () => void uploadTask.run(async signal => {
       const parsed = await poll(() => api.inbody(app.draft!.inbodyId!, signal), d => inbodySettled(d.status), { signal });
       load(parsed);
     }) : undefined} />
+    <ErrorNotice message={task.error} />
     {detail && <>
       <Title sub="잘못 읽힌 수치는 직접 수정해주세요. 빈칸은 모르는 값으로 남겨둘 수 있어요.">읽어온 수치를 확인해요</Title>
       <Card><Text style={{ fontWeight: '700', color: colors.ink }}>성별</Text><Row>{[['MALE', '남성'], ['FEMALE', '여성']].map(([key, label]) => <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: values.gender === key }} onPress={() => setValues(v => ({ ...v, gender: v.gender === key ? '' : key }))} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: values.gender === key ? colors.accent : colors.raised }}><Text style={{ color: values.gender === key ? colors.onAccent : colors.ink }}>{label}</Text></Pressable>)}</Row>
         {fields.slice(0, expanded ? fields.length : 6).map(([key, label]) => <Field key={key} label={label} keyboardType="decimal-pad" value={values[key] || ''} onChangeText={value => setValues(v => ({ ...v, [key]: value }))} hint={fieldErrors[key] || detail.validation[key]?.message} hintTone={fieldErrors[key] ? 'error' : 'warning'} />)}
          <Field label="측정일 (YYYY-MM-DD)" hint={fieldErrors.measured_at} placeholder="2026-11-23" keyboardType="numbers-and-punctuation" onBlur={() => { const date = normalizeMeasuredAt(values.measured_at); if ('value' in date && date.value) setValues(v => ({ ...v, measured_at: date.value! })); }} value={values.measured_at ?? detail.measured_at ?? ''} onChangeText={value => setValues(v => ({ ...v, measured_at: value }))} />
-        <Button secondary title={expanded ? '간단히 보기' : 'BMI · 부위별 수치 더 보기'} onPress={() => setExpanded(!expanded)} />
+        {!expanded && <Button secondary title="BMI · 부위별 수치 더 보기" onPress={() => setExpanded(true)} />}
       </Card>
-      {expanded && segments.map(([key, label]) => <Card key={key}><Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink }}>{label}</Text>{(['lean_mass', 'fat_mass'] as const).map(metric => { const k = `${key}.${metric}`; const name = metric === 'lean_mass' ? '근육량 (kg)' : '지방량 (kg)'; const error = segmentHint(fieldErrors, k); const warning = segmentHint(detail.validation, k);
-        return <Field key={metric} label={name} accessibilityLabel={`${label} ${name}`} keyboardType="decimal-pad" value={segmentValues[k] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [k]: v }))} hint={error || warning} hintTone={error ? 'error' : 'warning'} />; })}</Card>)}
+      {/* Body parts in one card, muscle | fat side by side (F-15): half the scroll of the old 10-field column. */}
+      {expanded && <Card style={{ gap: 14 }}><Text style={{ fontWeight: '700', fontSize: 16, color: colors.ink }}>부위별 근육량 · 지방량 (kg)</Text>
+        {segments.map(([key, label]) => <View key={key} style={{ gap: 6 }}><Text style={{ fontWeight: '600', color: colors.muted, fontSize: 13 }}>{label}</Text><Row style={{ alignItems: 'flex-start' }}>{(['lean_mass', 'fat_mass'] as const).map(metric => { const k = `${key}.${metric}`; const name = metric === 'lean_mass' ? '근육량' : '지방량'; const error = segmentHint(fieldErrors, k); const warning = segmentHint(detail.validation, k);
+          return <View key={metric} style={{ flex: 1 }}><Field label={name} accessibilityLabel={`${label} ${name} (kg)`} keyboardType="decimal-pad" value={segmentValues[k] || ''} onChangeText={v => setSegmentValues(s => ({ ...s, [k]: v }))} hint={error || warning} hintTone={error ? 'error' : 'warning'} /></View>; })}</Row></View>)}
+        <Button variant="ghost" title="간단히 보기" icon="chevron-up" onPress={() => setExpanded(false)} />
+      </Card>}
       {Object.entries(fieldErrors).filter(([key]) => !attached(key) && key !== 'measured_at').map(([key, message]) => <Body key={key} style={{ color: colors.danger }}>{message}</Body>)}
       {Object.entries(detail.validation).filter(([key]) => !attached(key)).map(([key, check]) => <Body key={key} style={{ color: colors.warning, fontSize: 13 }}>확인 필요 · {check.message}</Body>)}
       {detail.smi != null && <Card><Text style={{ color: colors.ink, fontWeight: '600' }}>골격근량 지수(SMI) {detail.smi.toFixed(2)}</Text><Body muted style={{ fontSize: 13 }}>키에 비해 근육이 얼마나 있는지 보여주는 지표예요. 입력한 키와 골격근량으로 계산해요.</Body></Card>}
