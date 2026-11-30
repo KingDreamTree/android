@@ -12,7 +12,7 @@ import { ExerciseIllustration, ExerciseMiniCard, StatChips } from '../components
 import { enterAnimation, useReducedMotion } from '../components/motion';
 import { useApp } from '../state/AppState';
 import { dayFocus } from '../lib/home-state';
-import { dayState, exerciseVideo } from '../lib/routine-view';
+import { dayState, exerciseVideo, restNote } from '../lib/routine-view';
 import { loadText } from '../lib/exercise-format';
 import { localizePartKeys } from '../lib/part-names';
 import type { RootNavigation, RootStackParams } from '../navigation';
@@ -28,8 +28,7 @@ export default function RoutineDayScreen() {
   if (!routine || !day || !exercise) return <Screen><Header title="상세보기" back={() => nav.goBack()} /><Empty icon="barbell-outline" title="DAY 정보를 찾지 못했어요" text="루틴이 바뀌었을 수 있어요. 루틴 화면에서 다시 열어주세요." /></Screen>;
   const video = exerciseVideo(exercise);
   const footer = state === 'current' && !routine.progress.is_completed ? <Button title="오늘의 운동 시작" icon="play" onPress={() => nav.navigate('Workout')} /> : undefined;
-  return <Screen footer={footer}>
-    <Header title="상세보기" back={() => nav.goBack()} />
+  return <Screen footer={footer} header={<Header title="상세보기" back={() => nav.goBack()} />}>
     <View style={{ gap: 4 }}>
       <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>DAY {day.day_order}</Text>
       <Text style={[type('body2'), { color: colors.muted }]}>{[dayFocus(day), `운동 ${day.exercises.length}개`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
@@ -37,12 +36,13 @@ export default function RoutineDayScreen() {
     {/* key: the focused exercise re-enters when another one is picked */}
     <Animated.View key={exercise.order_index} entering={enterAnimation(reduced)} style={{ gap: 16 }}>
       <StatChips exercise={exercise} />
+      {restNote(exercise) ? <Text style={[type('body2'), { color: colors.muted }]}>{restNote(exercise)}</Text> : null}
       <Card style={{ gap: 14, borderRadius: radius.dayCard }}>
         <View style={{ gap: 2 }}>
           <Text style={[type('heading2', 'bold'), { color: colors.ink }]}>{exercise.name}</Text>
           {exercise.muscle_group ? <Text style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
         </View>
-        <ExerciseIllustration exercise={exercise} size="100%" />
+        <ExerciseIllustration exercise={exercise} height={196} />
         {exercise.rir != null && <Body style={type('body2')}>약 {exercise.rir}회 더 할 수 있는 여유를 남기고 멈춰요.</Body>}
         {exercise.load_guide && <View style={{ backgroundColor: colors.raised, padding: 12, borderRadius: radius.control, gap: 4 }}>
           <Text style={[type('body2', 'bold'), { color: colors.accent }]}>무게 {loadText(exercise)}</Text>

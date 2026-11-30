@@ -9,8 +9,8 @@ import { FadeIn, PressableScale, enterAnimation, useReducedMotion } from '../com
 import { haptic } from '../components/haptics';
 import { IllustrationStage } from '../components/brand';
 import { ExerciseIllustration, StatChips } from '../components/exercise';
-import { exerciseSummary, loadText } from '../lib/exercise-format';
-import { exerciseVideo, firstOpenStep, stepLabel } from '../lib/routine-view';
+import { loadText } from '../lib/exercise-format';
+import { exerciseVideo, firstOpenStep, noteCoversRir, restNote, stepLabel } from '../lib/routine-view';
 import { dayFocus } from '../lib/home-state';
 import { localizePartKeys } from '../lib/part-names';
 import type { RoutineExercise } from '../../shared/contracts';
@@ -108,12 +108,15 @@ export default function WorkoutScreen() {
     </View>
   </Screen>;
 
-  const showWorkout = ready || today ? Boolean(day) && !(progress?.is_completed && !pending) : false;
+  const showWorkout = (ready || today ? Boolean(day) && !(progress?.is_completed && !pending) : false) && exercises.length > 0;
   const label = stepLabel(step, exercises);
-  const footer = !(ready && day && (!progress?.is_completed || pending)) ? undefined
+  const footer = !(ready && day && (!progress?.is_completed || pending)) || (!pending && exercises.length === 0) ? undefined
     : listView || pending ? <Button title={pending ? '저장 중인 완료 기록 다시 보내기' : '오늘 운동 완료'} busy={task.busy} onPress={confirm} />
-    : <View style={{ gap: 10 }}>
-      <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{label.step}{label.next ? <Text style={{ color: colors.ink }}>{`  ·  NEXT  ${label.next}`}</Text> : null}</Text>
+    : <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
+        <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flex: 1 }]}>{label.step}{label.next ? <Text style={{ color: colors.ink }}>{`  ·  NEXT  ${label.next}`}</Text> : null}</Text>
+        {!allChecked && <Pressable accessibilityRole="button" accessibilityLabel="여기까지 하고 완료 기록하기" onPress={confirm} style={{ minHeight: 48, minWidth: 48, paddingLeft: 12, justifyContent: 'center' }}><Text style={[type('caption', 'medium'), { color: colors.muted, textDecorationLine: 'underline' }]}>여기까지 완료</Text></Pressable>}
+      </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}><Button variant="secondary" title="자세가이드" icon="body-outline" onPress={() => current && setGuide(current)} /></View>
         <View style={{ flex: 1.3 }}>{allChecked
@@ -122,56 +125,70 @@ export default function WorkoutScreen() {
             ? <Button title="다음 운동" icon="arrow-forward" onPress={finishCurrent} />
             : <Button title="이 운동 완료" icon="checkmark" onPress={finishCurrent} />}</View>
       </View>
-      {!allChecked && <Pressable accessibilityRole="button" onPress={confirm} style={{ minHeight: 40, alignItems: 'center', justifyContent: 'center' }}><Text style={[type('caption', 'medium'), { color: colors.muted, textDecorationLine: 'underline' }]}>여기까지 하고 완료 기록하기</Text></Pressable>}
     </View>;
 
-  return <Screen refreshing={task.busy} onRefresh={load} footer={footer}>
-    <Header title={day ? `DAY ${progress ? displayProgress(progress).nextDay : day.day_order} 루틴` : '오늘의 운동'} back={() => nav.goBack()} right={showWorkout ? <PressableScale accessibilityRole="button" accessibilityLabel={listView ? '한 운동씩 보기' : '전체 목록 보기'} onPress={() => { setListView(v => !v); haptic.selection(); }} hitSlop={8} style={styles.toggle}><Ionicons name={listView ? 'albums-outline' : 'list-outline'} size={20} color={colors.ink} /></PressableScale> : undefined} />
+  return <Screen refreshing={task.busy} onRefresh={load} footer={footer} header={<Header title={day ? `DAY ${progress ? displayProgress(progress).nextDay : day.day_order} 루틴` : '오늘의 운동'} back={() => nav.goBack()} right={showWorkout ? <PressableScale accessibilityRole="button" accessibilityLabel={listView ? '한 운동씩 보기' : '전체 목록 보기'} onPress={() => { setListView(v => !v); haptic.selection(); }} hitSlop={8} style={styles.toggle}><Ionicons name={listView ? 'albums-outline' : 'list-outline'} size={20} color={colors.ink} /></PressableScale> : undefined} />}>
     {!day && <ErrorNotice message={task.error} retry={load} />}
     {/* Loading or a failed load is not "no routine": show the empty state only when the server said so. */}
     {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? (progress?.is_completed
       ? <Empty image={illustrations.workoutComplete} title="4주기 루틴을 모두 마쳤어요" text="꾸준히 쌓은 변화를 사진으로 다시 비교해보세요." action={<View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" onPress={reanalyze} /><Button secondary title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} /></View>} />
       : <Empty title="오늘의 루틴을 준비해볼까요?" text="먼저 나에게 맞는 운동 루틴을 만들어주세요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} />) : <>
-      <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={[type('heading2', 'bold'), { color: colors.ink }]}>오늘 해야하는{'\n'}루틴이에요</Text>
-        <Text style={[type('body2'), { color: colors.muted }]}>{[dayFocus(day), `${exercises.length}가지 운동`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
+      {exercises.length === 0 && !pending ? <Empty icon="barbell-outline" title="오늘 운동 목록이 비어 있어요" text="루틴 정보를 다시 불러와 주세요. 계속 비어 있으면 루틴을 다시 만들어주세요." action={<Button title="다시 불러오기" icon="refresh" busy={task.busy} onPress={load} />} /> : <>
+      {/* Title + segments + step card share one 12dp-gap block so the whole step fits a 360×780dp screen. */}
+      <View style={{ gap: 12 }}>
+        <View style={{ gap: 2 }}>
+          <Text accessibilityRole="header" numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink }]}>오늘 해야하는 루틴이에요</Text>
+          <Text accessibilityLabel={`${[dayFocus(day), `${exercises.length}가지 운동`].filter(Boolean).join(', ')}, ${checked.length}개 완료`} numberOfLines={1} style={[type('caption'), { color: colors.muted }]}>{[dayFocus(day), `${exercises.length}가지 운동`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <Segments exercises={exercises} checked={checked} step={listView ? -1 : step} onPick={listView ? undefined : goTo} />
+        {pending && <Card><Body>이전에 전송한 기록의 저장 여부를 확인해야 해요. 다시 보내도 한 번만 기록돼요.</Body></Card>}
+        <ErrorNotice message={task.error} retry={load} />
+        {listView
+          ? <View style={{ gap: 12 }}>{exercises.map(e => <ExerciseCard key={e.order_index} exercise={e} checked={checked.includes(e.order_index)} onToggle={() => setChecked(list => list.includes(e.order_index) ? list.filter(id => id !== e.order_index) : [...list, e.order_index])} />)}</View>
+          : current && <Animated.View key={current.order_index} entering={reduced ? enterAnimation(true) : (direction > 0 ? SlideInRight : SlideInLeft).duration(280)} exiting={reduced ? undefined : FadeOut.duration(120)}>
+            <StepCard exercise={current} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} />
+          </Animated.View>}
       </View>
-      <Segments exercises={exercises} checked={checked} step={listView ? -1 : step} onPick={listView ? undefined : goTo} />
-      {pending && <Card><Body>이전에 전송한 기록의 저장 여부를 확인해야 해요. 다시 보내도 한 번만 기록돼요.</Body></Card>}
-      <ErrorNotice message={task.error} retry={load} />
-      {listView
-        ? <>{exercises.map(e => <ExerciseCard key={e.order_index} exercise={e} checked={checked.includes(e.order_index)} onToggle={() => setChecked(list => list.includes(e.order_index) ? list.filter(id => id !== e.order_index) : [...list, e.order_index])} />)}</>
-        : current && <Animated.View key={current.order_index} entering={reduced ? enterAnimation(true) : (direction > 0 ? SlideInRight : SlideInLeft).duration(280)} exiting={reduced ? undefined : FadeOut.duration(120)}>
-          <StepCard exercise={current} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} />
-        </Animated.View>}
+      </>}
       <Text style={[type('caption'), { color: colors.subtle }]}>{today?.disclaimer}</Text>
     </>}
     <GuideSheet exercise={guide} onClose={() => setGuide(null)} />
   </Screen>;
 }
 
-/** One segment per exercise: checked = Yellow 500, in focus = Yellow 700, others = raised. Tap to jump. */
+/**
+ * One segment per exercise: checked = Yellow 500, in focus = Yellow 700, others = raised.
+ * Each segment is its own 24dp-tall button (+12dp hit slop above and below = 48dp) with a TalkBack label.
+ */
 function Segments({ exercises, checked, step, onPick }: { exercises: RoutineExercise[]; checked: number[]; step: number; onPick?: (i: number) => void }) {
-  return <View accessible accessibilityRole="progressbar" accessibilityLabel={`운동 ${exercises.length}개 중 ${checked.length}개 완료`} style={{ flexDirection: 'row', gap: 4 }}>
-    {exercises.map((e, i) => <Pressable key={e.order_index} disabled={!onPick} onPress={() => onPick?.(i)} hitSlop={{ top: 12, bottom: 12 }} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: checked.includes(e.order_index) ? colors.accent : i === step ? yellow[700] : colors.raised }} />)}
+  return <View style={{ flexDirection: 'row', gap: 4 }}>
+    {exercises.map((e, i) => {
+      const done = checked.includes(e.order_index); const now = i === step;
+      return <Pressable key={e.order_index} disabled={!onPick} onPress={() => onPick?.(i)} hitSlop={{ top: 12, bottom: 12 }}
+        accessibilityRole="button" accessibilityState={{ selected: now, disabled: !onPick }} accessibilityLabel={`${i + 1}번째 운동 ${e.name}, ${done ? '완료' : now ? '지금 보는 운동' : '남음'}`}
+        style={{ flex: 1, height: 24, justifyContent: 'center' }}>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: done ? colors.accent : now ? yellow[700] : colors.raised }} />
+      </Pressable>;
+    })}
   </View>;
 }
 
+/** Fixed height of the step illustration (dp): keeps header + title + segments + card + footer on one S23 screen. */
+const STEP_ART_HEIGHT = 180;
 function StepCard({ exercise: e, index, done, onUncheck }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void }) {
-  return <Card style={[{ gap: 14, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+  const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
+  return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 }}>
       <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>Step {index + 1}</Text></View>
-      {e.muscle_group ? <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
+      {e.muscle_group ? <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
       <View style={{ flex: 1 }} />
-      {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={8} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
+      {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={12} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
     </View>
-    <View style={{ gap: 4 }}>
-      <Text style={[type('heading2', 'bold'), { color: colors.ink }]}>{e.name}</Text>
-      <Text style={[type('body2'), { color: colors.muted }]}>{exerciseSummary(e)}</Text>
-    </View>
-    <ExerciseIllustration exercise={e} size="100%" />
+    <Text numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink }]}>{e.name}</Text>
+    <ExerciseIllustration exercise={e} height={STEP_ART_HEIGHT} />
+    {/* The chips carry sets/reps/weight (no separate summary line); rest that did not fit stays in the note. */}
     <StatChips exercise={e} />
-    {e.rir != null && <Text style={[type('body2'), { color: colors.ink }]}>약 {e.rir}회 더 할 수 있는 여유를 남기고 멈춰요.</Text>}
+    {notes ? <Text numberOfLines={2} style={[type('caption'), { color: colors.muted }]}>{notes}</Text> : null}
   </Card>;
 }
 
@@ -184,9 +201,10 @@ function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null
       <View style={styles.grabber} />
       <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
         <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세가이드</Text>
-        <ExerciseIllustration exercise={e} size={160} style={{ alignSelf: 'center' }} />
+        <ExerciseIllustration exercise={e} height={150} />
         {e.note ? <Body style={type('body2')}>{e.note}</Body> : <Body muted style={type('body2')}>이 운동에는 별도 안내가 없어요. 영상으로 동작을 확인해보세요.</Body>}
-        {e.rir != null && <Body muted style={type('body2')}>약 {e.rir}회 더 할 수 있을 때 세트를 멈춰요.</Body>}
+        {e.rir != null && !noteCoversRir(e.note) && <Body muted style={type('body2')}>약 {e.rir}회 더 할 수 있을 때 세트를 멈춰요.</Body>}
+        {restNote(e) ? <Body muted style={type('body2')}>{restNote(e)}</Body> : null}
         {e.load_guide && <Body muted style={type('body2')}>무게 {loadText(e)} · {localizePartKeys(e.load_guide.basis)}</Body>}
         {video && <Button variant="outline" title="자세 영상 열기" icon="open-outline" onPress={() => void Linking.openURL(video)} />}
         <Button variant="secondary" title="닫기" onPress={onClose} />

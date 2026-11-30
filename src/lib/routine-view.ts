@@ -65,3 +65,14 @@ export function firstOpenStep(orders: readonly number[], checked: readonly numbe
   const i = orders.findIndex(order => !checked.includes(order));
   return i >= 0 ? i : Math.max(0, orders.length - 1);
 }
+
+/** Rest that did not fit in the three chips (R4): shown as its own line so rest_sec is never dropped. */
+export function restNote(e: Parameters<typeof exerciseChips>[0]): string | null {
+  if (!e.rest_sec) return null;
+  return exerciseChips(e).some(c => c.label === '휴식') ? null : `세트 사이 휴식 ${e.rest_sec}초`;
+}
+
+/** The coach note already talks about reps in reserve, so the separate RIR line would repeat it. */
+export function noteCoversRir(note: string | null | undefined): boolean {
+  return Boolean(note && /여유|RIR|남[는기겨]|더 할 수/.test(note));
+}

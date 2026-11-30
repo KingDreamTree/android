@@ -27,7 +27,7 @@ export function Text(props: TextProps) {
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
 /** Auto-follow distance for chat-like screens (dp from the bottom). */
 export const FOLLOW_SLACK = 80;
-export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
+export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
   const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
   // followContent: only follow new content while the reader is already near the end (within FOLLOW_SLACK dp);
   // someone scrolled up to reread is never yanked down. A ref, not state: no re-render per scroll event.
@@ -35,7 +35,8 @@ export function Screen({ children, footer, dark = false, refreshing, onRefresh, 
   const onScroll = followContent ? (e: NativeSyntheticEvent<NativeScrollEvent>) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; nearEnd.current = isNearEnd(contentSize.height, contentOffset.y, layoutMeasurement.height, FOLLOW_SLACK); } : undefined;
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+      {header && <View style={s.fixedHeader}>{header}</View>}
+      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
@@ -148,7 +149,8 @@ export const s = StyleSheet.create({
   error: { padding: 16, borderRadius: radius.card, backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.dangerBase },
   emptyIcon: { backgroundColor: colors.raised, borderRadius: radius.md, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
   footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
-  footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  footerInner: { paddingHorizontal: 16, paddingVertical: 12, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  fixedHeader: { paddingHorizontal: 20, paddingTop: 4, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.bg },
   fieldLabel: { ...typeStyle('body2', 'medium'), color: colors.ink },
   input: { fontFamily: fonts.regular, minHeight: 52, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.control, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
 });

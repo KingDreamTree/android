@@ -40,3 +40,19 @@ test('workout step label and resume position', () => {
   assert.equal(firstOpenStep([1, 2, 3], [1, 2, 3]), 2);
   assert.equal(firstOpenStep([], []), 0);
 });
+
+import { noteCoversRir, restNote } from './routine-view.ts';
+test('rest is kept as its own line when the chips are full (R4)', () => {
+  const full = ex({ load_guide: { min_kg: 20, max_kg: 20 }, sets: 4, reps: 12, rest_sec: 90 });
+  assert.equal(exerciseChips(full).some(c => c.label === '휴식'), false);
+  assert.equal(restNote(full), '세트 사이 휴식 90초');
+  // Rest already shown as a chip → no duplicate line.
+  assert.equal(restNote(ex()), null);
+  assert.equal(restNote(ex({ rest_sec: null })), null);
+});
+test('posture guide skips the RIR line when the note already covers it', () => {
+  assert.equal(noteCoversRir('12회를 마쳤을 때 2회 정도 여유가 남는 무게로 하세요.'), true);
+  assert.equal(noteCoversRir('RIR 2를 지켜주세요'), true);
+  assert.equal(noteCoversRir('허리를 곧게 펴고 천천히 내려가세요.'), false);
+  assert.equal(noteCoversRir(null), false);
+});
