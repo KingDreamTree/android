@@ -26,6 +26,7 @@ import AnalyzeScreen from './src/screens/AnalyzeScreen';
 import AnalysisScreen from './src/screens/AnalysisScreen';
 import RoutineScreen from './src/screens/RoutineScreen';
 import RoutineSetupScreen from './src/screens/RoutineSetupScreen';
+import RoutineDayScreen from './src/screens/RoutineDayScreen';
 import WorkoutScreen from './src/screens/WorkoutScreen';
 import CoachScreen from './src/screens/CoachScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
@@ -92,7 +93,7 @@ function MainNavigation() {
   const app = useApp();
   return <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={stackOptions}>
-      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />
+      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="RoutineDay" component={RoutineDayScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />
       <Stack.Screen name="Progress" component={ProgressScreen} options={record} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} options={record} />
     </Stack.Navigator>}
   </NavigationContainer>;
