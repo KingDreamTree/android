@@ -62,7 +62,7 @@ export default function HomeScreen() {
       </FadeIn>
       <FadeIn index={2}><CoachCard onPress={() => nav.navigate('Coach')} /></FadeIn>
       {options.newMeasurement && stage !== 'completed' && <FadeIn index={3}><Button variant="ghost" title="새로 측정하기" icon="camera-reverse-outline" busy={task.busy} onPress={newMeasurement} /></FadeIn>}
-      <Text style={[type('caption'), { color: colors.subtle }]}>{app.config?.local_demo ? '로컬 체험 · 분석과 코치는 샘플이며 운동 기록은 저장됩니다.' : '사진 기반 비교는 운동 계획을 위한 참고 정보예요.'}</Text>
+      {app.config?.local_demo && <Text style={[type('caption'), { color: colors.muted }]}>로컬 체험 · 분석과 코치는 샘플이며 운동 기록은 저장돼요.</Text>}
   </Screen>;
 }
 
@@ -116,7 +116,7 @@ function BeforeHero({ busy, onStart }: { busy: boolean; onStart: () => void }) {
   const app = useApp();
   return <HeroShell tone="neutral">
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-      <HeroText label="오늘의 액션" title={'목표 체형과\n지금의 나를 비교해요'} body="사진 두 장이면 준비가 끝나요." />
+      <HeroText label="시작하기" title={'목표 체형과\n지금의 나를 비교해요'} />
       <IllustrationStage source={illustrations.photoGuide} width={92} height={124} glow={false} />
     </View>
     <View style={styles.flowRow}>{['사진 등록', 'AI 분석', '맞춤 루틴'].map((step, i) => <React.Fragment key={step}>
@@ -150,7 +150,7 @@ function AnalyzedHero() {
   const valid = typeof score === 'number' && validProgressScore(score);
   return <HeroShell tone="neutral">
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <HeroText label="분석 완료" title={'나에게 맞는 루틴을\n만들 차례예요'} body="결과를 확인하고 운동할 날을 고르세요." />
+      <HeroText label="분석 완료" title={'나에게 맞는 루틴을\n만들 차례예요'} />
       {valid ? <ScoreRing score={score} size={88} stroke={7} accessibilityLabel={`목표 체형 유사도 ${Math.round(score)}점, 100점 만점`}>
         <AnimatedNumber value={Math.round(score)} style={[metric.md, { color: colors.ink }]} delay={200} />
         <Text style={[type('caption'), { color: colors.muted }]}>유사도</Text>

@@ -25,11 +25,11 @@ type Chip = { text: string; tone: 'accent' | 'neutral' | 'success'; side: 'left'
 type Slide = { key: string; step: string; title: [string, string, string]; body: string; image: number; chips: Chip[]; /** bust render cut at the edges: show it in a round portrait frame */ portrait?: boolean };
 /** title = [before, highlighted, after] */
 const SLIDES: Slide[] = [
-  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표 사진과 현재 사진 두 장이면 충분해요. AI가 부위별 차이를 찾아 유사도로 알려드려요.', image: illustrations.photoGuide,
+  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표와 현재 사진 두 장으로 부위별 차이를 알려드려요.', image: illustrations.photoGuide,
     chips: [{ text: '목표 사진', tone: 'accent', side: 'left', inset: 0.02, y: 0.18 }, { text: '현재 사진', tone: 'neutral', side: 'right', inset: 0.02, y: 0.52 }] },
-  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동할 수 있는 날만 고르면, 차이가 큰 부위를 중심으로 매일의 운동을 짜드려요.', image: illustrations.onboardingHero,
+  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동 횟수만 고르면 약한 부위 중심으로 루틴을 짜드려요.', image: illustrations.onboardingHero,
     chips: [{ text: '주 3일 · 4주 플랜', tone: 'accent', side: 'right', inset: 0.02, y: 0.08 }, { text: '부위별 집중', tone: 'neutral', side: 'left', inset: 0, y: 0.9 }] },
-  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '운동 후 힘들었던 점을 말하면 루틴을 바꿔드려요. 다시 찍은 사진으로 목표에 얼마나 가까워졌는지 확인하세요.', image: illustrations.coachApplied,
+  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '힘들었던 점을 말하면 루틴을 바꾸고, 변화는 매달 기록해요.', image: illustrations.coachApplied,
     chips: [{ text: '스쿼트 → 레그프레스', tone: 'success', side: 'left', inset: 0, y: 0.02 }, { text: '이번 달 유사도 기록', tone: 'neutral', side: 'right', inset: 0, y: 0.86 }], portrait: true },
 ];
 
@@ -89,7 +89,7 @@ export default function OnboardingScreen() {
           : app.signedIn ? <Button title="시작하기" onPress={finish} />
           : <View style={{ gap: 10 }}>
             <KakaoButton onPress={start} busy={task.busy} hint={kakaoConfigured ? undefined : KAKAO_NOT_CONFIGURED} />
-            <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>{kakaoConfigured ? '카카오 계정으로 로그인하고 기록을 안전하게 이어가세요.' : KAKAO_NOT_CONFIGURED}</Text>
+            {!kakaoConfigured && <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>{KAKAO_NOT_CONFIGURED}</Text>}
           </View>}
       </View>
     </SafeAreaView>

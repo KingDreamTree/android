@@ -43,7 +43,7 @@ export async function inspectPhoto(photo: PhotoFile, source: LocalPhoto['source'
     const landmarks = poses[0];
     if (landmarks.length !== 33 || landmarks.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 10 || Math.abs(p.y) > 10)) throw new Error('자세를 정확히 읽지 못했어요. 다른 사진으로 시도해주세요.');
     const visible = (indexes: number[]) => indexes.every(i => (landmarks[i].visibility ?? 0) >= 0.5);
-    if (!visible([11, 12, 23, 24]) && !visible([23, 24, 25, 26])) throw new Error('어깨와 골반 또는 골반과 무릎이 잘 보이도록 촬영해주세요.');
+    if (!visible([11, 12, 23, 24]) && !visible([23, 24, 25, 26])) throw new Error('어깨·골반 또는 골반·무릎이 잘 보이는 사진을 골라주세요.');
     const xs = landmarks.map(p => p.x); const ys = landmarks.map(p => p.y);
     const area = Math.min(1, Math.max(0, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))));
     return { ...photo, landmarks, basis: visible([11, 12, 23, 24]) ? 'TORSO' : 'HIP_KNEE', area, source };

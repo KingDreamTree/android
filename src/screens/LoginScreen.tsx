@@ -39,7 +39,7 @@ export default function LoginScreen() {
         {notice && !task.error && <View accessibilityRole="alert" style={styles.notice}><Text style={[type('body2'), { color: colors.success }]}>{notice}</Text></View>}
         <ErrorNotice message={task.error ?? error} />
         <KakaoButton onPress={start} busy={task.busy} hint={kakaoConfigured ? undefined : KAKAO_NOT_CONFIGURED} />
-        <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>{kakaoConfigured ? '카카오 계정으로 로그인하고 기록을 안전하게 이어가세요.' : KAKAO_NOT_CONFIGURED}</Text>
+        {!kakaoConfigured && <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>{KAKAO_NOT_CONFIGURED}</Text>}
       </View>
     </SafeAreaView>
   </View>;
