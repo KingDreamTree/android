@@ -8,6 +8,7 @@ import { useProgressRecords } from '../state/ProgressState';
 import { useProgressData } from '../lib/useProgressData';
 import { progressDate, progressMonth, validProgressScore } from '../lib/progress-history';
 import { displayPartName } from '../lib/analysis-format';
+import { partNameKo } from '../lib/part-names';
 import type { RootStackParams } from '../navigation';
 
 export default function ProgressDetailScreen({ route, navigation }: NativeStackScreenProps<RootStackParams, 'ProgressDetail'>) {
@@ -35,7 +36,7 @@ export default function ProgressDetailScreen({ route, navigation }: NativeStackS
       <Card><Row style={{ alignItems: 'flex-start' }}><ProgressPhoto photo={data.reference_photo} title="처음 목표 이미지" /><ProgressPhoto photo={data.user_photo} title={`${progressMonth(data.measured_at)} 사진`} /></Row></Card>
       <Card><Text accessibilityRole="header" style={[s.subtitle, { color: colors.accent }]}>AI 분석 총평</Text><Body>{overall?.summary || '이 기록에는 저장된 총평이 없어요.'}</Body></Card>
       {overall?.key_differences?.length ? <Card><Text style={s.subtitle}>주요 차이</Text>{overall.key_differences.map((text, i) => <Body key={i}>{text}</Body>)}</Card> : null}
-      {result.parts.map(part => <Card key={part.class_name}><Text style={s.subtitle}>{displayPartName(part.name_ko || part.class_name)}</Text><Body>{part.assessment || part.blocked_reason || '비교하기 어려운 부위예요.'}</Body>{part.differences.map((text, i) => <Body muted key={i}>{text}</Body>)}</Card>)}
+      {result.parts.map(part => <Card key={part.class_name}><Text style={s.subtitle}>{partNameKo(part.class_name, [part])}</Text><Body>{part.assessment || part.blocked_reason || '비교하기 어려운 부위예요.'}</Body>{part.differences.map((text, i) => <Body muted key={i}>{text}</Body>)}</Card>)}
       {overall?.realistic_direction?.summary && <Card><Text style={s.subtitle}>앞으로의 운동 방향</Text><Body>{overall.realistic_direction.summary}</Body></Card>}
       {overall?.comparison_limitations?.map((text, i) => <Body muted key={i}>{text}</Body>)}
       <Body muted style={{ fontSize: 12 }}>{result.disclaimer}</Body>

@@ -14,6 +14,7 @@ import { useApp } from '../state/AppState';
 import { dayFocus } from '../lib/home-state';
 import { dayState, exerciseVideo } from '../lib/routine-view';
 import { loadText } from '../lib/exercise-format';
+import { localizePartKeys } from '../lib/part-names';
 import type { RootNavigation, RootStackParams } from '../navigation';
 
 export default function RoutineDayScreen() {
@@ -39,13 +40,13 @@ export default function RoutineDayScreen() {
       <Card style={{ gap: 14, borderRadius: radius.dayCard }}>
         <View style={{ gap: 2 }}>
           <Text style={[type('heading2', 'bold'), { color: colors.ink }]}>{exercise.name}</Text>
-          {exercise.muscle_group ? <Text style={[type('body2'), { color: colors.muted }]}>{exercise.muscle_group}</Text> : null}
+          {exercise.muscle_group ? <Text style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
         </View>
         <ExerciseIllustration exercise={exercise} size="100%" />
         {exercise.rir != null && <Body style={type('body2')}>약 {exercise.rir}회 더 할 수 있는 여유를 남기고 멈춰요.</Body>}
         {exercise.load_guide && <View style={{ backgroundColor: colors.raised, padding: 12, borderRadius: radius.control, gap: 4 }}>
           <Text style={[type('body2', 'bold'), { color: colors.accent }]}>무게 {loadText(exercise)}</Text>
-          <Text style={[type('caption'), { color: colors.muted }]}>{exercise.load_guide.basis} · 남은 횟수 기준에 맞춰 조절해주세요.</Text>
+          <Text style={[type('caption'), { color: colors.muted }]}>{localizePartKeys(exercise.load_guide.basis)} · 남은 횟수 기준에 맞춰 조절해주세요.</Text>
         </View>}
         {exercise.note ? <Body muted style={type('body2')}>{exercise.note}</Body> : null}
         {video && <Button variant="outline" title="자세 영상 보기" icon="play-circle-outline" onPress={() => void Linking.openURL(video)} />}

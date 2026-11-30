@@ -12,6 +12,7 @@ import { blockedBadge, displayPartName, gapTone, hasScore, judgedParts, priority
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
+import { localizePartKeys, partNameKo } from '../lib/part-names';
 import { useMeasureOptions, useNewMeasurement, usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 
 type Size = { width: number; height: number };
@@ -95,7 +96,8 @@ export default function AnalysisScreen() {
   const [photos, setPhotos] = useState<{ reference?: string; user?: string }>({});
   const loadedSession = useRef<string | null>(null);
   const result = app.analysis; const pickable = result ? judgedParts(result.parts) : []; const part = pickable.find(p => p.class_name === selected);
-  const partName = (p: { class_name: string; name_ko?: string | null }) => displayPartName(p.name_ko || bodyParts.find(b => b.class_name === p.class_name)?.name_ko || p.class_name);
+  // name_ko from the result, then body-parts, then the static map; never the raw class_name.
+  const partName = (p: { class_name: string; name_ko?: string | null }) => p.name_ko?.trim() ? displayPartName(p.name_ko) : partNameKo(p.class_name, bodyParts);
   const sessionId = app.session?.session_id;
   useEffect(() => {
     if (!sessionId || !result) return;
@@ -138,7 +140,7 @@ export default function AnalysisScreen() {
       {options.replacePhotos ? <Button secondary title="사진 바꾸기" icon="swap-horizontal-outline" busy={task.busy} onPress={replacePhotos} />
         : options.newMeasurement ? <Button secondary title="새로 측정하기" icon="camera-reverse-outline" busy={task.busy} onPress={newMeasurement} /> : null}
       <ErrorNotice message={mediaError} retry={() => void app.refresh()} />
-      {pickable.length > 0 && <><Label>부위별 비교</Label><Text style={s.subtitle}>{priorityHeadline(result.overall?.priority_parts, result.parts)}</Text>
+      {pickable.length > 0 && <><Label>부위별 비교</Label><Text style={s.subtitle}>{localizePartKeys(priorityHeadline(result.overall?.priority_parts, result.parts), [...result.parts, ...bodyParts])}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{pickable.map(p => { const on = selected === p.class_name; const gap = gapTone(p.gap_level); return <PressableScale key={p.class_name} haptic="selection" accessibilityRole="button" accessibilityLabel={`${partName(p)}, ${gap.label}`} accessibilityState={{ selected: on }} onPress={() => setSelected(p.class_name)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderRadius: radius.chip, backgroundColor: on ? colors.accent : colors.surface, borderWidth: 1, borderColor: on ? colors.accent : colors.line }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: toneColor(gap.tone), borderWidth: on ? 1 : 0, borderColor: colors.onAccent }} /><Text style={[type('body2', on ? 'bold' : 'medium'), { color: on ? colors.onAccent : colors.ink }]}>{partName(p)}</Text></PressableScale>; })}</ScrollView></>}
       <Card style={{ padding: 14 }}><Row style={{ alignItems: 'flex-start' }}><ComparePhoto sessionId={sessionId!} kind="reference" title="나의 레퍼런스" info={segmentation?.reference} local={app.draft?.reference} fallback={photos.reference} selected={segmentation?.comparable.cross_paired ? selected?.replace(/Left|Right/g, side => side === 'Left' ? 'Right' : 'Left') || null : selected} /><ComparePhoto sessionId={sessionId!} kind="user" title="현재의 나" info={segmentation?.user} local={app.draft?.user} fallback={photos.user} selected={selected} /></Row><Body muted style={{ fontSize: 11 }}>부위별 비교는 촬영 각도·조명·옷차림에 영향을 받아요.</Body></Card>
       {part && <Card><Row><Text style={[s.subtitle, { flex: 1 }]}>{partName(part)}</Text>{(() => { const gap = gapTone(part.gap_level); return gap.tone === 'neutral' ? <Badge>{gap.label}</Badge> : <FeedbackBadge tone={gap.tone}>{gap.label}</FeedbackBadge>; })()}</Row>{blockedBadge(part, result.inbody_id) && <Badge dark>{blockedBadge(part, result.inbody_id)}</Badge>}<Body>{part.assessment || '이 사진에서는 정확하게 판단하기 어려워요.'}</Body>{part.differences.map((d, i) => <Body muted key={i}>• {d}</Body>)}{part.confidence && <Text style={{ color: colors.muted, fontSize: 12 }}>분석 신뢰도 · {{ HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }[part.confidence]}</Text>}</Card>}

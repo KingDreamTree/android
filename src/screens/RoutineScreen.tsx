@@ -17,11 +17,14 @@ import { useTask } from '../lib/useTask';
 import { useReanalyze } from '../state/useStartAnalysis';
 import { cycleTabs, dayState, type StepState } from '../lib/routine-view';
 import { dayFocus } from '../lib/home-state';
+import { localizePartKeys, partNamesKo } from '../lib/part-names';
 import type { RoutineDay } from '../../shared/contracts';
 
 export default function RoutineScreen() {
   const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask(); const reanalyze = useReanalyze(task.run);
   const routine = app.routine; const shown = routine ? displayProgress(routine.progress) : null;
+  // Server name_ko from the analysis wins over the static map for focus-area keys.
+  const known = app.analysis?.parts ?? [];
   return <Screen refreshing={app.busy} onRefresh={() => void app.refresh()}>
     <Header title="나의 루틴" />
     <ErrorNotice message={app.error} retry={() => void app.refresh()} />
@@ -29,9 +32,9 @@ export default function RoutineScreen() {
       <FadeIn><WeekTabs tabs={cycleTabs(routine.progress, routine.total_cycles)} /></FadeIn>
       <FadeIn index={1}><Card style={{ gap: 12 }}>
         <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주간 핵심목표</Text>
-        <Text style={[type('subheading', 'bold'), { color: colors.ink }]}>{routine.strategy?.headline || routine.goal || '꾸준함이 만드는 나의 변화'}</Text>
-        {routine.strategy?.body ? <Body muted style={type('body2')}>{routine.strategy.body}</Body> : null}
-        {routine.focus_areas.length > 0 && <View style={styles.focusRow}>{routine.focus_areas.map(area => <View key={area} style={styles.focusChip}><Text style={[type('caption', 'medium'), { color: colors.ink }]}>{area}</Text></View>)}</View>}
+        <Text style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
+        {routine.strategy?.body ? <Body muted style={type('body2')}>{localizePartKeys(routine.strategy.body, known)}</Body> : null}
+        {routine.focus_areas.length > 0 && <View style={styles.focusRow}>{partNamesKo(routine.focus_areas, known).map(area => <View key={area} style={styles.focusChip}><Text style={[type('caption', 'medium'), { color: colors.ink }]}>{area}</Text></View>)}</View>}
         <View style={{ gap: 8, paddingTop: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={[type('caption', 'medium'), { color: colors.muted }]}>주 {routine.exercise_days_per_week}일 · {routine.total_cycles}주</Text>

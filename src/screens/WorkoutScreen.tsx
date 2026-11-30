@@ -12,6 +12,7 @@ import { ExerciseIllustration, StatChips } from '../components/exercise';
 import { exerciseSummary, loadText } from '../lib/exercise-format';
 import { exerciseVideo, firstOpenStep, stepLabel } from '../lib/routine-view';
 import { dayFocus } from '../lib/home-state';
+import { localizePartKeys } from '../lib/part-names';
 import type { RoutineExercise } from '../../shared/contracts';
 import { useApp } from '../state/AppState';
 import { api, type Completion } from '../lib/api';
@@ -160,7 +161,7 @@ function StepCard({ exercise: e, index, done, onUncheck }: { exercise: RoutineEx
   return <Card style={[{ gap: 14, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>Step {index + 1}</Text></View>
-      {e.muscle_group ? <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{e.muscle_group}</Text> : null}
+      {e.muscle_group ? <Text style={[type('caption', 'medium'), { color: colors.muted }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
       <View style={{ flex: 1 }} />
       {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={8} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
     </View>
@@ -186,7 +187,7 @@ function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null
         <ExerciseIllustration exercise={e} size={160} style={{ alignSelf: 'center' }} />
         {e.note ? <Body style={type('body2')}>{e.note}</Body> : <Body muted style={type('body2')}>이 운동에는 별도 안내가 없어요. 영상으로 동작을 확인해보세요.</Body>}
         {e.rir != null && <Body muted style={type('body2')}>약 {e.rir}회 더 할 수 있을 때 세트를 멈춰요.</Body>}
-        {e.load_guide && <Body muted style={type('body2')}>무게 {loadText(e)} · {e.load_guide.basis}</Body>}
+        {e.load_guide && <Body muted style={type('body2')}>무게 {loadText(e)} · {localizePartKeys(e.load_guide.basis)}</Body>}
         {video && <Button variant="outline" title="자세 영상 열기" icon="open-outline" onPress={() => void Linking.openURL(video)} />}
         <Button variant="secondary" title="닫기" onPress={onClose} />
       </ScrollView>

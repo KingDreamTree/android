@@ -3,6 +3,7 @@
 // never a made-up number.
 import type { ProgressRecord, RoutineDay, RoutineProgress } from '../../shared/contracts';
 import { progressStats, sameProgressGoal, validProgressScore } from './progress-history.ts';
+import { localizePartKeys } from './part-names.ts';
 
 export type HomeStage = 'before' | 'analyzing' | 'analyzed' | 'routine' | 'completed';
 export type AnalyzingPhase = 'preparing' | 'running' | 'failed';
@@ -68,8 +69,8 @@ export function weekDone(strip: WeekDot[]) { return strip.filter(d => d === 'don
 /** "가슴 · 삼두": the day title, else up to three distinct muscle groups of its exercises; null when unknown. */
 export function dayFocus(day: Pick<RoutineDay, 'title' | 'exercises'> | null | undefined): string | null {
   if (!day) return null;
-  if (day.title?.trim()) return day.title.trim();
-  const groups = [...new Set(day.exercises.map(e => e.muscle_group?.trim()).filter((g): g is string => Boolean(g)))];
+  if (day.title?.trim()) return localizePartKeys(day.title.trim());
+  const groups = [...new Set(day.exercises.map(e => localizePartKeys(e.muscle_group?.trim())).filter((g): g is string => Boolean(g)))];
   return groups.length ? groups.slice(0, 3).join(' · ') : null;
 }
 

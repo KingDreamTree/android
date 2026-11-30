@@ -11,6 +11,7 @@ import type { RoutineExercise } from '../../shared/contracts';
 import { colors, gray, radius, Text, type } from './ui';
 import { PressableScale, Pulse } from './motion';
 import { exerciseChips, exerciseImage } from '../lib/routine-view';
+import { localizePartKeys } from '../lib/part-names';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 /** Rough body-part icon for the fallback tile (Figma icon set: arm / leg / body). */
@@ -53,7 +54,7 @@ export function ExerciseMiniCard({ exercise, selected = false, done = false, onP
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type('body2', 'bold'), { color: colors.ink }]} numberOfLines={2}>{exercise.name}</Text>
-        {exercise.muscle_group ? <Text style={[type('caption'), { color: colors.muted }]} numberOfLines={1}>{exercise.muscle_group}</Text> : null}
+        {exercise.muscle_group ? <Text style={[type('caption'), { color: colors.muted }]} numberOfLines={1}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
       </View>
       {done && <Ionicons name="checkmark-circle" size={18} color={colors.successBase} />}
     </View>
