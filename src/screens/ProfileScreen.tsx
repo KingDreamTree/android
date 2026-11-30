@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -16,6 +16,7 @@ import { haptic } from '../components/haptics';
 import { displayProgress } from '../lib/routine-progress';
 import { weekDone, weekStrip } from '../lib/home-state';
 import type { RootNavigation } from '../navigation';
+import { dialog } from '../components/dialog';
 
 const SUPPORT_URL = 'https://github.com/KingDreamTree/android/issues';
 const APP_VERSION = Constants.expoConfig?.version ?? '—';
@@ -32,17 +33,17 @@ export default function ProfileScreen() {
   const [debug, setDebug] = useState(false);
   const [versionTap] = useState(() => createTapCounter(5, 3000, () => {
     haptic.success();
-    Alert.alert('시연·개발 메뉴', '필요한 항목을 고르세요.', [
+    dialog.alert('시연·개발 메뉴', '필요한 항목을 고르세요.', [
       { text: '취소', style: 'cancel' },
       { text: '개발용 연결 상태 보기/숨기기', onPress: () => setDebug(v => !v) },
       { text: '온보딩 다시 보기', onPress: () => void onboarding.reset() },
     ]);
   }));
   const checkConnection = () => void connectionTask.run(async signal => { const result = await api.health(signal); setConnection(result.status === 'ok' ? result.mode === 'local_demo' ? '로컬 체험 서버에 연결되어 있어요. AI 결과는 샘플로 제공돼요.' : '서버에 정상적으로 연결되어 있어요.' : '서버 상태를 다시 확인해주세요.'); });
-  const logout = () => Alert.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요.\n로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
+  const logout = () => dialog.alert('로그아웃할까요?', '이 기기의 로그인 정보와 임시 기록이 지워져요.\n로그아웃해도 서버에 저장된 분석과 운동 기록은 유지돼요.', [{ text: '취소', style: 'cancel' }, { text: '로그아웃', onPress: () => void logoutTask.run(app.logout) }]);
   // Two steps: intent, then the exact scope. Success feedback is shown on the login screen.
-  const remove = () => Alert.alert('계정을 탈퇴할까요?', '탈퇴하면 RE:FIT의 모든 기록이 사라져요.', [{ text: '취소', style: 'cancel' }, {
-    text: '계속', style: 'destructive', onPress: () => Alert.alert('삭제되는 데이터를 확인해주세요', '• 등록한 사진과 체형 분석 결과\n• 인바디 수치\n• 루틴과 운동·변경 기록\n\n삭제 후에는 복원할 수 없습니다.', [{ text: '취소', style: 'cancel' }, { text: '모두 삭제하고 탈퇴', style: 'destructive', onPress: () => void deleteTask.run(app.deleteAccount) }]),
+  const remove = () => dialog.alert('계정을 탈퇴할까요?', '탈퇴하면 RE:FIT의 모든 기록이 사라져요.', [{ text: '취소', style: 'cancel' }, {
+    text: '계속', style: 'destructive', onPress: () => dialog.alert('삭제되는 데이터를 확인해주세요', '• 등록한 사진과 체형 분석 결과\n• 인바디 수치\n• 루틴과 운동·변경 기록\n\n삭제 후에는 복원할 수 없습니다.', [{ text: '취소', style: 'cancel' }, { text: '모두 삭제하고 탈퇴', style: 'destructive', onPress: () => void deleteTask.run(app.deleteAccount) }]),
   }]);
   const contact = () => void supportTask.run(async () => { await Linking.openURL(SUPPORT_URL).catch(() => { throw new Error('문의 페이지를 열지 못했어요. 브라우저에서 ' + SUPPORT_URL + ' 로 접속해주세요.'); }); });
   const shown = app.routine ? displayProgress(app.routine.progress) : null;

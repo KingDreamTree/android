@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
@@ -14,6 +14,7 @@ import { isDefinitiveRejection, type PendingCoachApply } from '../lib/workflows'
 import { chatText, decideCoachRetry, toolEventLabel } from '../lib/coach-flow';
 import { useTask } from '../lib/useTask';
 import type { RootNavigation } from '../navigation';
+import { dialog } from '../components/dialog';
 
 export default function CoachScreen() {
   const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask();
@@ -93,7 +94,7 @@ export default function CoachScreen() {
       throw error;
     }
   });
-  const newConversation = () => Alert.alert('현재 루틴으로 새 대화를 시작할까요?', pending ? '적용 요청은 서버에서 계속 처리될 수 있어요. 먼저 현재 루틴과 변경 이력을 확인해주세요.' : '이전 대화를 정리하고 현재 루틴을 기준으로 다시 상담해요.', [{ text: '돌아가기', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
+  const newConversation = () => dialog.alert('현재 루틴으로 새 대화를 시작할까요?', pending ? '적용 요청은 서버에서 계속 처리될 수 있어요. 먼저 현재 루틴과 변경 이력을 확인해주세요.' : '이전 대화를 정리하고 현재 루틴을 기준으로 다시 상담해요.', [{ text: '돌아가기', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
   const limitReached = Boolean(history && history.turn >= history.max_turns);
   const canType = ready && !pending && Boolean(app.routine) && !finalized && !limitReached;
   if (outcome) return <Screen footer={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보러 가기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />}>

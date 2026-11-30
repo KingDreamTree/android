@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, gray, illustrations, radius, type, yellow , AccentBar } from '../components/ui';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +27,7 @@ import { loadView } from '../lib/session-views';
 import { useLeaveGuard } from '../state/useLeaveGuard';
 import { useReanalyze } from '../state/useStartAnalysis';
 import type { RootNavigation } from '../navigation';
+import { dialog } from '../components/dialog';
 
 export default function WorkoutScreen() {
   const app = useApp(); const nav = useNavigation<RootNavigation>(); const task = useTask();
@@ -80,7 +81,7 @@ export default function WorkoutScreen() {
     setDone(true); await app.refresh();
     haptic.success();
   });
-  const confirm = () => pending || checked.length === day?.exercises.length ? complete() : Alert.alert('오늘 운동을 완료했나요?', '운동 기록에 오늘의 완료를 남겨요.', [{ text: '아직 운동 중', style: 'cancel' }, { text: '완료 기록', onPress: complete }]);
+  const confirm = () => pending || checked.length === day?.exercises.length ? complete() : dialog.alert('오늘 운동을 완료했나요?', '운동 기록에 오늘의 완료를 남겨요.', [{ text: '아직 운동 중', style: 'cancel' }, { text: '완료 기록', onPress: complete }]);
   const exercises = day?.exercises ?? [];
   const current = exercises[Math.min(step, Math.max(0, exercises.length - 1))] ?? null;
   const allChecked = exercises.length > 0 && checked.length === exercises.length;

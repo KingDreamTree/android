@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Progress, Row, Screen, Title, colors, Text } from '../components/ui';
 import { useApp } from '../state/AppState';
@@ -12,6 +12,7 @@ import { useLeaveGuard } from '../state/useLeaveGuard';
 import { SKIP_INBODY_FAILED, inbodySettled, needsExpand, normalizeMeasuredAt, removeOtherInbodies, skipInbody } from '../lib/inbody-flow';
 import type { InbodyDetail, InbodySegmentKey } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
+import { dialog } from '../components/dialog';
 
 const fields = [
   ['height', '키 (cm)'], ['weight', '체중 (kg)'], ['age', '나이'], ['skeletal_muscle_mass', '골격근량 (kg)'],
@@ -102,7 +103,7 @@ export default function InbodyScreen() {
       await removeOtherInbodies(detail.inbody_id, () => api.inbodies(sessionId), id => api.deleteInbody(id));
       const warnings = Object.values(updated.validation).map(v => v.message);
       if (warnings.length) {
-        Alert.alert('입력 수치를 한 번 더 확인해주세요', warnings.join('\n'), [{ text: '수정하기', style: 'cancel' }, { text: '확인했어요, 분석하기', onPress: () => nav.navigate('Analyze') }]);
+        dialog.alert('입력 수치를 한 번 더 확인해주세요', warnings.join('\n'), [{ text: '수정하기', style: 'cancel' }, { text: '확인했어요, 분석하기', onPress: () => nav.navigate('Analyze') }]);
         return;
       }
     }

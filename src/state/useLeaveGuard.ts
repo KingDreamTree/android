@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { Alert } from 'react-native';
+
 import { useNavigation } from '@react-navigation/native';
+import { dialog } from '../components/dialog';
 
 /**
  * Asks before leaving a screen with unsaved input (header back, Android hardware back, swipe).
@@ -11,7 +12,7 @@ export function useLeaveGuard(enabled: boolean, title: string, message: string) 
   useEffect(() => navigation.addListener('beforeRemove', event => {
     if (!enabled) return;
     event.preventDefault();
-    Alert.alert(title, message, [
+    dialog.alert(title, message, [
       { text: '계속 작성', style: 'cancel' },
       { text: '나가기', style: 'destructive', onPress: () => navigation.dispatch(event.data.action) },
     ]);

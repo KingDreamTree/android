@@ -1,11 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Alert, Image as RNImage, Linking, Platform } from 'react-native';
+import { Image as RNImage, Linking, Platform } from 'react-native';
 import { GALLERY_DENIED, GALLERY_SETTINGS_BODY, GALLERY_SETTINGS_TITLE, galleryAction } from './permissions';
 import { detectPose } from '../../modules/refit-pose';
 export { comparePhotos } from './pose-evaluation';
 import type { PhotoFile, LocalPhoto } from './api';
+import { dialog } from '../components/dialog';
 
 const directory = () => `${FileSystem.documentDirectory}refit-photos/`;
 export async function normalizePhoto(photo: PhotoFile, mirror = false, maxSide = 1600): Promise<PhotoFile> {
@@ -23,7 +24,7 @@ export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFi
   if (Platform.OS !== 'web') {
     const action = galleryAction(await ImagePicker.requestMediaLibraryPermissionsAsync());
     if (action === 'open-settings') {
-      Alert.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
+      dialog.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
       return [];
     }
     if (action === 'denied') throw new Error(GALLERY_DENIED);
