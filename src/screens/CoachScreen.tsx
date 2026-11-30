@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
-import { Badge, Body, Button, Card, Empty, ErrorNotice, Field, Header, Screen, Title, colors, s, Text, illustrations, Row } from '../components/ui';
+import { Badge, Body, Button, Card, Empty, ErrorNotice, FeedbackBadge, Header, Screen, Text, colors, illustrations, radius, type } from '../components/ui';
+import { FadeIn, PressableScale, useReducedMotion } from '../components/motion';
+import { Portrait } from '../components/brand';
+import { QUICK_QUESTIONS, splitChange } from '../lib/coach-view';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { storage } from '../lib/storage';
@@ -90,25 +95,110 @@ export default function CoachScreen() {
   });
   const newConversation = () => Alert.alert('현재 루틴으로 새 대화를 시작할까요?', pending ? '적용 요청은 서버에서 계속 처리될 수 있어요. 먼저 현재 루틴과 변경 이력을 확인해주세요.' : '이전 대화를 정리하고 현재 루틴을 기준으로 다시 상담해요.', [{ text: '돌아가기', style: 'cancel' }, { text: '새 대화 시작', onPress: () => void task.run(async () => { await clearPending(); await app.refresh(); await app.saveCoach(null); }) }]);
   const limitReached = Boolean(history && history.turn >= history.max_turns);
-  if (outcome) return <Screen><Header title="나의 코치" back={() => nav.goBack()} />
-    <Empty image={illustrations.coachApplied} title={outcome === 'applied' ? '다음 운동부터 새 루틴으로 진행돼요!' : '오늘 대화는 기록해뒀어요. 루틴은 그대로예요!'} text={outcome === 'applied' ? '바뀐 내용은 루틴과 변경 이력에서 확인할 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}
-      action={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보러 가기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />} />
+  const canType = ready && !pending && Boolean(app.routine) && !finalized && !limitReached;
+  if (outcome) return <Screen footer={<Button title={outcome === 'applied' ? '바뀐 루틴 보기' : '다음 운동 보러 가기'} onPress={() => outcome === 'applied' ? nav.navigate('Main', { screen: 'Routine' }) : nav.replace('Workout')} />}>
+    <Header title="나의 코치" back={() => nav.goBack()} />
+    <FadeIn style={{ alignItems: 'center', gap: 16, paddingTop: 24 }}>
+      <Portrait source={illustrations.coachApplied} size={168} overscan={1.04} offsetX={0.06} />
+      <Text accessibilityRole="header" style={[type('heading2', 'bold'), { color: colors.ink, textAlign: 'center' }]}>{outcome === 'applied' ? '다음 운동부터\n새 루틴으로 진행돼요!' : '오늘 대화는 기록해뒀어요.\n루틴은 그대로예요!'}</Text>
+      <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>{outcome === 'applied' ? '바뀐 내용은 루틴과 변경 이력에서 확인할 수 있어요.' : '다음 운동도 지금 루틴으로 이어가요.'}</Text>
+    </FadeIn>
   </Screen>;
-  return <Screen followContent footer={ready && !pending && app.routine && !finalized && !limitReached ? <><Field label="코치에게 보내기" placeholder="어떤 운동이 어렵거나 불편했나요?" value={text} onChangeText={setText} multiline maxLength={2000} editable={!task.busy} style={{ maxHeight: 130 }} /><Button title="보내기" icon="arrow-up" busy={task.busy} disabled={!text.trim()} onPress={() => send()} /></> : undefined}>
+  return <Screen followContent footer={canType ? <Composer value={text} onChange={setText} busy={task.busy} onSend={() => send()} /> : undefined}>
     <Header title="나의 코치" back={() => nav.goBack()} right={history ? <Badge>{history.turn} / {history.max_turns}</Badge> : undefined} />
     {!app.routine ? <Empty title="루틴을 만든 후 이야기해요" text="운동 루틴이 준비되면 피로도와 어려운 동작을 함께 조정할 수 있어요." action={<Button title="루틴 만들기" onPress={() => { if (app.analysis) nav.navigate('RoutineSetup'); else nav.navigate('Main', { screen: 'Home' }); }} />} /> : <>
       {app.config?.local_demo && <Badge>샘플 코치 · 실제 AI 상담은 연결 전입니다</Badge>}
-      <Title sub="운동의 강도, 불편한 동작, 바꾸고 싶은 점을 알려주세요.">오늘 운동,{ '\n' }어떠셨나요?</Title>
-      {!messages.length && <Card><Row><Image source={illustrations.coachApplied} accessible={false} resizeMode="contain" style={{ width: 72, height: 68 }} /><Text style={{ flex: 1, color: colors.accent, fontWeight: '700' }}>RE:FIT 코치</Text></Row><Body>안녕하세요! 오늘 몸의 느낌에 맞춰 다음 운동을 함께 조정해볼게요.</Body>{['운동 강도가 조금 높았어요', '이 운동을 다른 동작으로 바꾸고 싶어요', '운동 중 불편한 부위가 있었어요'].map(value => <Button key={value} secondary title={value} disabled={task.busy || !ready || Boolean(pending)} onPress={() => send(value)} />)}</Card>}
-      {messages.map((m, i) => <View key={i} accessible accessibilityLabel={`${m.role === 'user' ? '나' : 'RE:FIT 코치'}: ${m.text}`} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '94%', borderRadius: 20, borderBottomRightRadius: m.role === 'user' ? 6 : 20, backgroundColor: m.role === 'user' ? colors.selected : colors.raised, padding: 18, borderWidth: 1, borderColor: colors.line, gap: 7 }}>{m.role === 'assistant' && <Text style={{ fontSize: 11, color: colors.accent, fontWeight: '800' }}>RE:FIT COACH</Text>}<Body>{m.text}</Body></View>)}
-      {sending && <Card><Body>{sending}</Body><Row><Image source={illustrations.coachThinking} accessible={false} resizeMode="contain" style={{ width: 54, height: 61 }} /><Body muted>코치가 답변을 준비하고 있어요…</Body></Row></Card>}
-      {toolBadges.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{toolBadges.map(label => <Badge key={label}>{label}</Badge>)}</View>}
+      {!messages.length && !sending && <FadeIn style={{ gap: 14 }}>
+        <CoachBubble text={'안녕하세요! 오늘 운동은 어떠셨나요?\n강도, 불편한 동작, 바꾸고 싶은 점을 알려주시면 다음 운동을 함께 조정해볼게요.'} />
+        <View style={{ gap: 8, paddingLeft: 48 }}>{QUICK_QUESTIONS.map(value => <PressableScale key={value} haptic="selection" accessibilityRole="button" accessibilityLabel={`빠른 질문: ${value}`} disabled={task.busy || !ready || Boolean(pending)} onPress={() => send(value)} style={styles.quick}>
+          <Text style={[type('body2', 'medium'), { color: colors.ink }]}>{value}</Text><Ionicons name="arrow-up-circle" size={18} color={colors.accent} />
+        </PressableScale>)}</View>
+      </FadeIn>}
+      {messages.map((m, i) => m.role === 'user' ? <UserBubble key={i} text={m.text} /> : <CoachBubble key={i} text={m.text} />)}
+      {sending ? <><UserBubble text={sending} /><Typing /></> : null}
+      {toolBadges.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 48 }}>{toolBadges.map(label => <FeedbackBadge key={label}>{label}</FeedbackBadge>)}</View>}
       <ErrorNotice message={task.error} />
-      {pending && <Card><Body>전송한 변경의 적용 결과를 확인하고 있어요.</Body>{canResend ? <Button title="다시 적용" busy={task.busy} onPress={resend} /> : <Button secondary title="적용 결과 확인" busy={task.busy} onPress={() => void task.run(() => checkPending(pending))} />}<Button secondary title="현재 루틴 보기" onPress={() => nav.navigate('Main', { screen: 'Routine' })} /></Card>}
-      {finalized && <Card style={{ borderColor: colors.accent }}><Row><Image source={illustrations.coachReflection} accessible={false} resizeMode="contain" style={{ width: 66, height: 72 }} /><Badge>변경 제안</Badge></Row><Text style={s.subtitle}>{finalized.summary}</Text>{finalized.changes.length ? finalized.changes.map((change, i) => <View key={i} style={{ gap: 5 }}><Body>{change.what}</Body><Body muted>{change.why}</Body></View>) : <View style={{ gap: 5 }}><Body>변경 사항 없음</Body><Body muted>지금 루틴을 그대로 유지해도 좋아요.</Body></View>}<Button title={pending ? "적용 결과 확인" : "이 변경을 루틴에 적용"} disabled={!ready} busy={task.busy} onPress={apply} /><Button secondary title="현재 루틴 유지" disabled={task.busy || Boolean(pending)} onPress={() => void task.run(async () => { await app.saveCoach(null); setOutcome('kept'); })} /></Card>}
-      {history && <Button secondary title="현재 루틴으로 새 대화" disabled={task.busy || !ready} onPress={newConversation} />}
-      {limitReached && !finalized && <Card><Body>이번 대화를 마쳤어요. 추가로 조정하고 싶은 점은 새 대화에서 알려주세요.</Body><Button secondary title="새 대화 시작" onPress={newConversation} /></Card>}
-      <Body muted style={{ fontSize: 12 }}>통증이 느껴지는 동작은 멈추고, 지속되면 전문가에게 확인해주세요.</Body>
+      {pending && <Card style={{ gap: 12 }}><Body>전송한 변경의 적용 결과를 확인하고 있어요.</Body>{canResend ? <Button title="다시 적용" busy={task.busy} onPress={resend} /> : <Button variant="secondary" title="적용 결과 확인" busy={task.busy} onPress={() => void task.run(() => checkPending(pending))} />}<Button variant="ghost" title="현재 루틴 보기" onPress={() => nav.navigate('Main', { screen: 'Routine' })} /></Card>}
+      {finalized && <View style={{ gap: 16, paddingTop: 8 }}>
+        <FadeIn style={{ alignItems: 'center', gap: 12 }}>
+          <Portrait source={illustrations.coachReflection} size={128} />
+          <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink, textAlign: 'center' }]}>좋아요! 정리해드릴게요.</Text>
+          {finalized.summary ? <Text style={[type('body2'), { color: colors.muted, textAlign: 'center' }]}>{finalized.summary}</Text> : null}
+        </FadeIn>
+        {finalized.changes.length ? finalized.changes.map((change, i) => <FadeIn key={i} index={i + 1}><ChangeCard what={change.what} why={change.why} /></FadeIn>)
+          : <FadeIn index={1}><ChangeCard what="변경 사항 없음" why="지금 루틴을 그대로 유지해도 좋아요." /></FadeIn>}
+        <FadeIn index={finalized.changes.length + 2} style={{ gap: 10 }}>
+          <Button title={pending ? '적용 결과 확인' : '이대로 적용할게요'} disabled={!ready} busy={task.busy} onPress={apply} />
+          <Button variant="outline" title="그대로 둘게요" disabled={task.busy || Boolean(pending)} onPress={() => void task.run(async () => { await app.saveCoach(null); setOutcome('kept'); })} />
+        </FadeIn>
+      </View>}
+      {limitReached && !finalized && <Card style={{ gap: 12 }}><Body>이번 대화를 마쳤어요. 추가로 조정하고 싶은 점은 새 대화에서 알려주세요.</Body><Button variant="secondary" title="새 대화 시작" onPress={newConversation} /></Card>}
+      {history && <Button variant="ghost" title="현재 루틴으로 새 대화" icon="refresh" disabled={task.busy || !ready} onPress={newConversation} />}
+      <Text style={[type('caption'), { color: colors.subtle }]}>통증이 느껴지는 동작은 멈추고, 지속되면 전문가에게 확인해주세요.</Text>
     </>}
   </Screen>;
 }
+
+/** Coach message: small round avatar + gray bubble (Figma 시안 4). */
+function CoachBubble({ text }: { text: string }) {
+  return <View accessible accessibilityLabel={`RE:FIT 코치: ${text}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, maxWidth: '92%' }}>
+    <Portrait source={illustrations.coachThinking} size={40} glow={false} />
+    <View style={[styles.bubble, styles.coach]}><Text style={[type('body2'), { color: colors.ink }]}>{text}</Text></View>
+  </View>;
+}
+/** User message: Yellow 500 bubble, Gray 900 text, right aligned. */
+function UserBubble({ text }: { text: string }) {
+  return <View accessible accessibilityLabel={`나: ${text}`} style={[styles.bubble, styles.user]}><Text style={[type('body2', 'medium'), { color: colors.onAccent }]}>{text}</Text></View>;
+}
+
+/** Three dots rising in a wave while the coach is answering (static dim dots under reduced motion). */
+function Typing() {
+  const reduced = useReducedMotion();
+  return <View accessible accessibilityLabel="코치가 답변을 준비하고 있어요" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+    <Portrait source={illustrations.coachThinking} size={40} glow={false} />
+    <View style={[styles.bubble, styles.coach, { flexDirection: 'row', gap: 6, paddingVertical: 16 }]}>{[0, 1, 2].map(i => <Dot key={i} index={i} reduced={reduced} />)}</View>
+  </View>;
+}
+function Dot({ index, reduced }: { index: number; reduced: boolean }) {
+  const y = useSharedValue(0);
+  React.useEffect(() => {
+    // Transient (only while a reply is in flight), so it may loop until unmounted.
+    if (!reduced) y.value = withDelay(index * 140, withRepeat(withSequence(withTiming(1, { duration: 280 }), withTiming(0, { duration: 280 }), withTiming(0, { duration: 260 })), -1));
+  }, [reduced, index, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * y.value }], opacity: 0.45 + 0.55 * y.value }));
+  return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }, style]} />;
+}
+
+/** 시안 5 change card: "스쿼트 → 레그프레스" shown as from → to, with the reason below. */
+function ChangeCard({ what, why }: { what: string; why: string }) {
+  const parts = splitChange(what);
+  return <View accessible accessibilityLabel={`${what}. ${why}`} style={styles.change}>
+    {'from' in parts
+      ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[type('body1', 'bold'), { color: colors.muted }]}>{parts.from}</Text><Ionicons name="arrow-forward" size={16} color={colors.accent} /><Text style={[type('body1', 'bold'), { color: colors.ink }]}>{parts.to}</Text></View>
+      : <Text style={[type('body1', 'bold'), { color: colors.ink, textAlign: 'center' }]}>{parts.text}</Text>}
+    {why ? <Text style={[type('caption'), { color: colors.muted, textAlign: 'center' }]}>{why}</Text> : null}
+  </View>;
+}
+
+/** Capsule input + round send button that turns yellow once there is text (Figma form + send icon). */
+function Composer({ value, onChange, busy, onSend }: { value: string; onChange: (v: string) => void; busy: boolean; onSend: () => void }) {
+  const ready = Boolean(value.trim()) && !busy;
+  return <View style={styles.composer}>
+    <TextInput accessibilityLabel="코치에게 보내기" placeholder="RE:FIT 코치에게 물어보세요" placeholderTextColor={colors.placeholder} value={value} onChangeText={onChange} multiline maxLength={2000} editable={!busy}
+      style={[type('body2'), { flex: 1, maxHeight: 120, color: colors.ink, paddingVertical: 10, paddingHorizontal: 4 }]} />
+    <PressableScale haptic={ready ? 'tap' : false} accessibilityRole="button" accessibilityLabel="보내기" accessibilityState={{ disabled: !ready, busy }} disabled={!ready} onPress={onSend}
+      style={[styles.send, { backgroundColor: ready ? colors.accent : colors.raised }]}>
+      <Ionicons name="paper-plane" size={18} color={ready ? colors.onAccent : colors.subtle} />
+    </PressableScale>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  bubble: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20 },
+  coach: { flexShrink: 1, backgroundColor: colors.raised, borderTopLeftRadius: 6 },
+  user: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: colors.accent, borderBottomRightRadius: 6 },
+  quick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  change: { gap: 6, padding: 16, borderRadius: radius.card, backgroundColor: colors.raised },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 16, paddingRight: 6, paddingVertical: 6, borderRadius: radius.chip, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+});

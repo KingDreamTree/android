@@ -1,6 +1,6 @@
 /* oxlint-disable react/only-export-components -- Native UI primitives share their immutable theme tokens. */
 import React from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type ViewStyle, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -8,6 +8,7 @@ import { colors, radius } from '../theme/tokens';
 import { fonts, fontFor, type as typeStyle } from '../theme/typography';
 import { FadeIn, PressableScale, ProgressFill, Rotate } from './motion';
 import type { HapticKind } from './haptics';
+import { isNearEnd } from '../lib/coach-view';
 // ui.tsx stays the single import point for screens: theme tokens are re-exported from here.
 export { colors, radius, spacing, elevation, status, surface, text, border, yellow, gray, semantic, touchTarget } from '../theme/tokens';
 export { fonts, fontAssets, fontFor, typeScale, type, numeric, metric } from '../theme/typography';
@@ -24,11 +25,17 @@ export function Text(props: TextProps) {
   return <RNText {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
 }
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
+/** Auto-follow distance for chat-like screens (dp from the bottom). */
+export const FOLLOW_SLACK = 80;
 export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
   const insets = useSafeAreaInsets(); const scroll = React.useRef<{ scrollToEnd(options?: { animated?: boolean }): void } | null>(null);
+  // followContent: only follow new content while the reader is already near the end (within FOLLOW_SLACK dp);
+  // someone scrolled up to reread is never yanked down. A ref, not state: no re-render per scroll event.
+  const nearEnd = React.useRef(true);
+  const onScroll = followContent ? (e: NativeSyntheticEvent<NativeScrollEvent>) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; nearEnd.current = isNearEnd(contentSize.height, contentOffset.y, layoutMeasurement.height, FOLLOW_SLACK); } : undefined;
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scroll as never} onContentSizeChange={followContent ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
+      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, { paddingBottom: 24 + (footer ? 0 : insets.bottom) }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}
