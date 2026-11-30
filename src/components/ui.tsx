@@ -4,27 +4,22 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Re
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-export const colors = { bg: '#222222', surface: '#2D2D2D', raised: '#3B3B3B', ink: '#F6F6F6', muted: '#B0B0B0', line: '#444444', accent: '#FFE250', dark: '#222222', white: '#FFFFFF', onAccent: '#222222', danger: '#FF9C95', warning: '#FFC970', success: '#6FD39A', info: '#7CC4F2', successSurface: '#243A2D', warningSurface: '#3A2E1C', dangerSurface: '#382A29' };
-/** Corner radius scale (chips/inputs → cards → pills). */
-export const radius = { xs: 8, sm: 12, md: 14, lg: 16, xl: 20, pill: 24 } as const;
-/** Bundled fonts (assets/fonts, loaded in App.tsx). Android does not synthesize weights for custom fonts, so each weight is its own family. */
-export const fonts = { regular: 'Pretendard-Regular', semibold: 'Pretendard-SemiBold', bold: 'Pretendard-Bold', brand: 'GongGothic-Bold' } as const;
-export const fontAssets = {
-  [fonts.regular]: require('../../assets/fonts/Pretendard-Regular.otf'),
-  [fonts.semibold]: require('../../assets/fonts/Pretendard-SemiBold.otf'),
-  [fonts.bold]: require('../../assets/fonts/Pretendard-Bold.otf'),
-  [fonts.brand]: require('../../assets/fonts/GongGothic-Bold.ttf'),
-};
-/** fontWeight → Pretendard family (fontWeight itself is reset so Android does not fake-bold an already bold face). */
-export function fontFor(weight: TextStyle['fontWeight']): Pick<TextStyle, 'fontFamily' | 'fontWeight'> {
-  const w = String(weight ?? '400');
-  const family = ['700', '800', '900', 'bold'].includes(w) ? fonts.bold : ['500', '600'].includes(w) ? fonts.semibold : fonts.regular;
-  return { fontFamily: family, fontWeight: 'normal' };
-}
-/** App-wide Text: Pretendard by default; an explicit fontFamily (e.g. the brand font) is kept. */
+import { colors, radius } from '../theme/tokens';
+import { fonts, fontFor, type as typeStyle } from '../theme/typography';
+// ui.tsx stays the single import point for screens: theme tokens are re-exported from here.
+export { colors, radius, spacing, elevation, status, surface, text, border, yellow, gray, semantic, touchTarget } from '../theme/tokens';
+export { fonts, fontAssets, fontFor, typeScale, type, numeric, metric } from '../theme/typography';
+/**
+ * App-wide Text: Pretendard by default. A non-Pretendard fontFamily (the brand font) is kept as is.
+ * Type tokens set a Pretendard family with fontWeight 'normal'; a later explicit fontWeight
+ * (e.g. `[s.body, { fontWeight: '600' }]`) re-picks the matching Pretendard family.
+ */
 export function Text(props: TextProps) {
   const flat = StyleSheet.flatten(props.style) as TextStyle | undefined;
-  return <RNText {...props} style={[props.style, flat?.fontFamily ? null : fontFor(flat?.fontWeight)]} />;
+  const family = flat?.fontFamily;
+  const weight = flat?.fontWeight;
+  const remap = !family || (family.startsWith('Pretendard') && weight != null && weight !== 'normal');
+  return <RNText {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
 }
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
 export function Screen({ children, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
@@ -40,20 +35,20 @@ export function Screen({ children, footer, dark = false, refreshing, onRefresh, 
 }
 export function Header({ title, back, right, light = false }: { title: string; back?: () => void; right?: React.ReactNode; light?: boolean }) {
   return <View style={s.header}>
-    {back && <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="이전 화면" hitSlop={8} style={s.iconButton}><Ionicons name="arrow-back" size={24} color={light ? 'white' : colors.ink} /></Pressable>}
-    <Text style={[s.headerTitle, { color: light ? 'white' : colors.ink }]}>{title}</Text>{right}
+    {back && <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="이전 화면" hitSlop={8} style={s.iconButton}><Ionicons name="arrow-back" size={24} color={light ? colors.white : colors.ink} /></Pressable>}
+    <Text style={[s.headerTitle, { color: light ? colors.white : colors.ink }]}>{title}</Text>{right}
   </View>;
 }
 export function Title({ children, sub, light = false }: React.PropsWithChildren<{ sub?: string; light?: boolean }>) {
-  return <View style={{ gap: 10 }}><Text accessibilityRole="header" style={[s.title, light && { color: 'white' }]}>{children}</Text>{sub && <Text style={[s.body, { color: colors.muted }]}>{sub}</Text>}</View>;
+  return <View style={{ gap: 10 }}><Text accessibilityRole="header" style={[s.title, light && { color: colors.white }]}>{children}</Text>{sub && <Text style={[s.body, { color: colors.muted }]}>{sub}</Text>}</View>;
 }
 export function Body({ children, muted = false, style }: React.PropsWithChildren<{ muted?: boolean; style?: StyleProp<import('react-native').TextStyle> }>) { return <Text style={[s.body, { color: muted ? colors.muted : colors.ink }, style]}>{children}</Text>; }
 export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
 export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
-export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{children}</Text></View>; }
+export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={[typeStyle('caption', 'bold'), { color: colors.accent }]}>{children}</Text></View>; }
 export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, destructive && { backgroundColor: '#412E2D' }, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, destructive && { backgroundColor: colors.dangerSurface }, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
     {busy ? <ActivityIndicator color={secondary ? colors.ink : colors.onAccent} /> : icon && <Ionicons name={icon} size={20} color={secondary ? colors.ink : colors.onAccent} />}
     <Text style={[s.buttonText, secondary && { color: colors.ink }, destructive && { color: colors.danger }]}>{title}</Text>
   </Pressable>;
@@ -67,7 +62,7 @@ export function Collapsible({ title, children, initiallyOpen = false }: React.Pr
   const [open, setOpen] = React.useState(initiallyOpen);
   return <View style={{ gap: 12 }}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${open ? '접기' : '펼치기'}`} onPress={() => setOpen(!open)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-      <Text style={{ flex: 1, color: colors.ink, fontSize: 15, fontWeight: '600' }}>{title}</Text><Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+      <Text style={[typeStyle('body1', 'medium'), { flex: 1, color: colors.ink }]}>{title}</Text><Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
     </Pressable>
     {open && children}
   </View>;
@@ -91,29 +86,29 @@ export function Progress({ value }: { value: number }) {
 }
 /** hintTone: 'error' blocks saving (danger), 'warning' only asks to double-check (amber). */
 export function Field({ label, hint, hintTone = 'error', ...props }: TextInputProps & { label: string; hint?: string; hintTone?: 'error' | 'warning' }) {
-  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor="#A0A0A0" {...props} style={[s.input, props.style]} />{hint && <Text style={{ fontSize: 12, color: hintTone === 'error' ? colors.danger : colors.warning, lineHeight: 18 }}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
+  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor={colors.placeholder} {...props} style={[s.input, props.style]} />{hint && <Text style={[typeStyle('caption'), { color: hintTone === 'error' ? colors.danger : colors.warning }]}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
 }
 export const s = StyleSheet.create({
   screen: { padding: 20, paddingTop: 12, paddingBottom: 24, gap: 22, flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
+  headerTitle: { flex: 1, ...typeStyle('subheading', 'bold') },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-  title: { fontSize: 26, lineHeight: 36, fontWeight: '700', letterSpacing: -0.8, color: colors.ink },
-  subtitle: { fontSize: 18, fontWeight: '600', lineHeight: 27, color: colors.ink },
-  body: { fontSize: 15, lineHeight: 24, color: colors.ink },
-  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.accent },
-  card: { padding: 18, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 16 },
+  title: { ...typeStyle('heading1', 'bold'), color: colors.ink },
+  subtitle: { ...typeStyle('subheading', 'bold'), color: colors.ink },
+  body: { ...typeStyle('body1'), color: colors.ink },
+  label: { ...typeStyle('caption', 'bold'), color: colors.accent },
+  card: { padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 16 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   badge: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: radius.xs, paddingVertical: 5, paddingHorizontal: 8 },
-  button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: radius.sm, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
-  buttonText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: colors.onAccent, flexShrink: 1, textAlign: 'center' },
+  button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: radius.control, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
+  buttonText: { ...typeStyle('body1', 'bold'), color: colors.onAccent, flexShrink: 1, textAlign: 'center' },
   secondary: { backgroundColor: colors.raised },
-  error: { padding: 16, borderRadius: radius.lg, backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: '#67413E' },
+  error: { padding: 16, borderRadius: radius.card, backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.dangerBase },
   emptyIcon: { backgroundColor: colors.raised, borderRadius: radius.md, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
   track: { height: 4, backgroundColor: colors.raised, borderRadius: radius.xs, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.xs, backgroundColor: colors.accent },
   footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
   footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  fieldLabel: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  input: { fontFamily: 'Pretendard-Regular', minHeight: 52, borderWidth: 1, borderColor: '#555555', borderRadius: radius.sm, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
+  fieldLabel: { ...typeStyle('body2', 'medium'), color: colors.ink },
+  input: { fontFamily: fonts.regular, minHeight: 52, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.control, backgroundColor: colors.surface, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, color: colors.ink },
 });

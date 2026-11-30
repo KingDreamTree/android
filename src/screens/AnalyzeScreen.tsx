@@ -93,7 +93,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     <Title sub="사진과 체형 정보를 꼼꼼히 살펴보고 있어요. 홈으로 이동해도 서버의 분석은 계속 진행돼요.">변화의 출발점을{ '\n' }살펴보고 있어요.</Title>
     <View style={{ alignItems: 'center', paddingVertical: 12 }}><Image source={illustrations.runner} accessible={false} resizeMode="contain" style={{ width: 150, height: 218 }} /></View>
     <Label>분석 진행</Label><Progress value={[12, 42, 76, 100][stage]} />
-    <Card>{['사진과 자세 확인', '부위별 특징 비교', '나의 운동 방향 정리'].map((text, index) => <View key={text} accessible accessibilityLabel={`${index + 1}단계 ${text}, ${stage > index ? '완료' : stage === index ? '진행 중' : '대기'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Ionicons name={stage > index ? 'checkmark-circle' : stage === index ? 'ellipse' : 'ellipse-outline'} color={stage >= index ? colors.accent : '#8A8A8A'} size={22} /><Text style={{ fontSize: 15, color: stage >= index ? colors.ink : colors.muted }}>{text}</Text></View>)}</Card>
+    <Card>{['사진과 자세 확인', '부위별 특징 비교', '나의 운동 방향 정리'].map((text, index) => <View key={text} accessible accessibilityLabel={`${index + 1}단계 ${text}, ${stage > index ? '완료' : stage === index ? '진행 중' : '대기'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Ionicons name={stage > index ? 'checkmark-circle' : stage === index ? 'ellipse' : 'ellipse-outline'} color={stage >= index ? colors.accent : colors.subtle} size={22} /><Text style={{ fontSize: 15, color: stage >= index ? colors.ink : colors.muted }}>{text}</Text></View>)}</Card>
     {notice && !task.error && <Body muted>{notice}</Body>}
     <ErrorNotice message={task.error} />
     {task.error === MODE_UNKNOWN ? <Button title="새로 분석 시작" onPress={() => startFresh(true)} />

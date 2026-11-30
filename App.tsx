@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/state/AppState';
 import { ProgressProvider } from './src/state/ProgressState';
 import { useFonts } from 'expo-font';
-import { colors, fontAssets, fonts } from './src/components/ui';
+import { colors, fontAssets, type } from './src/components/ui';
 import { OfflineBanner } from './src/components/OfflineBanner';
 import type { MainTabParams, RootStackParams } from './src/navigation';
 import LoginScreen from './src/screens/LoginScreen';
@@ -33,7 +33,7 @@ const Tab = createBottomTabNavigator<MainTabParams>();
 const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { Home: 'home-outline', Analysis: 'scan-outline', Routine: 'barbell-outline', Profile: 'person-outline' };
 function Tabs() {
   const insets = useSafeAreaInsets();
-  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: '#8E8E8E', tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.semibold }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
+  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...type('caption', 'medium'), lineHeight: undefined }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
     <Tab.Screen name="Home" component={HomeScreen} options={{ title: '홈' }} /><Tab.Screen name="Analysis" component={AnalysisScreen} options={{ title: '분석' }} /><Tab.Screen name="Routine" component={RoutineScreen} options={{ title: '루틴' }} /><Tab.Screen name="Profile" component={ProfileScreen} options={{ title: '마이' }} />
   </Tab.Navigator>;
 }
