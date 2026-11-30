@@ -54,3 +54,33 @@ export function retainSelection(previous: string | null, parts: Part[]): string 
 export function scoreBasisText(judgedCount: number): string {
   return judgedCount > 0 ? `사진에서 비교할 수 있었던 ${judgedCount}개 부위를 기준으로 낸 점수예요.` : '사진에서 비교할 수 있었던 부위를 기준으로 낸 점수예요.';
 }
+
+/** Scorer wording that is meant for developers / papers, never for the user (F-13). */
+const INTERNAL_TERMS = /사상|가중|등간|등급당|산식|계수|평균값|score_|\bweight/i;
+/** "유사도는 이렇게 계산했어요": the server rationale only when it is plain user language, else our sentence. */
+export function scoreExplanation(rationale: string | null | undefined, judgedCount: number): string {
+  const raw = (rationale ?? '').trim();
+  if (raw && !INTERNAL_TERMS.test(raw)) return raw;
+  return judgedCount > 0
+    ? `사진에서 비교할 수 있었던 ${judgedCount}개 부위의 차이를 하나로 모아 100점 만점으로 계산했어요. 차이가 작을수록 점수가 높아요.`
+    : '사진에서 비교할 수 있었던 부위의 차이를 하나로 모아 100점 만점으로 계산했어요. 차이가 작을수록 점수가 높아요.';
+}
+export const isInternalRationale = (text: string | null | undefined) => Boolean(text && INTERNAL_TERMS.test(text));
+
+/**
+ * "함께 확인해주세요": cautions + one source for left-out parts (F-03). The server's comparison_limitations already
+ * name every excluded part in a sentence, so our own excluded lines are used only when that list is empty.
+ */
+export function checkItems(cautions: string[] | null | undefined, limitations: string[] | null | undefined, excludedLines: string[]): string[] {
+  const parts = limitations?.length ? limitations : excludedLines;
+  return [...new Set([...(cautions ?? []), ...parts].map(s => s.trim()).filter(Boolean))];
+}
+
+/** "앞으로의 운동 방향" card text, or null when it would only repeat the one-line summary above (F-13). */
+export function directionDetail(direction: { summary: string | null; reason: string | null } | null | undefined, oneLine: string): string | null {
+  if (!direction) return null;
+  const same = (a: string | null) => (a ?? '').trim() === oneLine.trim();
+  if (direction.summary && !same(direction.summary)) return direction.summary;
+  if (direction.reason && !same(direction.reason)) return direction.reason;
+  return null;
+}

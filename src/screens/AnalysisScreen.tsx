@@ -8,7 +8,7 @@ import { AnimatedNumber, PressableScale, ScoreRing } from '../components/motion'
 import { useApp } from '../state/AppState';
 import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
 import { MASK_OPACITY, loadLabelMap, maskPathCached, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';
-import { blockedBadge, displayPartName, gapTone, hasScore, judgedParts, priorityHeadline, retainSelection, type GapTone } from '../lib/analysis-format';
+import { blockedBadge, checkItems, directionDetail, displayPartName, gapTone, hasScore, judgedParts, priorityHeadline, retainSelection, scoreExplanation, type GapTone } from '../lib/analysis-format';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
@@ -160,14 +160,14 @@ export default function AnalysisScreen() {
       <Card style={{ padding: 14 }}><Row style={{ alignItems: 'flex-start' }}><ComparePhoto sessionId={sessionId!} kind="reference" title="나의 레퍼런스" info={segmentation?.reference} local={app.draft?.reference} fallback={photos.reference} selected={segmentation?.comparable.cross_paired ? selected?.replace(/Left|Right/g, side => side === 'Left' ? 'Right' : 'Left') || null : selected} /><ComparePhoto sessionId={sessionId!} kind="user" title="현재의 나" info={segmentation?.user} local={app.draft?.user} fallback={photos.user} selected={selected} /></Row><Body muted style={{ fontSize: 11 }}>부위별 비교는 촬영 각도·조명·옷차림에 영향을 받아요.</Body></Card>
       {part && <Card><Row><Text style={[s.subtitle, { flex: 1 }]}>{partName(part)}</Text>{(() => { const gap = gapTone(part.gap_level); return gap.tone === 'neutral' ? <Badge>{gap.label}</Badge> : <FeedbackBadge tone={gap.tone}>{gap.label}</FeedbackBadge>; })()}</Row>{blockedBadge(part, result.inbody_id) && <Badge dark>{blockedBadge(part, result.inbody_id)}</Badge>}<Body>{part.assessment || '이 사진에서는 정확하게 판단하기 어려워요.'}</Body>{part.differences.map((d, i) => <Body muted key={i}>• {d}</Body>)}{part.confidence && <Text style={{ color: colors.muted, fontSize: 12 }}>분석 신뢰도 · {{ HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }[part.confidence]}</Text>}</Card>}
       <Collapsible title="세부 리포트 펼쳐보기">
-      {result.overall?.score_rationale ? <Card><Label>유사도는 이렇게 계산했어요</Label><Body muted>{result.overall.score_rationale}</Body></Card> : null}
+      <Card><Label>유사도는 이렇게 계산했어요</Label><Body muted>{scoreExplanation(result.overall?.score_rationale, pickable.length)}</Body></Card>
       {result.overall?.key_differences?.length ? <Card><Label>눈에 보이는 주요 차이</Label>{result.overall.key_differences.map((text, i) => <Body key={i}>• {text}</Body>)}</Card> : null}
       {[['현재 나의 특징', result.overall?.user_profile], ['레퍼런스의 특징', result.overall?.reference_profile]].map(([title, profile]) => typeof profile === 'object' && profile ? <Card key={String(title)}><Label>{String(title)}</Label>{profile.summary && <Body>{profile.summary}</Body>}{profile.characteristics.map((text, i) => <Body muted key={i}>• {text}</Body>)}</Card> : null)}
-      {result.overall?.realistic_direction && <Card><Label>앞으로의 운동 방향</Label><Body>{result.overall.realistic_direction.summary || result.overall.realistic_direction.reason}</Body></Card>}
+      {directionDetail(result.overall?.realistic_direction, oneLine) && <Card><Label>앞으로의 운동 방향</Label><Body>{directionDetail(result.overall?.realistic_direction, oneLine)}</Body></Card>}
       {result.overall?.exercise_strategy && <Card><Label>나에게 맞는 운동 전략</Label><Body>{result.overall.exercise_strategy.mode_reason}</Body>{result.overall.exercise_strategy.focus.map((text, i) => <Body muted key={i}>• {text}</Body>)}{result.overall.exercise_strategy.next_cycle && <Body>{result.overall.exercise_strategy.next_cycle}</Body>}</Card>}
       {result.overall?.silhouette && <Card><Label>전체 균형</Label><Body>{result.overall.silhouette}</Body></Card>}
       {Boolean(result.overall?.strengths.length) && <Card><Label>지금의 좋은 점</Label>{result.overall?.strengths.map((t, i) => <Body key={i}>• {t}</Body>)}</Card>}
-      {Boolean(result.overall?.cautions.length || result.overall?.comparison_limitations?.length || result.excluded.length) && <Card><Label>함께 확인해주세요</Label>{[...(result.overall?.cautions || []), ...(result.overall?.comparison_limitations || []), ...result.excluded.map(p => { const side = photoSideText(p.side); return `${partName(p)}${side ? `(${side})` : ''}: ${excludedReasonText(p.reason)}`; })].map((t, i) => <Body muted key={i}>{t}</Body>)}</Card>}
+      {(() => { const items = checkItems(result.overall?.cautions, result.overall?.comparison_limitations, result.excluded.map(p => { const side = photoSideText(p.side); return `${partName(p)}${side ? `(${side})` : ''}: ${excludedReasonText(p.reason)}`; })); return items.length ? <Card><Label>함께 확인해주세요</Label>{items.map((t, i) => <Body muted key={i}>• {t}</Body>)}</Card> : null; })()}
       </Collapsible>
       <Body muted style={{ fontSize: 12 }}>{result.disclaimer}</Body>
     </>}
