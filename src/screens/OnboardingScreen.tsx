@@ -14,9 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import PagerView from 'react-native-pager-view';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { interpolateColor, useAnimatedStyle, useEvent, useHandler, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, interpolateColor, useAnimatedStyle, useEvent, useHandler, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Body, Button, ErrorNotice, Text, Wordmark, colors, elevation, gray, illustrations, radius, type } from '../components/ui';
-import { IllustrationStage, KakaoButton, Portrait, TextureBackground } from '../components/brand';
+import { IllustrationStage, KakaoButton, Portrait, RadialGlow, TextureBackground } from '../components/brand';
 import { PressableScale, useReducedMotion } from '../components/motion';
 import { duration, easing } from '../theme/motion';
 import { useApp } from '../state/AppState';
@@ -51,6 +51,7 @@ export default function OnboardingScreen() {
   const progress = useSharedValue(0);
   const [page, setPage] = React.useState(0);
   const [visited, setVisited] = React.useState<Set<number>>(() => new Set([0]));
+  const [artArea, setArtArea] = React.useState(0);
   const last = page === SLIDES.length - 1;
 
   const scroll = usePageScrollHandler({ onPageScroll: e => { 'worklet'; progress.value = e.position + e.offset; } });
@@ -74,12 +75,16 @@ export default function OnboardingScreen() {
         <Wordmark />
         {!last && <PressableScale accessibilityRole="button" accessibilityLabel="온보딩 건너뛰기" onPress={finish} hitSlop={8} style={styles.skip}><Text style={[type('body2', 'medium'), { color: colors.muted }]}>건너뛰기</Text></PressableScale>}
       </View>
+      <View style={{ flex: 1 }}>
+      {/* One light in the room behind all pages: never clipped by a page or the art area (see RoomGlow). */}
+      <RoomGlow progress={progress} width={width} artArea={artArea} />
       <AnimatedPager ref={pager as never} style={{ flex: 1 }} initialPage={0} onPageScroll={scroll as never}
         onPageSelected={e => { const p = e.nativeEvent.position; setPage(p); setVisited(v => (v.has(p) ? v : new Set(v).add(p))); }}>
         {SLIDES.map((slide, index) => <View key={slide.key} collapsable={false} style={{ flex: 1 }}>
-          <SlideView slide={slide} index={index} progress={progress} width={width} shown={visited.has(index)} reduced={reduced} />
+          <SlideView slide={slide} index={index} progress={progress} width={width} shown={visited.has(index)} reduced={reduced} onArtArea={index === 0 ? setArtArea : undefined} />
         </View>)}
       </AnimatedPager>
+      </View>
       <View style={styles.bottom}>
         <View accessible accessibilityRole="progressbar" accessibilityLabel={`${SLIDES.length}장 중 ${page + 1}번째`} style={styles.dots}>
           {SLIDES.map((s, i) => <Dot key={s.key} index={i} progress={progress} />)}
@@ -174,7 +179,42 @@ function Rise({ value, reduced, children }: React.PropsWithChildren<{ value: Sha
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-function SlideView({ slide, index, progress, width, shown, reduced }: { slide: Slide; index: number; progress: SharedValue<number>; width: number; shown: boolean; reduced: boolean }) {
+/** Art height for the page's art area (large fonts / short screens shrink it, never overlap the text). */
+const artHeight = (width: number, artArea: number) => Math.max(120, Math.min(300, Math.round(width * 0.78), artArea ? artArea - 16 : 300));
+const CARDS_MIN_ART = 190;
+/** Horizontal offset of the page's art (cards push it aside), in dp. */
+const artOffset = (slide: Slide, width: number, artH: number) => (artH >= CARDS_MIN_ART ? Math.round(slide.artShift * (width - 48)) : 0);
+
+/**
+ * The Yellow glow behind the characters, drawn once at screen level instead of inside each page: the art area
+ * clips (overflow hidden, 24dp page padding) and so does each pager page, which cut the glow into straight
+ * edges once the art moved aside. Its centre follows the character of the page in view (artShift included) and
+ * glides between pages with the swipe; its diameter is capped per page so the gradient is fully transparent
+ * before the screen edge and the area above the pager. Linear interpolation between two capped pages stays
+ * inside both caps, so mid-swipe frames never clip either.
+ */
+function RoomGlow({ progress, width, artArea }: { progress: SharedValue<number>; width: number; artArea: number }) {
+  const artH = artHeight(width, artArea);
+  const cy = artArea / 2;
+  const geo = SLIDES.map(slide => {
+    const cx = width / 2 + artOffset(slide, width, artH);
+    const size = Math.max(0, Math.min(Math.round(artH * 1.25), 2 * Math.min(cx, width - cx) - 8, 2 * cy - 8));
+    return { cx, size };
+  });
+  const max = Math.max(1, ...geo.map(g => g.size));
+  const pages = geo.map((_, i) => i);
+  const xs = geo.map(g => g.cx - max / 2); const scales = geo.map(g => g.size / max);
+  const style = useAnimatedStyle(() => ({ transform: [
+    { translateX: interpolate(progress.value, pages, xs, 'clamp') },
+    { scale: interpolate(progress.value, pages, scales, 'clamp') },
+  ] }));
+  if (!artArea) return null;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: cy - max / 2, width: max, height: max }, style]}>
+    <RadialGlow width={max} />
+  </Animated.View>;
+}
+
+function SlideView({ slide, index, progress, width, shown, reduced, onArtArea }: { slide: Slide; index: number; progress: SharedValue<number>; width: number; shown: boolean; reduced: boolean; onArtArea?: (h: number) => void }) {
   // Parallax: the page itself moves by -width per page; the art drifts back 40% of that, cards 20% (closer = faster).
   const art = useAnimatedStyle(() => ({ transform: [{ translateX: reduced ? 0 : (progress.value - index) * width * 0.4 }] }));
   const near = useAnimatedStyle(() => ({ transform: [{ translateX: reduced ? 0 : (progress.value - index) * width * 0.2 }] }));
@@ -190,18 +230,18 @@ function SlideView({ slide, index, progress, width, shown, reduced }: { slide: S
   }, [shown, reduced]);
   // The art fits whatever height is left after the text (large fonts / short screens shrink it, never overlap it).
   const [artArea, setArtArea] = React.useState(0);
-  const artH = Math.max(120, Math.min(300, Math.round(width * 0.78), artArea ? artArea - 16 : 300));
+  const artH = artHeight(width, artArea);
   const stageW = width - 48;
   // Below this the cards would crowd the art (very short screens / huge fonts): show the art alone, centred.
-  const withCards = artH >= 190;
-  const shift = withCards ? Math.round(slide.artShift * stageW) : 0;
+  const withCards = artH >= CARDS_MIN_ART;
+  const shift = artOffset(slide, width, artH);
   const cardStyle = useAnimatedStyle(() => ({ opacity: cards.value, transform: [{ translateY: reduced ? 0 : (1 - cards.value) * 14 }] }));
   return <View style={{ flex: 1, paddingHorizontal: 24 }}>
-    <View onLayout={e => setArtArea(Math.round(e.nativeEvent.layout.height))} style={{ flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View onLayout={e => { const h = Math.round(e.nativeEvent.layout.height); setArtArea(h); onArtArea?.(h); }} style={{ flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <View style={{ width: stageW, height: artH + 12, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[art, { left: shift }]}>{slide.portrait
-          ? <View style={{ marginTop: withCards ? 24 : 0 }}><Portrait source={slide.image} size={Math.round(artH * (withCards ? 0.7 : 0.74))} overscan={1.04} offsetX={0.06} /></View>
-          : <IllustrationStage source={slide.image} width={Math.round(artH * (withCards ? 0.86 : 0.92))} height={withCards ? Math.round(artH * 0.94) : artH} float={!reduced} />}</Animated.View>
+          ? <View style={{ marginTop: withCards ? 24 : 0 }}><Portrait source={slide.image} size={Math.round(artH * (withCards ? 0.7 : 0.74))} overscan={1.04} offsetX={0.06} glow={false} /></View>
+          : <IllustrationStage source={slide.image} width={Math.round(artH * (withCards ? 0.86 : 0.92))} height={withCards ? Math.round(artH * 0.94) : artH} glow={false} float={!reduced} />}</Animated.View>
         {withCards && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, near]}>
           <Animated.View style={[StyleSheet.absoluteFill, cardStyle]}>
             {slide.cards === 'compare' && <View style={{ position: 'absolute', right: 0, bottom: '6%' }}><CompareCard /></View>}

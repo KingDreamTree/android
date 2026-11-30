@@ -4,7 +4,7 @@
  * and the Kakao start button (Kakao's own colors are kept as the brand guide requires).
  */
 import React from 'react';
-import { ActivityIndicator, Image, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View, useWindowDimensions, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius, yellow } from '../theme/tokens';
@@ -47,7 +47,10 @@ export function FloorShadow({ width, style }: { width: number; style?: StyleProp
  * (stops off-screen / under reduced motion). The image itself is decorative.
  */
 export function IllustrationStage({ source, width, height, glow = true, shadow = true, float = false, glowScale = 1.25 }: { source: ImageSourcePropType; width: number; height: number; glow?: boolean; shadow?: boolean; float?: boolean; glowScale?: number }) {
-  const glowSize = Math.round(Math.max(width, height) * glowScale);
+  // Stages are horizontally centred on screen: keep the glow narrower than the window so its gradient reaches 0
+  // before the screen edge (a wide stage, e.g. Login, would otherwise cut it at the edge).
+  const { width: windowWidth } = useWindowDimensions();
+  const glowSize = Math.min(Math.round(Math.max(width, height) * glowScale), windowWidth - 24);
   return <View pointerEvents="none" style={{ width, height: height + 12, alignItems: 'center', justifyContent: 'flex-end' }}>
     {glow && <RadialGlow width={glowSize} style={{ position: 'absolute', top: (height - glowSize) / 2, left: (width - glowSize) / 2 }} />}
     {shadow && <FloorShadow width={Math.round(width * 0.72)} style={{ position: 'absolute', bottom: 0 }} />}
