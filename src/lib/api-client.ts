@@ -110,6 +110,8 @@ async function restoreSession(timeoutMs = 15_000): Promise<RestoredSession> {
 }
 
 const api = {
+  progressHistory: (signal?: AbortSignal) => request<import('../../shared/contracts').ProgressHistory>('/progress', {}, signal),
+  progressRecord: (id: string, signal?: AbortSignal) => request<import('../../shared/contracts').ProgressDetail>(`/progress/${encodeURIComponent(id)}`, {}, signal),
   async config(signal?: AbortSignal): Promise<MobileConfig> {
     try { return await request<MobileConfig>('/mobile/config', {}, signal, true); }
     catch (error) {

@@ -7,6 +7,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/state/AppState';
+import { ProgressProvider } from './src/state/ProgressState';
 import { useFonts } from 'expo-font';
 import { colors, fontAssets, fonts } from './src/components/ui';
 import { OfflineBanner } from './src/components/OfflineBanner';
@@ -24,6 +25,8 @@ import CoachScreen from './src/screens/CoachScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import RoutineVersionScreen from './src/screens/RoutineVersionScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
+import ProgressScreen from './src/screens/ProgressScreen';
+import ProgressDetailScreen from './src/screens/ProgressDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<MainTabParams>();
@@ -42,7 +45,8 @@ function Navigation() {
   return <><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
       <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
+      <Stack.Screen name="Progress" component={ProgressScreen} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} />
     </Stack.Navigator>}
   </NavigationContainer><OfflineBanner /></>;
 }
-export default function App() { return <SafeAreaProvider><AppProvider><Navigation /></AppProvider></SafeAreaProvider>; }
+export default function App() { return <SafeAreaProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></SafeAreaProvider>; }

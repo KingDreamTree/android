@@ -1,5 +1,15 @@
 // Shared wire contracts. No browser or native runtime dependencies.
 
+/** Read-only monthly snapshots. Scores/summary/strategy are original backend output. */
+export type ProgressPhoto = { photo_id: string; signed_url: string | null; signed_url_expires_at: string | null };
+export type ProgressRecord = {
+  record_id: string; target_session_id: string; analysis_session_id: string; measured_at: string;
+  similarity_score: number | null; score_source: string; summary: string | null;
+  is_demo: boolean; user_photo: ProgressPhoto | null;
+};
+export type ProgressHistory = { target_session_id: string | null; items: ProgressRecord[] };
+export type ProgressDetail = ProgressRecord & { reference_photo: ProgressPhoto | null; analysis: AnalysisResult };
+
 
 export type ApiErrorPayload = {
   code?: string

@@ -32,7 +32,7 @@ export default function ProfileScreen() {
     <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[s.subtitle, { fontSize: 23 }]}>카카오 회원</Text><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
     <Card><Row>{[[String(shown?.completedCount ?? 0), '완료한 운동'], [app.routine ? `${app.routine.exercise_days_per_week}일` : '—', '주간 운동'], [shown ? `${shown.percent}%` : '—', '루틴 진행률']].map(([value, title]) => <View key={title} style={{ flex: 1, gap: 7, alignItems: 'center' }}><Text style={{ color: colors.accent, fontSize: 26, fontWeight: '600' }}>{value}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text></View>)}</Row></Card>
     <Label>나의 활동</Label>
-    {row('운동·변경 기록', 'calendar-outline', () => nav.navigate('History'))}
+    {row('운동·변경 기록', 'calendar-outline', () => nav.navigate('Progress'))}
     {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
     <Label>도움말</Label>
     {row('문의하기', 'mail-outline', contact)}

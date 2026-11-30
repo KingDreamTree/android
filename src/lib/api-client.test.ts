@@ -19,6 +19,25 @@ function client(handler: (path: string, init: RequestInit) => Response | Promise
     fetch: async (url, init = {}) => handler(new URL(String(url)).pathname, init), ...config });
 }
 const bearer = (init: RequestInit) => new Headers(init.headers).get('Authorization');
+
+test('monthly history and detail are read-only and use existing Bearer authentication', async () => {
+  const seen: string[] = [];
+  const api = client((path, init) => {
+    assert.equal(bearer(init), 'Bearer access-1');
+    assert.equal(init.method || 'GET', 'GET');
+    seen.push(path);
+    return json(path.endsWith('/progress') ? { target_session_id: 'goal', items: [] } : { record_id: 'record' });
+  });
+  assert.deepEqual(await api.progressHistory(), { target_session_id: 'goal', items: [] });
+  await api.progressRecord('record');
+  assert.deepEqual(seen, ['/api/v1/progress', '/api/v1/progress/record']);
+});
+
+test('a missing history API or unavailable database is not converted to sample data', async () => {
+  for (const status of [404, 503]) {
+    await assert.rejects(client(() => json({ error: { code: 'PROGRESS_UNAVAILABLE', message: 'retry' } }, status)).progressHistory(), (e: unknown) => e instanceof ApiError && e.status === status);
+  }
+});
 test('original backend works without mobile/config; real outages are not swallowed', async () => {
   assert.equal((await client(() => json({}, 404)).config()).photo_pipeline, 'storage');
   assert.equal((await client(() => json({}, 404), { podUrl: 'http://pod' }).config()).photo_pipeline, 'pod');
