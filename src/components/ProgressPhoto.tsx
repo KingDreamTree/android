@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { Image, View } from 'react-native';
 import type { ProgressPhoto as Photo } from '../../shared/contracts';
 import { colors, Text } from './ui';
-import { monthlyProgressAssets } from '../data/monthly-progress-assets';
+import { monthlyProgressAssets, monthlyProgressThumbs } from '../data/monthly-progress-assets';
 
 export default function ProgressPhoto({ photo, title, compact = false }: { photo: Photo | null; title: string; compact?: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
   const url = photo?.signed_url;
-  const asset = monthlyProgressAssets.get(photo?.photo_id ?? '');
+  const asset = (compact ? monthlyProgressThumbs : monthlyProgressAssets).get(photo?.photo_id ?? '');
   const source = asset ?? (url ? { uri: url } : null);
   const sourceKey = asset ? photo!.photo_id : url;
   return <View style={compact ? { width: 48 } : { flex: 1, gap: 8 }}>
