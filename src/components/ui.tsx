@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { colors, radius } from '../theme/tokens';
 import { fonts, fontFor, type as typeStyle } from '../theme/typography';
+import { FadeIn, PressableScale, ProgressFill, Rotate } from './motion';
+import type { HapticKind } from './haptics';
 // ui.tsx stays the single import point for screens: theme tokens are re-exported from here.
 export { colors, radius, spacing, elevation, status, surface, text, border, yellow, gray, semantic, touchTarget } from '../theme/tokens';
 export { fonts, fontAssets, fontFor, typeScale, type, numeric, metric } from '../theme/typography';
@@ -47,24 +49,40 @@ export function Label({ children }: React.PropsWithChildren) { return <Text styl
 export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
 export function Badge({ children, dark = false }: React.PropsWithChildren<{ dark?: boolean }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }]}><Text style={[typeStyle('caption', 'bold'), { color: colors.accent }]}>{children}</Text></View>; }
-export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, destructive && { backgroundColor: colors.dangerSurface }, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}>
-    {busy ? <ActivityIndicator color={secondary ? colors.ink : colors.onAccent} /> : icon && <Ionicons name={icon} size={20} color={secondary ? colors.ink : colors.onAccent} />}
-    <Text style={[s.buttonText, secondary && { color: colors.ink }, destructive && { color: colors.danger }]}>{title}</Text>
-  </Pressable>;
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
+const buttonTone: Record<ButtonVariant, { container: ViewStyle; text: string }> = {
+  /** Figma next_button / start_button: Yellow 500 fill */ primary: { container: { backgroundColor: colors.accent }, text: colors.onAccent },
+  /** neutral secondary on dark: Gray 800 fill */ secondary: { container: { backgroundColor: colors.raised }, text: colors.ink },
+  /** Figma "그대로 둘게요": transparent + 1px Yellow 500 border + yellow label */ outline: { container: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accent }, text: colors.accent },
+  /** text-only action (skip, previous step) */ ghost: { container: { backgroundColor: 'transparent' }, text: colors.ink },
+  destructive: { container: { backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.dangerBase }, text: colors.danger },
+};
+/**
+ * Pill-free 52dp button (Figma radius 12). Press: spring scale 0.97 + haptic (primary/destructive only).
+ * `secondary` / `destructive` booleans are kept for existing call sites; prefer `variant`.
+ */
+export function Button({ title, onPress, busy = false, disabled = false, secondary = false, icon, destructive = false, variant, haptic }: { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean; icon?: React.ComponentProps<typeof Ionicons>['name']; destructive?: boolean; variant?: ButtonVariant; /** override the default haptic; false for none */ haptic?: HapticKind | false }) {
+  const kind: ButtonVariant = variant ?? (destructive ? 'destructive' : secondary ? 'secondary' : 'primary');
+  const tone = buttonTone[kind];
+  const inactive = disabled || busy;
+  const feedback = haptic ?? (kind === 'primary' || kind === 'destructive' ? 'tap' : false);
+  return <PressableScale accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: inactive, busy }} disabled={inactive} onPress={onPress} haptic={feedback} style={[s.button, tone.container, inactive && { opacity: 0.5 }]}>
+    {busy ? <ActivityIndicator color={tone.text} /> : icon && <Ionicons name={icon} size={20} color={tone.text} />}
+    <Text style={[s.buttonText, { color: tone.text }]}>{title}</Text>
+  </PressableScale>;
 }
 export function ErrorNotice({ message, retry }: { message?: string | null; retry?: () => void }) {
   if (!message) return null;
   return <View accessibilityRole="alert" style={s.error}><Text style={{ color: colors.danger, lineHeight: 22 }}>{message}</Text>{retry && <Pressable accessibilityRole="button" onPress={retry} style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: colors.danger, fontWeight: '700' }}>다시 확인하기 →</Text></Pressable>}</View>;
 }
-/** Collapsed section with a 48dp header; used to keep long reports scannable. */
+/** Collapsed section with a 52dp header; used to keep long reports scannable. Chevron rotates, content fades in. */
 export function Collapsible({ title, children, initiallyOpen = false }: React.PropsWithChildren<{ title: string; initiallyOpen?: boolean }>) {
   const [open, setOpen] = React.useState(initiallyOpen);
   return <View style={{ gap: 12 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${open ? '접기' : '펼치기'}`} onPress={() => setOpen(!open)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-      <Text style={[typeStyle('body1', 'medium'), { flex: 1, color: colors.ink }]}>{title}</Text><Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
-    </Pressable>
-    {open && children}
+    <PressableScale scaleTo={0.985} haptic="selection" accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${open ? '접기' : '펼치기'}`} onPress={() => setOpen(!open)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+      <Text style={[typeStyle('body1', 'medium'), { flex: 1, color: colors.ink }]}>{title}</Text><Rotate open={open}><Ionicons name="chevron-down" size={18} color={colors.muted} /></Rotate>
+    </PressableScale>
+    {open && <FadeIn exit style={{ gap: 12 }}>{children}</FadeIn>}
   </View>;
 }
 /** Shared 3D illustrations (assets/illustrations, made by scripts/optimize-illustrations.py). */
@@ -80,13 +98,31 @@ export const illustrations = {
 export function Empty({ icon = 'scan-outline', image, title, text, action }: { icon?: React.ComponentProps<typeof Ionicons>['name']; /** illustration instead of the icon */ image?: number; title: string; text: string; action?: React.ReactNode }) {
   return <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 14 }}>{image ? <Image source={image} accessible={false} resizeMode="contain" style={{ width: 168, height: 168 }} /> : <View style={s.emptyIcon}><Ionicons name={icon} size={32} color={colors.accent} /></View>}<Text style={s.subtitle}>{title}</Text><Body muted style={{ textAlign: 'center' }}>{text}</Body>{action && <View style={{ alignSelf: 'stretch' }}>{action}</View>}</Card>;
 }
+/** Thin progress bar (0–100) that eases to each new value. */
 export function Progress({ value }: { value: number }) {
   const percent = Math.min(100, Math.max(0, value || 0));
-  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }} style={s.track}><View style={[s.fill, { width: `${percent}%` }]} /></View>;
+  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}><ProgressFill value={percent} height={4} radius={radius.xs} /></View>;
 }
-/** hintTone: 'error' blocks saving (danger), 'warning' only asks to double-check (amber). */
+/**
+ * Figma form: Default / fail / warning. A hint turns the border to the status color and shows the status icon
+ * at the right edge. hintTone 'error' blocks saving (fail), 'warning' only asks to double-check.
+ */
 export function Field({ label, hint, hintTone = 'error', ...props }: TextInputProps & { label: string; hint?: string; hintTone?: 'error' | 'warning' }) {
-  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor={colors.placeholder} {...props} style={[s.input, props.style]} />{hint && <Text style={[typeStyle('caption'), { color: hintTone === 'error' ? colors.danger : colors.warning }]}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
+  const tone = hint ? (hintTone === 'error' ? { border: colors.dangerBase, text: colors.danger, icon: 'close-circle' as const } : { border: colors.warningBase, text: colors.warning, icon: 'alert-circle' as const }) : null;
+  return <View style={{ gap: 8 }}><Text style={s.fieldLabel}>{label}</Text>
+    <View style={{ justifyContent: 'center' }}>
+      <TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor={colors.placeholder} {...props} style={[s.input, tone && { borderColor: tone.border, paddingRight: 44 }, props.style]} />
+      {tone && <Ionicons name={tone.icon} size={20} color={tone.border} accessible={false} style={{ position: 'absolute', right: 14 }} />}
+    </View>
+    {hint && tone && <Text style={[typeStyle('caption'), { color: tone.text }]}>{hintTone === 'warning' ? '확인 필요 · ' : ''}{hint}</Text>}</View>;
+}
+/** Figma feedback_badge: success tint, 1px green border, check icon. Used for "applied" chips in coach / results. */
+export function FeedbackBadge({ children, tone = 'success' }: React.PropsWithChildren<{ tone?: 'success' | 'warning' | 'danger' | 'info' }>) {
+  const palette = { success: [colors.successSurface, colors.successBase, colors.success, 'checkmark-circle'], warning: [colors.warningSurface, colors.warningBase, colors.warning, 'alert-circle'], danger: [colors.dangerSurface, colors.dangerBase, colors.danger, 'close-circle'], info: [colors.infoSurface, colors.infoBase, colors.info, 'information-circle'] } as const;
+  const [bg, border, fg, icon] = palette[tone];
+  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.chip, backgroundColor: bg, borderWidth: 1, borderColor: border }}>
+    <Ionicons name={icon} size={14} color={border} accessible={false} /><Text style={[typeStyle('caption', 'medium'), { color: fg }]}>{children}</Text>
+  </View>;
 }
 export const s = StyleSheet.create({
   screen: { padding: 20, paddingTop: 12, paddingBottom: 24, gap: 22, flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
@@ -102,11 +138,8 @@ export const s = StyleSheet.create({
   badge: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: radius.xs, paddingVertical: 5, paddingHorizontal: 8 },
   button: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 18, borderRadius: radius.control, backgroundColor: colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
   buttonText: { ...typeStyle('body1', 'bold'), color: colors.onAccent, flexShrink: 1, textAlign: 'center' },
-  secondary: { backgroundColor: colors.raised },
   error: { padding: 16, borderRadius: radius.card, backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.dangerBase },
   emptyIcon: { backgroundColor: colors.raised, borderRadius: radius.md, width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 4, backgroundColor: colors.raised, borderRadius: radius.xs, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.xs, backgroundColor: colors.accent },
   footer: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
   footerInner: { padding: 16, gap: 10, maxWidth: 640, width: '100%', alignSelf: 'center' },
   fieldLabel: { ...typeStyle('body2', 'medium'), color: colors.ink },
