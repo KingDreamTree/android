@@ -1,7 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -33,20 +34,31 @@ const Tab = createBottomTabNavigator<MainTabParams>();
 const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { Home: 'home-outline', Analysis: 'scan-outline', Routine: 'barbell-outline', Profile: 'person-outline' };
 function Tabs() {
   const insets = useSafeAreaInsets();
-  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...type('caption', 'medium'), lineHeight: undefined }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
+  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, animation: 'fade', tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...type('caption', 'medium'), lineHeight: undefined }, tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, paddingTop: 8, height: 60 + Math.max(insets.bottom, 10), paddingBottom: Math.max(insets.bottom, 10) }, tabBarIcon: ({ color, size }) => <Ionicons name={icons[route.name]} color={color} size={size} /> })}>
     <Tab.Screen name="Home" component={HomeScreen} options={{ title: '홈' }} /><Tab.Screen name="Analysis" component={AnalysisScreen} options={{ title: '분석' }} /><Tab.Screen name="Routine" component={RoutineScreen} options={{ title: '루틴' }} /><Tab.Screen name="Profile" component={ProfileScreen} options={{ title: '마이' }} />
   </Tab.Navigator>;
 }
+/**
+ * Screen transitions (design-system/README.md §화면 전환). Android ignores animationDuration, so only the type is set.
+ * - push forward in a flow: slide_from_right (Intake, Inbody, RoutineSetup)
+ * - a state change of the same task (analysis running): fade
+ * - focused full-screen tasks the user returns from: slide_from_bottom (Workout, Coach)
+ * - records / history: platform default (Material fade-through on Android 14+)
+ */
+const stackOptions: NativeStackNavigationOptions = { headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' };
+const fade: NativeStackNavigationOptions = { animation: 'fade' };
+const fromBottom: NativeStackNavigationOptions = { animation: 'slide_from_bottom' };
+const record: NativeStackNavigationOptions = { animation: 'default' };
 function Navigation() {
   const app = useApp();
   // A font that fails to load falls back to the system font; never block the app on it.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   if (!app.ready || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.accent} /></View>;
   return <><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
-    {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} /><Stack.Screen name="Coach" component={CoachScreen} /><Stack.Screen name="History" component={HistoryScreen} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} />
-      <Stack.Screen name="Progress" component={ProgressScreen} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} />
+    {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />
+      <Stack.Screen name="Progress" component={ProgressScreen} options={record} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} options={record} />
     </Stack.Navigator>}
   </NavigationContainer><OfflineBanner /></>;
 }
-export default function App() { return <SafeAreaProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></SafeAreaProvider>; }
+export default function App() { return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}><SafeAreaProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></SafeAreaProvider></GestureHandlerRootView>; }
