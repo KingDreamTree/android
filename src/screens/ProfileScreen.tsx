@@ -81,8 +81,8 @@ export default function ProfileScreen() {
     </View>)}</Card>
     {/* Sections share one rhythm: label, then rows with hairlines (no extra gap between rows). */}
     <View style={styles.section}><Label>나의 활동</Label><View>
-      {row('월별 변화 기록', 'trending-up-outline', () => nav.navigate('Progress'))}
-      {row('운동·루틴 변경 기록', 'time-outline', () => nav.navigate('History'))}
+      {row('변화 기록', 'trending-up-outline', () => nav.navigate('Progress'))}
+      {row('운동 기록', 'time-outline', () => nav.navigate('History'))}
       {row('코치와 루틴 조정', 'chatbubble-outline', () => nav.navigate('Coach'))}
     </View></View>
     <View style={styles.section}><Label>도움말</Label><View>{row('문의하기', 'mail-outline', contact)}</View><ErrorNotice message={supportTask.error} /></View>

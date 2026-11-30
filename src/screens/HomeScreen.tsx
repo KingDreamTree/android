@@ -52,7 +52,7 @@ export default function HomeScreen() {
             <Text accessibilityRole="header" numberOfLines={1} style={[type('body2', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{greeting(nickname, homeStatusLine(stage, { phase, progress }))}</Text>
           </View>}
         </View>
-        <PressableScale accessibilityRole="button" accessibilityLabel="운동·변경 기록" onPress={() => nav.navigate('History')} hitSlop={6} style={styles.iconButton}><Ionicons name="time-outline" size={22} color={colors.ink} /></PressableScale>
+        <PressableScale accessibilityRole="button" accessibilityLabel="운동 기록" onPress={() => nav.navigate('History')} hitSlop={6} style={styles.iconButton}><Ionicons name="time-outline" size={22} color={colors.ink} /></PressableScale>
       </View>
       <ErrorNotice message={task.error || app.error} retry={() => void app.refresh()} />
       <FadeIn index={0}>{loading ? <HeroSkeleton /> : <HeroCard stage={stage} phase={phase} busy={task.busy} onStart={() => start()} onReanalyze={reanalyze} />}</FadeIn>

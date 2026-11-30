@@ -36,7 +36,7 @@ export default function RoutineScreen() {
       <FadeIn index={1}><Card style={{ gap: 8, paddingVertical: 16 }}>
         <Text style={[type('caption', 'bold'), { color: colors.accent }]}>{routine.total_cycles}주 핵심 목표</Text>
         <Text numberOfLines={moreGoal ? undefined : 1} style={[type('subheading', 'bold'), { color: colors.ink }]}>{localizePartKeys(routine.strategy?.headline || routine.goal, known) || '꾸준함이 만드는 나의 변화'}</Text>
-        {routine.strategy?.body ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreGoal }} accessibilityLabel={moreGoal ? '핵심목표 접기' : '핵심목표 더보기'} onPress={() => setMoreGoal(v => !v)} style={{ gap: 2 }}>
+        {routine.strategy?.body ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: moreGoal }} accessibilityLabel={moreGoal ? '핵심 목표 접기' : '핵심 목표 더보기'} onPress={() => setMoreGoal(v => !v)} style={{ gap: 2 }}>
           <Text numberOfLines={moreGoal ? undefined : 1} style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(routine.strategy.body, known)}</Text>
           <Text style={[type('caption', 'bold'), { color: colors.muted }]}>{moreGoal ? '접기' : '더보기'}</Text>
         </Pressable> : null}
