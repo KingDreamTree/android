@@ -27,6 +27,15 @@ export function Text(props: TextProps) {
   return <RNText {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
 }
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
+/** In-flow offline notice (top of every Screen). Screen-level "server unreachable" cards hide meanwhile. */
+export function OfflineNotice() {
+  const offline = useOffline();
+  if (!offline) return null;
+  return <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.card, backgroundColor: colors.warningSurface, borderWidth: 1, borderColor: colors.warning }}>
+    <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
+    <Text style={{ flex: 1, color: colors.ink, fontSize: 13, lineHeight: 19 }}>인터넷에 연결되어 있지 않아요. 연결되면 자동으로 다시 불러와요.</Text>
+  </View>;
+}
 /** Auto-follow distance for chat-like screens (dp from the bottom). */
 export const FOLLOW_SLACK = 80;
 export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false }: React.PropsWithChildren<{ /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
@@ -37,6 +46,8 @@ export function Screen({ children, header, footer, dark = false, refreshing, onR
   const onScroll = followContent ? (e: NativeSyntheticEvent<NativeScrollEvent>) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; nearEnd.current = isNearEnd(contentSize.height, contentOffset.y, layoutMeasurement.height, FOLLOW_SLACK); } : undefined;
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Offline notice sits in the layout flow above the header: it pushes content down, never covers the back button. */}
+      <OfflineNotice />
       {header && <View style={s.fixedHeader}>{header}</View>}
       <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} /> : undefined}>
         {children}

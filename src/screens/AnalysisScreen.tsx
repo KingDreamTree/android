@@ -15,6 +15,8 @@ import { useTask } from '../lib/useTask';
 import { localizePartKeys, partNameKo } from '../lib/part-names';
 import { alignSegmentation, mediaGeneration } from '../lib/analysis-media';
 import { excludedReasonText, photoSideText } from '../lib/reason-text';
+import { useOffline } from '../state/network';
+import { cameBackOnline } from '../lib/network-view';
 import { useMeasureOptions, useNewMeasurement, usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 
 type Size = { width: number; height: number };
@@ -98,6 +100,9 @@ export default function AnalysisScreen() {
   const [photos, setPhotos] = useState<{ reference?: string; user?: string }>({});
   // Media generation (session + local photos): a same-session photo replacement starts a new one (Codex R1).
   const loadedGeneration = useRef<string | null>(null);
+  // Back online with a media error on screen: load the photos again (F-02).
+  const offline = useOffline(); const wasOffline = useRef<boolean | null>(null); const [mediaRetry, setMediaRetry] = useState(0);
+  useEffect(() => { if (cameBackOnline(wasOffline.current, offline)) setMediaRetry(n => n + 1); wasOffline.current = offline; }, [offline]);
   const result = app.analysis; const pickable = result ? judgedParts(result.parts) : []; const part = pickable.find(p => p.class_name === selected);
   // name_ko from the result, then body-parts, then the static map; never the raw class_name.
   const partName = (p: { class_name: string; name_ko?: string | null }) => p.name_ko?.trim() ? displayPartName(p.name_ko) : partNameKo(p.class_name, bodyParts);
@@ -130,7 +135,7 @@ export default function AnalysisScreen() {
     })().catch(error => { if (active) setMediaError(errorMessage(error)); });
     void api.bodyParts().then(data => { if (active) setBodyParts(data.items); }).catch(() => undefined);
     return () => { active = false; };
-  }, [sessionId, result, generation]);
+  }, [sessionId, result, generation, mediaRetry]);
   // The next step stays visible (footer) instead of sitting under a long report.
   const cta = result ? <Button title={app.routine ? '나의 루틴 이어가기' : '분석에 맞는 루틴 만들기'} icon="barbell-outline" onPress={() => nav.navigate(app.routine ? 'Workout' : 'RoutineSetup')} /> : undefined;
   const oneLine = result?.overall?.realistic_direction?.summary || result?.overall?.realistic_direction?.reason || result?.overall?.summary || '사진에서 확인할 수 있는 특징을 정리했어요.';

@@ -14,7 +14,6 @@ import { AppProvider, useApp } from './src/state/AppState';
 import { ProgressProvider } from './src/state/ProgressState';
 import { useFonts } from 'expo-font';
 import { colors, fontAssets, type } from './src/components/ui';
-import { OfflineBanner } from './src/components/OfflineBanner';
 import { DialogHost } from './src/components/dialog';
 import { useOffline } from './src/state/network';
 import { cameBackOnline } from './src/lib/network-view';
@@ -104,7 +103,6 @@ function Navigation() {
     {contentReady && (!onboarding.seen
       ? <Animated.View key="onboarding" entering={FadeIn.duration(240)} style={{ flex: 1 }}><OnboardingScreen /></Animated.View>
       : <Animated.View key="app" entering={FadeIn.duration(240)} style={{ flex: 1 }}><MainNavigation /></Animated.View>)}
-    {contentReady && <OfflineBanner />}
     <DialogHost />
     {!introGone && <BrandIntro mode={onboarding.seenAtLaunch ? 'short' : 'full'} leaving={contentReady} onLayout={hideSplash} onFinished={() => setIntroPlayed(true)} onHidden={() => setIntroGone(true)} />}
   </View>;
