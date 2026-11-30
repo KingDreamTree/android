@@ -56,6 +56,7 @@ export function createCompletedProgress(deps: CompletedProgressDeps) {
           const reference = await deps.copyPhoto(captured.referenceUri, captured.userId, `${attempt}-reference`); savedUris.push(reference);
           const own = await deps.copyPhoto(captured.userUri, captured.userId, `${attempt}-user`); savedUris.push(own);
           alive();
+          // Same goal series as the bundled months: progress-history.ts joins line/delta by target_session_id.
           const record: ProgressDetail = {
             record_id: LIVE_PROGRESS_MONTH, target_session_id: (await getProgressHistory()).target_session_id!,
             analysis_session_id: captured.sessionId, measured_at: `${LIVE_PROGRESS_MONTH}-01`,
