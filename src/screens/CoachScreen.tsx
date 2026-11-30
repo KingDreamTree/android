@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { Badge, Body, Button, Card, Empty, ErrorNotice, FeedbackBadge, Header, Screen, Text, colors, illustrations, radius, type } from '../components/ui';
-import { FadeIn, PressableScale, useReducedMotion } from '../components/motion';
+import { FadeIn, PressableScale, useMotionActive, useReducedMotion } from '../components/motion';
 import { Portrait } from '../components/brand';
 import { QUICK_QUESTIONS, splitChange } from '../lib/coach-view';
 import { useApp } from '../state/AppState';
@@ -160,11 +160,15 @@ function Typing() {
   </View>;
 }
 function Dot({ index, reduced }: { index: number; reduced: boolean }) {
+  // Runs only while the screen is focused, the app is active and motion is allowed (Codex R2); a reply can take
+  // up to two minutes, so leaving the screen or turning on "remove animations" must stop it.
+  const running = useMotionActive(!reduced);
   const y = useSharedValue(0);
   React.useEffect(() => {
-    // Transient (only while a reply is in flight), so it may loop until unmounted.
-    if (!reduced) y.value = withDelay(index * 140, withRepeat(withSequence(withTiming(1, { duration: 280 }), withTiming(0, { duration: 280 }), withTiming(0, { duration: 260 })), -1));
-  }, [reduced, index, y]);
+    if (running) y.value = withDelay(index * 140, withRepeat(withSequence(withTiming(1, { duration: 280 }), withTiming(0, { duration: 280 }), withTiming(0, { duration: 260 })), -1));
+    else { cancelAnimation(y); y.value = 0; }
+    return () => cancelAnimation(y);
+  }, [running, index, y]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * y.value }], opacity: 0.45 + 0.55 * y.value }));
   return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }, style]} />;
 }
