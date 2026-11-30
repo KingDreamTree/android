@@ -18,7 +18,7 @@ export default function ProfileScreen() {
     <Card><Row>{[[String(app.routine?.progress.completed_count || 0), '완료한 운동'], [app.routine ? `${app.routine.exercise_days_per_week}일` : '—', '주간 운동'], [app.analysis ? '1' : '0', '현재 분석']].map(([value, title]) => <View key={title} style={{ flex: 1, gap: 7, alignItems: 'center' }}><Text style={{ color: colors.accent, fontSize: 26, fontWeight: '600' }}>{value}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text></View>)}</Row></Card>
     <Label>나의 활동</Label>
     {[
-      { title: '운동 기록', icon: 'calendar-outline' as const, action: () => nav.navigate('History') },
+      { title: '운동 기록', icon: 'calendar-outline' as const, action: () => nav.navigate('Progress') },
       { title: '루틴 피드백', icon: 'chatbubble-outline' as const, action: () => nav.navigate('Coach') },
     ].map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}><Ionicons name={item.icon} size={20} color={colors.ink} /><Text style={{ flex: 1, color: colors.ink, fontSize: 15 }}>{item.title}</Text><Ionicons name="chevron-forward" size={16} color={colors.muted} /></Pressable>)}
     <Label>연결 상태</Label><Card>{connection && <Body muted>{connection}</Body>}<Button secondary title="서버 연결 확인" busy={task.busy} onPress={checkConnection} /></Card>

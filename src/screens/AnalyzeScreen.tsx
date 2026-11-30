@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Screen, Title, colors } from '../components/ui';
 import { useApp } from '../state/AppState';
+import { useProgressRecords } from '../state/ProgressState';
 import { api, ApiError } from '../lib/api';
 import { delay } from '../lib/async';
 import { RetryLaterError, runAnalysis } from '../lib/analysis-run';
@@ -15,6 +16,7 @@ const MODE_UNKNOWN = '이전 분석 방식을 확인하지 못했어요. 분석�
 
 export default function AnalyzeScreen({ navigation, route }: NativeStackScreenProps<RootStackParams, 'Analyze'>) {
   const app = useApp(); const task = useTask(); const startFresh = useStartAnalysis(task.run); const retryAt = useRef(0); const [stage, setStage] = useState(0); const [notice, setNotice] = useState<string | null>(null);
+  const progressRecords = useProgressRecords();
   // 'resume' (entering, coming back, manual retry) reuses a finished or running analysis; 'force' re-runs on purpose.
   const execute = (mode: 'resume' | 'force' = 'resume') => void task.run(async signal => {
     const draft = app.draft; if (!draft) throw new Error('홈에서 분석을 시작해주세요.');
@@ -70,6 +72,7 @@ export default function AnalyzeScreen({ navigation, route }: NativeStackScreenPr
     }, mode).catch(error => { if (error instanceof RetryLaterError) retryAt.current = Date.now() + error.retryAfterMs; throw error; });
     // The result is in hand: show it now; routine/today catch up in the background (R3).
     app.adoptAnalysis(result);
+    await progressRecords.save(result, draft);
     setStage(3); void app.refresh(); await delay(400, signal);
     navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Analysis' } }] });
   });

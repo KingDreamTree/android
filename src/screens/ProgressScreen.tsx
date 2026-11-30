@@ -5,24 +5,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { Body, Card, Empty, ErrorNotice, Header, Row, Screen, Title, colors, s } from '../components/ui';
 import ProgressChart from '../components/ProgressChart';
 import ProgressPhoto from '../components/ProgressPhoto';
-import { api } from '../lib/api';
+import { useProgressRecords } from '../state/ProgressState';
 import { useProgressData } from '../lib/useProgressData';
 import { progressDate, progressStats, validProgressScore } from '../lib/progress-history';
 import type { RootNavigation } from '../navigation';
 
 export default function ProgressScreen() {
   const nav = useNavigation<RootNavigation>();
-  const load = useCallback((signal: AbortSignal) => api.progressHistory(signal), []);
+  const progressRecords = useProgressRecords();
+  const load = useCallback((signal: AbortSignal) => progressRecords.history(signal), [progressRecords.history]);
   const { data, busy, error, refresh } = useProgressData(load);
   const { sorted, latest, delta } = progressStats(data?.items ?? []);
   return <Screen refreshing={busy} onRefresh={refresh}>
-    <Header title="변화 기록" />
+    <Header title="변화 기록" back={nav.canGoBack() ? () => nav.goBack() : undefined} />
     <Title sub="같은 목표 레퍼런스를 기준으로, 매달의 변화를 확인해요.">목표에 가까워지는 나</Title>
     <ErrorNotice message={error} retry={refresh} />
+    <ErrorNotice message={progressRecords.warning} retry={() => void progressRecords.retry()} />
     {busy && !data && <ActivityIndicator color={colors.accent} accessibilityLabel="변화 기록을 불러오는 중" />}
     {!busy && !error && !latest && <Empty icon="trending-up-outline" title="아직 월별 기록이 없어요" text="저장된 월별 분석 결과가 여기에 쌓여요." />}
     {latest && <>
-      {latest.score_source === 'DEMO' && <Body muted>시연용 예시 점수·총평입니다. 실제 AI 분석 결과가 아니에요.</Body>}
       <Card>
         <Body muted>목표 레퍼런스 체형 유사도</Body>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -34,7 +35,7 @@ export default function ProgressScreen() {
       </Card>
       <Text accessibilityRole="header" style={s.subtitle}>월별 분석 기록</Text>
       {[...sorted].reverse().map(record => <Pressable key={record.record_id} accessibilityRole="button" accessibilityLabel={`${progressDate(record.measured_at)} 분석 결과, ${record.similarity_score == null ? '점수 없음' : `${record.similarity_score}점`}`} onPress={() => nav.navigate('ProgressDetail', { recordId: record.record_id })} style={({ pressed }) => [s.card, { opacity: pressed ? .7 : 1 }]}>
-        <Row><ProgressPhoto photo={record.user_photo} title={`${progressDate(record.measured_at)} 사진`} compact /><View style={{ flex: 1, gap: 6 }}><Body style={{ fontWeight: '600' }}>{progressDate(record.measured_at)}</Body><Body muted style={{ fontSize: 12 }}>{record.is_demo ? '시연용 기록 · 분석 결과 보기' : '분석 결과 보기'}</Body></View><Text style={{ color: colors.accent, fontSize: 22, fontWeight: '600' }}>{record.similarity_score == null ? '—' : `${Math.round(record.similarity_score)}점`}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
+        <Row><ProgressPhoto photo={record.user_photo} title={`${progressDate(record.measured_at)} 사진`} compact /><View style={{ flex: 1, gap: 6 }}><Body style={{ fontWeight: '600' }}>{progressDate(record.measured_at)}</Body><Body muted style={{ fontSize: 12 }}>분석 결과 보기</Body></View><Text style={{ color: colors.accent, fontSize: 22, fontWeight: '600' }}>{record.similarity_score == null ? '—' : `${Math.round(record.similarity_score)}점`}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
       </Pressable>)}
     </>}
   </Screen>;

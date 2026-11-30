@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { errorMessage } from './api';
+import { errorMessage } from './api-client';
 
 /** Focus-scoped reads, independent of AppState's current analysis/routine. */
 export function useProgressData<T>(load: (signal: AbortSignal) => Promise<T>) {
