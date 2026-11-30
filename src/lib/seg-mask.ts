@@ -80,6 +80,21 @@ export function maskPath(map: LabelMap, labelValue: number, bbox: { x: number; y
 }
 
 /**
+ * maskPath with a cache keyed by map identity, label and bbox (Codex K). Switching parts back and forth, or a
+ * refresh that hands over the same decoded map, reuses the path instead of re-scanning every pixel run on the JS thread.
+ * A WeakMap keyed by the map object: a new decode (new URL / cleared cache) gets fresh entries and old maps are collectable.
+ */
+const pathCache = new WeakMap<LabelMap, Map<string, string>>();
+export function maskPathCached(map: LabelMap, labelValue: number, bbox: { x: number; y: number; w: number; h: number }): string {
+  let paths = pathCache.get(map);
+  if (!paths) { paths = new Map(); pathCache.set(map, paths); }
+  const key = `${labelValue}|${bbox.x},${bbox.y},${bbox.w},${bbox.h}`;
+  let path = paths.get(key);
+  if (path === undefined) { path = maskPath(map, labelValue, bbox); paths.set(key, path); }
+  return path;
+}
+
+/**
  * Overlay geometry. The box takes the displayed photo's aspect ratio and the map is stretched to it
  * independently on x and y (sx = photoW / mapW, sy = photoH / mapH), exactly like the web canvas.
  */

@@ -31,3 +31,20 @@ export const blockedBadge = (part: Part, inbodyId: string | null | undefined) =>
 export const judgedParts = <T extends Part>(parts: T[]) => parts.filter(p => p.gap_level != null);
 /** Quick analysis has no score and no parts: hide the score ring and the part section instead of showing "—". */
 export const hasScore = (score: number | null | undefined) => typeof score === 'number' && Number.isFinite(score);
+
+export type GapTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
+/** Part gap level → semantic tone and label: NONE green, SLIGHT info, MODERATE warning, SIGNIFICANT danger. */
+export function gapTone(level: string | null | undefined): { tone: GapTone; label: string } {
+  switch (level) {
+    case 'NONE': return { tone: 'success', label: '유사함' };
+    case 'SLIGHT': return { tone: 'info', label: '작은 차이' };
+    case 'MODERATE': return { tone: 'warning', label: '차이 있음' };
+    case 'SIGNIFICANT': return { tone: 'danger', label: '뚜렷한 차이' };
+    default: return { tone: 'neutral', label: '확인 어려움' };
+  }
+}
+/** Keep the selected part across a refresh of the same result; fall back to the first judged part. */
+export function retainSelection(previous: string | null, parts: Part[]): string | null {
+  const judged = judgedParts(parts);
+  return previous && judged.some(p => p.class_name === previous) ? previous : judged[0]?.class_name ?? null;
+}

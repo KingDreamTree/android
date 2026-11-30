@@ -1,13 +1,14 @@
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
-import { Badge, Body, Button, Card, Collapsible, Empty, ErrorNotice, Header, Label, Row, Screen, Title, colors, s, Text } from '../components/ui';
+import { Badge, Body, Button, Card, Collapsible, Empty, ErrorNotice, FeedbackBadge, Header, Label, Row, Screen, Title, colors, metric, radius, s, Text, type } from '../components/ui';
+import { AnimatedNumber, PressableScale, ScoreRing } from '../components/motion';
 import { useApp } from '../state/AppState';
 import { api, ApiError, errorMessage, type LocalPhoto } from '../lib/api';
-import { MASK_OPACITY, loadLabelMap, maskPath, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';
-import { blockedBadge, displayPartName, hasScore, judgedParts, priorityHeadline } from '../lib/analysis-format';
+import { MASK_OPACITY, loadLabelMap, maskPathCached, overlayAligned, overlayLayout, parseHex } from '../lib/seg-mask';
+import { blockedBadge, displayPartName, gapTone, hasScore, judgedParts, priorityHeadline, retainSelection, type GapTone } from '../lib/analysis-format';
 import type { BodyPart, SegmentationInfo, SessionSegmentation } from '../../shared/contracts';
 import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
@@ -52,7 +53,7 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
     if (!entry || !mapUrl) return;
     void loadLabelMap(mapUrl, fetchBytes).then(map => {
       if (!alive) return;
-      const path = maskPath(map, entry.label_value, entry.bbox);
+      const path = maskPathCached(map, entry.label_value, entry.bbox);
       if (path) setMask({ key: maskKey, path }); else setMaskFailed(true);
     }, () => { if (alive) setMaskFailed(true); });
     return () => { alive = false; };
@@ -71,12 +72,18 @@ function ComparePhoto({ title, info, local, fallback, selected, sessionId, kind 
   const color = parseHex(entry?.color_hex);
   const showMask = Boolean(aligned && info && entry && source && !maskFailed && mask?.key === maskKey);
   const showBox = Boolean(aligned && info && entry && source && maskFailed);
-  return <View style={{ flex: 1, gap: 8 }}><Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>{title}</Text><View style={{ width: '100%', aspectRatio: layout.aspect, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.raised }}>
+  return <View style={{ flex: 1, gap: 8 }}><View style={{ width: '100%', aspectRatio: layout.aspect, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.raised, borderWidth: 1, borderColor: kind === 'reference' ? colors.accent : colors.line }}>
     {source ? <Image onError={() => void refreshImage()} onLoad={event => { const loaded = event.nativeEvent.source; if (!size && loaded?.width && loaded?.height) setSize({ width: loaded.width, height: loaded.height }); }} source={{ uri: source }} accessibilityLabel={entry ? `${title}, ${entry.name_ko} 표시` : title} resizeMode="stretch" style={{ width: '100%', height: '100%' }} /> : <View style={{ padding: 12, flex: 1, justifyContent: 'center' }}><Body muted style={{ fontSize: 12 }}>이 기기에 원본이 없어요.</Body></View>}
     {(showMask || showBox) && <Svg pointerEvents="none" viewBox={layout.viewBox} preserveAspectRatio={layout.preserveAspectRatio} style={{ position: 'absolute', width: '100%', height: '100%' }}>
       {showMask ? <Path d={mask!.path} fill={color} fillOpacity={MASK_OPACITY} /> : <Rect x={entry!.bbox.x} y={entry!.bbox.y} width={entry!.bbox.w} height={entry!.bbox.h} fill="transparent" stroke={color} strokeWidth={3} strokeDasharray="8 4" vectorEffect="non-scaling-stroke" />}
     </Svg>}
+    <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.chip, backgroundColor: kind === 'reference' ? colors.accent : 'rgba(34,34,34,0.8)' }}><Text style={[type('caption', 'bold'), { color: kind === 'reference' ? colors.onAccent : colors.ink }]}>{title}</Text></View>
   </View>{photoFailed && <Text style={{ color: colors.muted, fontSize: 11 }}>사진을 불러오지 못했어요. 아래로 당겨 다시 확인해주세요.</Text>}{showBox && <Text style={{ color: colors.muted, fontSize: 11 }}>선택한 부위의 범위를 점선으로 표시해요.</Text>}</View>;
+}
+
+/** Status-color dot for a part chip (Figma semantic base colors; neutral = Gray 500). */
+function toneColor(tone: GapTone) {
+  return tone === 'success' ? colors.successBase : tone === 'info' ? colors.infoBase : tone === 'warning' ? colors.warningBase : tone === 'danger' ? colors.dangerBase : colors.subtle;
 }
 
 export default function AnalysisScreen() {
@@ -86,13 +93,16 @@ export default function AnalysisScreen() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [bodyParts, setBodyParts] = useState<BodyPart[]>([]);
   const [photos, setPhotos] = useState<{ reference?: string; user?: string }>({});
+  const loadedSession = useRef<string | null>(null);
   const result = app.analysis; const pickable = result ? judgedParts(result.parts) : []; const part = pickable.find(p => p.class_name === selected);
   const partName = (p: { class_name: string; name_ko?: string | null }) => displayPartName(p.name_ko || bodyParts.find(b => b.class_name === p.class_name)?.name_ko || p.class_name);
   const sessionId = app.session?.session_id;
   useEffect(() => {
     if (!sessionId || !result) return;
     let active = true; const id = sessionId;
-    setSelected(judgedParts(result.parts)[0]?.class_name || null); setSegmentation(null); setPhotos({});
+    // A refresh hands over a new result object for the same session: keep the chosen part and the photos on screen.
+    setSelected(previous => retainSelection(previous, result.parts));
+    if (loadedSession.current !== id) { setSegmentation(null); setPhotos({}); loadedSession.current = id; }
     setMediaError(null);
     void (async () => {
       const [reference, user] = await Promise.all([api.photo(id, 'reference'), api.photo(id, 'user')]);
@@ -118,11 +128,10 @@ export default function AnalysisScreen() {
       <Label>{result.overall?.score_source === 'LOCAL_SAMPLE' ? '샘플 리포트 · 실제 체형 평가가 아닙니다' : '분석 결과'}</Label><Title>체형 비교 분석</Title>
       {/* Summary first: similarity + one-line direction. The full report is folded below. */}
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        {hasScore(result.overall?.similarity_score) && <View accessible accessibilityLabel={`체형 유사도 ${Math.round(result.overall!.similarity_score!)}점, 100점 만점, 비교 가능한 부위 기준`} style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={112} height={112} style={{ position: 'absolute' }}><Circle cx={56} cy={56} r={49} stroke={colors.raised} strokeWidth={8} fill="none" /><Circle cx={56} cy={56} r={49} stroke={colors.accent} strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={`${Math.max(0, Math.min(100, result.overall?.similarity_score || 0)) / 100 * 308} 308`} rotation={-90} origin="56, 56" /></Svg>
-          <Text style={{ fontSize: 34, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] }}>{Math.round(result.overall!.similarity_score!)}</Text>
-          <Text style={{ fontSize: 11, color: colors.muted }}>/ 100 유사도</Text>
-        </View>}
+        {hasScore(result.overall?.similarity_score) && <ScoreRing score={result.overall!.similarity_score!} size={116} stroke={9} accessibilityLabel={`체형 유사도 ${Math.round(result.overall!.similarity_score!)}점, 100점 만점, 비교 가능한 부위 기준`}>
+          <AnimatedNumber value={Math.round(result.overall!.similarity_score!)} style={[metric.lg, { color: colors.ink }]} delay={200} />
+          <Text style={[type('caption'), { color: colors.muted, fontSize: 11, lineHeight: 14 }]}>/ 100 유사도</Text>
+        </ScoreRing>}
         <View style={{ flex: 1, gap: 6 }}><Badge>한 줄 요약</Badge><Body>{oneLine}</Body></View>
       </Card>
       {/* Before a routine: replace photos in this session. After: a new measurement (keeps this one in history). */}
@@ -130,9 +139,9 @@ export default function AnalysisScreen() {
         : options.newMeasurement ? <Button secondary title="새로 측정하기" icon="camera-reverse-outline" busy={task.busy} onPress={newMeasurement} /> : null}
       <ErrorNotice message={mediaError} retry={() => void app.refresh()} />
       {pickable.length > 0 && <><Label>부위별 비교</Label><Text style={s.subtitle}>{priorityHeadline(result.overall?.priority_parts, result.parts)}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{pickable.map(p => <Pressable key={p.class_name} accessibilityRole="button" accessibilityState={{ selected: selected === p.class_name }} onPress={() => setSelected(p.class_name)} style={{ minHeight: 48, justifyContent: "center", paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: selected === p.class_name ? colors.accent : colors.surface, borderWidth: 1, borderColor: colors.line }}><Text style={{ color: selected === p.class_name ? colors.onAccent : colors.ink, fontWeight: '600' }}>{partName(p)}</Text></Pressable>)}</ScrollView></>}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{pickable.map(p => { const on = selected === p.class_name; const gap = gapTone(p.gap_level); return <PressableScale key={p.class_name} haptic="selection" accessibilityRole="button" accessibilityLabel={`${partName(p)}, ${gap.label}`} accessibilityState={{ selected: on }} onPress={() => setSelected(p.class_name)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 16, borderRadius: radius.chip, backgroundColor: on ? colors.accent : colors.surface, borderWidth: 1, borderColor: on ? colors.accent : colors.line }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: toneColor(gap.tone), borderWidth: on ? 1 : 0, borderColor: colors.onAccent }} /><Text style={[type('body2', on ? 'bold' : 'medium'), { color: on ? colors.onAccent : colors.ink }]}>{partName(p)}</Text></PressableScale>; })}</ScrollView></>}
       <Card style={{ padding: 14 }}><Row style={{ alignItems: 'flex-start' }}><ComparePhoto sessionId={sessionId!} kind="reference" title="나의 레퍼런스" info={segmentation?.reference} local={app.draft?.reference} fallback={photos.reference} selected={segmentation?.comparable.cross_paired ? selected?.replace(/Left|Right/g, side => side === 'Left' ? 'Right' : 'Left') || null : selected} /><ComparePhoto sessionId={sessionId!} kind="user" title="현재의 나" info={segmentation?.user} local={app.draft?.user} fallback={photos.user} selected={selected} /></Row><Body muted style={{ fontSize: 11 }}>부위별 비교는 촬영 각도·조명·옷차림에 영향을 받아요.</Body></Card>
-      {part && <Card><Row><Text style={[s.subtitle, { flex: 1 }]}>{partName(part)}</Text><Badge>{part.gap_level == null ? '확인 어려움' : { NONE: '유사함', SLIGHT: '작은 차이', MODERATE: '차이 있음', SIGNIFICANT: '뚜렷한 차이' }[part.gap_level]}</Badge></Row>{blockedBadge(part, result.inbody_id) && <Badge dark>{blockedBadge(part, result.inbody_id)}</Badge>}<Body>{part.assessment || '이 사진에서는 정확하게 판단하기 어려워요.'}</Body>{part.differences.map((d, i) => <Body muted key={i}>• {d}</Body>)}{part.confidence && <Text style={{ color: colors.muted, fontSize: 12 }}>분석 신뢰도 · {{ HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }[part.confidence]}</Text>}</Card>}
+      {part && <Card><Row><Text style={[s.subtitle, { flex: 1 }]}>{partName(part)}</Text>{(() => { const gap = gapTone(part.gap_level); return gap.tone === 'neutral' ? <Badge>{gap.label}</Badge> : <FeedbackBadge tone={gap.tone}>{gap.label}</FeedbackBadge>; })()}</Row>{blockedBadge(part, result.inbody_id) && <Badge dark>{blockedBadge(part, result.inbody_id)}</Badge>}<Body>{part.assessment || '이 사진에서는 정확하게 판단하기 어려워요.'}</Body>{part.differences.map((d, i) => <Body muted key={i}>• {d}</Body>)}{part.confidence && <Text style={{ color: colors.muted, fontSize: 12 }}>분석 신뢰도 · {{ HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }[part.confidence]}</Text>}</Card>}
       <Collapsible title="세부 리포트 펼쳐보기">
       {result.overall?.score_rationale ? <Card><Label>유사도는 이렇게 계산했어요</Label><Body muted>{result.overall.score_rationale}</Body></Card> : null}
       {result.overall?.key_differences?.length ? <Card><Label>눈에 보이는 주요 차이</Label>{result.overall.key_differences.map((text, i) => <Body key={i}>• {text}</Body>)}</Card> : null}

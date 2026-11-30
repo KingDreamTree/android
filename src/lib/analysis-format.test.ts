@@ -22,3 +22,16 @@ test('[18] part names, inbody badge, judged parts and quick score', () => {
   assert.equal(judgedParts(parts).length, 4);
   assert.equal(hasScore(null), false); assert.equal(hasScore(0), true);
 });
+
+import { gapTone, retainSelection } from './analysis-format.ts';
+test('gap level tones follow the semantic colors', () => {
+  assert.deepEqual(['NONE', 'SLIGHT', 'MODERATE', 'SIGNIFICANT', null].map(l => gapTone(l).tone), ['success', 'info', 'warning', 'danger', 'neutral']);
+  assert.equal(gapTone('SIGNIFICANT').label, '뚜렷한 차이');
+});
+test('selected part survives a refresh of the same result', () => {
+  const parts = [{ class_name: 'Arm', gap_level: 'SLIGHT' }, { class_name: 'Leg', gap_level: 'NONE' }, { class_name: 'Hidden', gap_level: null }];
+  assert.equal(retainSelection('Leg', parts), 'Leg');
+  assert.equal(retainSelection('Hidden', parts), 'Arm');
+  assert.equal(retainSelection(null, parts), 'Arm');
+  assert.equal(retainSelection('Leg', []), null);
+});
