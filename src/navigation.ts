@@ -8,6 +8,8 @@ export type RootStackParams = {
   Inbody: undefined;
   Analyze: { force?: boolean } | undefined;
   RoutineSetup: undefined;
+  /** 루틴 DAY 상세 (시안 2): day_order of the current routine */
+  RoutineDay: { dayOrder: number };
   Workout: undefined;
   Coach: undefined;
   History: undefined;

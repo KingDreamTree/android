@@ -40,7 +40,7 @@ export function createCompletedProgress(deps: CompletedProgressDeps) {
       return serial(async () => {
         const overall = captured.analysis.overall;
         if (!captured.userId || !captured.sessionId || !captured.referenceUri || !captured.userUri || overall?.status !== 'DONE') {
-          throw new Error('완료된 분석과 목표·사용자 사진이 있어야 변화 기록을 저장할 수 있어요.');
+          throw new Error('완료된 분석과 목표·현재 사진이 있어야 변화 기록을 저장할 수 있어요.');
         }
         if (overall.similarity_score != null && (!Number.isFinite(overall.similarity_score) || overall.similarity_score < 0 || overall.similarity_score > 100)) {
           throw new Error('분석 점수를 확인할 수 없어요.');

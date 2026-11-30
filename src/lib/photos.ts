@@ -1,11 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Alert, Image as RNImage, Linking, Platform } from 'react-native';
+import { Image as RNImage, Linking, Platform } from 'react-native';
 import { GALLERY_DENIED, GALLERY_SETTINGS_BODY, GALLERY_SETTINGS_TITLE, galleryAction } from './permissions';
 import { detectPose } from '../../modules/refit-pose';
 export { comparePhotos } from './pose-evaluation';
 import type { PhotoFile, LocalPhoto } from './api';
+import { dialog } from '../components/dialog';
 
 const directory = () => `${FileSystem.documentDirectory}refit-photos/`;
 export async function normalizePhoto(photo: PhotoFile, mirror = false, maxSide = 1600): Promise<PhotoFile> {
@@ -23,7 +24,7 @@ export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFi
   if (Platform.OS !== 'web') {
     const action = galleryAction(await ImagePicker.requestMediaLibraryPermissionsAsync());
     if (action === 'open-settings') {
-      Alert.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
+      dialog.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
       return [];
     }
     if (action === 'denied') throw new Error(GALLERY_DENIED);
@@ -42,7 +43,7 @@ export async function inspectPhoto(photo: PhotoFile, source: LocalPhoto['source'
     const landmarks = poses[0];
     if (landmarks.length !== 33 || landmarks.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > 10 || Math.abs(p.y) > 10)) throw new Error('자세를 정확히 읽지 못했어요. 다른 사진으로 시도해주세요.');
     const visible = (indexes: number[]) => indexes.every(i => (landmarks[i].visibility ?? 0) >= 0.5);
-    if (!visible([11, 12, 23, 24]) && !visible([23, 24, 25, 26])) throw new Error('어깨와 골반 또는 골반과 무릎이 잘 보이도록 촬영해주세요.');
+    if (!visible([11, 12, 23, 24]) && !visible([23, 24, 25, 26])) throw new Error('어깨·골반 또는 골반·무릎이 잘 보이는 사진을 골라주세요.');
     const xs = landmarks.map(p => p.x); const ys = landmarks.map(p => p.y);
     const area = Math.min(1, Math.max(0, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))));
     return { ...photo, landmarks, basis: visible([11, 12, 23, 24]) ? 'TORSO' : 'HIP_KNEE', area, source };

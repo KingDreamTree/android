@@ -98,7 +98,9 @@ def render(name, svg):
 
 # Two stacked lines read better than one long line at launcher size (48dp): each glyph is ~2x larger.
 STACKED = [[('RE:', INK)], [('FIT', ACCENT)]]
-ONE_LINE = [[('RE:', INK), ('FIT', ACCENT)]]
+# Splash: all-white wordmark. The in-app brand intro starts from this exact frame and fills FIT with Yellow 500
+# after the landing (src/components/BrandIntro.tsx), so the splash must not show the yellow FIT yet.
+ONE_LINE_WHITE = [[('RE:', INK), ('FIT', INK)]]
 # Launchers (e.g. Pixel) mask icons with a circle. The full ink bbox must fit inside a centered circle of
 # ~600px diameter on the 1024 canvas — well inside the 66% (676px) adaptive safe zone.
 SAFE_CIRCLE = 600
@@ -106,5 +108,5 @@ SAFE_CIRCLE = 600
 render('icon', wordmark(STACKED, box=720, size=1024, background=BG, circle=SAFE_CIRCLE))
 # Adaptive foreground: transparent, same circle margin.
 render('adaptive-foreground', wordmark(STACKED, box=560, size=1024, circle=SAFE_CIRCLE))
-# Splash logo: transparent one-line wordmark; Android 12+ shows it inside a circle, so keep it in ~62%.
-render('splash-logo', wordmark(ONE_LINE, box=640, size=1024))
+# Splash logo: transparent one-line all-white wordmark; Android 12+ shows it inside a circle, so keep it in ~62%.
+render('splash-logo', wordmark(ONE_LINE_WHITE, box=640, size=1024))

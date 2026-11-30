@@ -1,13 +1,22 @@
 import { evaluate, MESSAGES, type PoseCriteria, type EvaluateResult } from './pose-score.js';
 import type { LocalPhoto } from './api';
 
-// Partial-body references are allowed, so "전신" is wrong (web App.tsx overrides the same message).
-MESSAGES.NOT_ENOUGH_JOINTS = '레퍼런스에 나온 부위가 보이도록 서주세요.';
-// Same meaning as the shared web table, in the app's 해요체 (#22). pose-score.js stays identical to the web.
-MESSAGES.FRAMING = '레퍼런스와 촬영 거리가 너무 달라요.';
-MESSAGES.OK = '좋아요. 그대로 유지해주세요.';
+// pose-score.js stays byte-identical to the web; the app overrides its camera-time wording here.
+// The app only picks photos from the album (no live camera), so every message asks for a different photo, in 해요체,
+// and says "목표 사진" (partial-body goal photos are allowed, so never "전신").
+Object.assign(MESSAGES, {
+  MULTI_PERSON: '한 사람만 나온 사진을 골라주세요.',
+  NOT_ENOUGH_JOINTS: '목표 사진에 나온 부위가 잘 보이는 사진을 골라주세요.',
+  REF_PARTS_MISSING: '목표 사진에 나온 부위가 모두 보이는 사진을 골라주세요.',
+  FRAMING: '목표 사진과 인물 크기가 너무 달라요.',
+  TOO_CLOSE: '몸이 너무 크게 나왔어요. 조금 멀리서 찍힌 사진을 골라주세요.',
+  TOO_FAR: '몸이 너무 작게 나왔어요. 더 가까이서 찍힌 사진을 골라주세요.',
+  POSE: '목표 사진과 비슷한 자세의 사진을 골라주세요.',
+  MIRROR_SUSPECTED: '좌우가 반전된 사진 같아요. 다른 사진을 골라주세요.',
+  OK: '좋아요. 이 사진으로 비교할게요.',
+});
 /** The server rejects a different scale basis (SCALE_BASIS_MISMATCH); catch it before uploading (web). */
-export const SCALE_BASIS_GUIDE = '레퍼런스와 같은 부위가 나오도록 촬영해주세요. 계속 어려우면 레퍼런스를 다시 등록해주세요.';
+export const SCALE_BASIS_GUIDE = '목표 사진과 같은 부위가 나온 사진을 골라주세요. 계속 어려우면 목표 사진을 다시 골라주세요.';
 
 export type PairCheck = EvaluateResult & { scaleBasisMismatch: boolean };
 /**

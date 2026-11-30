@@ -20,3 +20,6 @@ credentials.json
 .idea/
 .vscode/
 *.tsbuildinfo
+
+# Local design-system notes and Figma exports (not shipped).
+/design-system/

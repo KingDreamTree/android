@@ -518,9 +518,9 @@ test('only a rejected fetch (TypeError) becomes the network error; other excepti
   const offline = client(() => { throw new TypeError('Network request failed'); });
   await assert.rejects(offline.me(), (e: unknown) => e instanceof NetworkError);
   const badBody = client(() => { throw new RangeError('Invalid FormData part'); });
-  await assert.rejects(badBody.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /RangeError: Invalid FormData part/.test(e.message));
+  await assert.rejects(badBody.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /RangeError: Invalid FormData part/.test((e as { detail?: string }).detail ?? '') && !/RangeError/.test(e.message));
   const notJson = client(() => new Response('<html>proxy</html>', { status: 200 }));
-  await assert.rejects(notJson.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /SyntaxError/.test(e.message));
+  await assert.rejects(notJson.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /SyntaxError/.test((e as { detail?: string }).detail ?? ''));
 });
 test('expo/fetch connection failures (plain Error "fetch failed: java.net...") become the friendly network error without raw Java text', async () => {
   const raw = 'fetch failed: java.net.ConnectException: Failed to connect to api.refit.live/1.2.3.4:443';

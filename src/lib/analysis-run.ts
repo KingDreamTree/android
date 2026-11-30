@@ -156,7 +156,7 @@ export async function runAnalysis(deps: AnalysisRunDeps, mode: 'resume' | 'force
       if (progress.part.status === 'FAILED' && deps.partFailure) {
         const failure = await deps.partFailure();
         if (failure === 'restart' && restarts < 1) { restarts++; await kickOff(true); await settleAttempt(); continue; }
-        throw failure === 'restart' ? new Error('부위 분석에 실패했어요. 다시 촬영해주세요.') : failure;
+        throw failure === 'restart' ? new Error('부위 분석에 실패했어요. 다른 사진으로 다시 시도해주세요.') : failure;
       }
       if (deps.quick || progress.part.total > 0) advance(2);
       if (progress.completed) break;

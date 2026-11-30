@@ -80,6 +80,29 @@ export function maskPath(map: LabelMap, labelValue: number, bbox: { x: number; y
 }
 
 /**
+ * maskPath with a cache keyed by map identity, label and bbox (Codex K). Switching parts back and forth, or a
+ * refresh that hands over the same decoded map, reuses the path instead of re-scanning every pixel run on the JS thread.
+ * A WeakMap keyed by the map object: a new decode (new URL / cleared cache) gets fresh entries and old maps are collectable.
+ */
+let pathCache = new WeakMap<LabelMap, Map<string, string>>();
+/** Paths kept per decoded map (least recently used dropped first, Codex R9). */
+export const MASK_PATHS_PER_MAP = 32;
+export function maskPathCached(map: LabelMap, labelValue: number, bbox: { x: number; y: number; w: number; h: number }): string {
+  let paths = pathCache.get(map);
+  if (!paths) { paths = new Map(); pathCache.set(map, paths); }
+  const key = `${labelValue}|${bbox.x},${bbox.y},${bbox.w},${bbox.h}`;
+  let path = paths.get(key);
+  if (path === undefined) {
+    path = maskPath(map, labelValue, bbox);
+    if (paths.size >= MASK_PATHS_PER_MAP) paths.delete(paths.keys().next().value!);
+  } else paths.delete(key); // refresh recency
+  paths.set(key, path);
+  return path;
+}
+/** Number of cached paths for a map (tests / diagnostics). */
+export function maskPathCacheSize(map: LabelMap): number { return pathCache.get(map)?.size ?? 0; }
+
+/**
  * Overlay geometry. The box takes the displayed photo's aspect ratio and the map is stretched to it
  * independently on x and y (sx = photoW / mapW, sy = photoH / mapH), exactly like the web canvas.
  */
@@ -111,14 +134,16 @@ export const MASK_OPACITY = 150 / 255;
 
 const cache = new Map<string, Promise<LabelMap>>();
 /** Drop decoded maps (photos were replaced: old overlays must not come back). */
-export function clearLabelMapCache() { cache.clear(); }
+export function clearLabelMapCache() { cache.clear(); pathCache = new WeakMap(); }
+/** Decoded maps kept at most (oldest URL dropped first). */
+export const LABEL_MAPS_MAX = 8;
 /** Downloads and decodes a map once per URL (signed URLs are unique per issue). */
 export function loadLabelMap(url: string, fetchBytes: (url: string) => Promise<ArrayBuffer>): Promise<LabelMap> {
   let entry = cache.get(url);
   if (!entry) {
     entry = fetchBytes(url).then(buffer => decodeLabelPng(new Uint8Array(buffer)));
     entry.catch(() => cache.delete(url));
-    if (cache.size > 8) cache.delete(cache.keys().next().value!);
+    if (cache.size >= LABEL_MAPS_MAX) cache.delete(cache.keys().next().value!);
     cache.set(url, entry);
   }
   return entry;

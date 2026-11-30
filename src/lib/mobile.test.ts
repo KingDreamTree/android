@@ -39,8 +39,8 @@ test('[10] a different scale basis is caught before upload with the web guide', 
   assert.equal(result.blocked, true); assert.equal(result.scaleBasisMismatch, true);
   assert.equal(result.message, SCALE_BASIS_GUIDE);
 });
-test('[19] NOT_ENOUGH_JOINTS asks for the reference parts, not the full body', () => {
-  assert.equal(MESSAGES.NOT_ENOUGH_JOINTS, '레퍼런스에 나온 부위가 보이도록 서주세요.');
+test('[19] NOT_ENOUGH_JOINTS asks for the goal-photo parts, not the full body', () => {
+  assert.equal(MESSAGES.NOT_ENOUGH_JOINTS, '목표 사진에 나온 부위가 잘 보이는 사진을 골라주세요.');
 });
 test('completion retry stays on the original routine version', () => {
   const original = { sessionId: 'a', routineId: 'v1', body: { cycle_no: 1, day_order: 1 } };
@@ -60,6 +60,8 @@ test('aborted delay never continues', async () => {
   const controller = new AbortController(); controller.abort(); await assert.rejects(delay(1, controller.signal), /취소/);
 });
 test('[22] pose messages shown in the app use 해요체', () => {
-  assert.equal(MESSAGES.FRAMING, '레퍼런스와 촬영 거리가 너무 달라요.');
+  assert.equal(MESSAGES.FRAMING, '목표 사진과 인물 크기가 너무 달라요.');
   assert.ok(!Object.values(MESSAGES).some(text => /니다[.!]?$/.test(text)));
+  // Album-only app: no camera-time instructions and the unified term "목표 사진".
+  assert.ok(!Object.values(MESSAGES).some(text => /서주세요|촬영|물러나|와 주세요|레퍼런스/.test(text)));
 });
