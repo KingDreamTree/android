@@ -47,7 +47,7 @@ export const FULL = {
   // crack 620: layer opacity 0 → peakOpacity (instant, with the haptic); 620–820 mask radius 0 → 100%
   //   (fast start, soft end); 820–940 settles peakOpacity → opacity (a brief brighter moment);
   //   620–940 dust; 1100–1700 fades to restOpacity (sinks into the texture), then leaves with the intro.
-  crack: { start: 620, reveal: { duration: 200, curve: CURVE.decelerate }, peakOpacity: 1, opacity: 0.95, settleDuration: 120, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
+  crack: { start: 620, reveal: { duration: 200, curve: CURVE.decelerate }, peakOpacity: 1, opacity: 0.9, settleDuration: 120, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
   // 680–1040 FIT fills with Yellow 500 from the bottom up (1024-unit splash canvas; FIT ink spans y 439–585).
   //   A Yellow rect clipped to the FIT glyphs moves its top edge from fromY (below the ink) to toY (above it);
   //   its top `feather` units fade from transparent (≈3dp soft edge). Ends exactly on the brand colours.

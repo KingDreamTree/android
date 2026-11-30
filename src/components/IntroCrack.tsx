@@ -3,8 +3,8 @@
  * that grows from the impact point, so the cracks seem to run outward. Geometry, mask and timing:
  * lib/intro-timeline.ts (CRACK_IMAGE, FULL.crack). Neutral greys only (no decorative Yellow).
  *
- * Variants (transparent WebP, assets/textures/): a = restrained, 4 main cracks (default) · b = medium, more
- * branches · c = strong, crushed centre. Change the letter in CRACK_SOURCE to switch; only the required file is
+ * Variants (transparent WebP, assets/textures/): a = restrained, 4 main cracks · b = medium, more branches ·
+ * c = strong, crushed centre (default, chosen from the device recording). Change the letter in CRACK_SOURCE to switch; only the required file is
  * bundled. Masters (2048×768 PNG) stay out of the bundle.
  */
 import React from 'react';
@@ -15,7 +15,7 @@ import { gray } from '../theme/tokens';
 import { CRACK_IMAGE } from '../lib/intro-timeline';
 import { MIN_SVG_RADIUS, safeRadius } from '../lib/svg-safe';
 
-export const CRACK_SOURCE = require('../../assets/textures/crack-impact-a.webp');
+export const CRACK_SOURCE = require('../../assets/textures/crack-impact-c.webp');
 
 const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 const W = CRACK_IMAGE.width;
