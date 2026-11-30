@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Badge, Body, Card, ErrorNotice, Header, Screen, Title, colors } from '../components/ui';
+import { Badge, Body, Card, ErrorNotice, Header, Screen, Title, colors, Text, radius } from '../components/ui';
 import ExerciseCard from '../components/ExerciseCard';
 import { api, ApiError } from '../lib/api';
 import { useApp } from '../state/AppState';
@@ -28,9 +28,10 @@ export default function RoutineVersionScreen({ route, navigation }: NativeStackS
     <Title sub={`주 ${version.exercise_days_per_week}일`}>{version.goal || '나의 운동 계획'}</Title>
     {!version.is_active && <Body muted>이전에 구성한 운동을 확인하는 화면이에요. 운동 완료는 현재 루틴에서 기록해주세요.</Body>}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {Array.from({ length: version.exercise_days_per_week }, (_, i) => i + 1).map(n => <Pressable key={n} disabled={task.busy} accessibilityRole="button" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)} style={{ padding: 16, borderRadius: 14, backgroundColor: selected === n ? colors.accent : colors.surface }}><Text style={{ color: selected === n ? colors.onAccent : colors.ink }}>Day {n}</Text></Pressable>)}
+      {Array.from({ length: version.exercise_days_per_week }, (_, i) => i + 1).map(n => <Pressable key={n} disabled={task.busy} accessibilityRole="button" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)} style={{ minHeight: 48, justifyContent: 'center', padding: 14, borderRadius: radius.md, backgroundColor: selected === n ? colors.accent : colors.surface }}><Text style={{ color: selected === n ? colors.onAccent : colors.ink }}>Day {n}</Text></Pressable>)}
     </ScrollView>
     <ErrorNotice message={task.error} retry={load} />
+    {!day && task.busy && <View accessible accessibilityLabel={`Day ${selected} 운동을 불러오는 중`} style={{ paddingVertical: 40, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>}
     {day && <><Card><Body>{day.title || `Day ${selected}`}</Body><Body muted>{day.exercises.length}가지 운동{day.estimated_duration_min ? ` · 약 ${day.estimated_duration_min}분` : ''}</Body></Card>{day.exercises.map(e => <ExerciseCard key={`${selected}:${e.order_index}`} exercise={e} />)}</>}
   </Screen>;
 }

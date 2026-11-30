@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
+import { Alert, Image as RNImage, Linking, Platform } from 'react-native';
+import { GALLERY_DENIED, GALLERY_SETTINGS_BODY, GALLERY_SETTINGS_TITLE, galleryAction } from './permissions';
 import { detectPose } from '../../modules/refit-pose';
 export { comparePhotos } from './pose-evaluation';
 import type { PhotoFile, LocalPhoto } from './api';
@@ -19,6 +20,14 @@ export async function normalizePhoto(photo: PhotoFile, mirror = false, maxSide =
   return { uri, width: image.width, height: image.height };
 }
 export async function choosePhotos(multiple = false, limit = 5): Promise<PhotoFile[]> {
+  if (Platform.OS !== 'web') {
+    const action = galleryAction(await ImagePicker.requestMediaLibraryPermissionsAsync());
+    if (action === 'open-settings') {
+      Alert.alert(GALLERY_SETTINGS_TITLE, GALLERY_SETTINGS_BODY, [{ text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => void Linking.openSettings() }]);
+      return [];
+    }
+    if (action === 'denied') throw new Error(GALLERY_DENIED);
+  }
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, selectionLimit: multiple ? limit : 1, quality: 1 });
   if (result.canceled) return [];
   const photos: PhotoFile[] = [];
@@ -43,7 +52,23 @@ export async function removePhoto(uri?: string) {
   if (Platform.OS === 'web') return;
   if (uri?.startsWith(directory())) await FileSystem.deleteAsync(uri, { idempotent: true });
 }
-export async function clearPhotos() { if (Platform.OS !== 'web') await FileSystem.deleteAsync(directory(), { idempotent: true }); }
+/** Deletes the local originals, except `keep` (e.g. a reference reused by a new measurement). */
+export async function clearPhotos(keep: string[] = []) {
+  if (Platform.OS === 'web') return;
+  if (!keep.length) { await FileSystem.deleteAsync(directory(), { idempotent: true }); return; }
+  const names = await FileSystem.readDirectoryAsync(directory()).catch(() => [] as string[]);
+  await Promise.all(names.filter(name => !keep.includes(directory() + name)).map(name => FileSystem.deleteAsync(directory() + name, { idempotent: true })));
+}
+/** Downloads a server photo (signed URL) into the local photo directory, normalized like a picked photo. */
+export async function downloadPhoto(url: string): Promise<PhotoFile> {
+  const temp = `${FileSystem.cacheDirectory}refit-download-${Date.now()}.jpg`;
+  try {
+    const result = await FileSystem.downloadAsync(url, temp);
+    if (result.status < 200 || result.status >= 300) throw new Error(`download ${result.status}`);
+    const size = await new Promise<{ width: number; height: number }>((resolve, reject) => RNImage.getSize(result.uri, (width, height) => resolve({ width, height }), reject));
+    return await normalizePhoto({ uri: result.uri, ...size });
+  } finally { await FileSystem.deleteAsync(temp, { idempotent: true }); }
+}
 export async function photoExists(photo?: PhotoFile) {
   if (!photo) return false;
   if (Platform.OS === 'web') return false; // Browser object URLs do not survive a fresh app session.

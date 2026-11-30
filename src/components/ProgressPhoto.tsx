@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, View } from 'react-native';
 import type { ProgressPhoto as Photo } from '../../shared/contracts';
-import { colors } from './ui';
+import { colors, Text } from './ui';
 import { monthlyProgressAssets } from '../data/monthly-progress-assets';
 
 export default function ProgressPhoto({ photo, title, compact = false }: { photo: Photo | null; title: string; compact?: boolean }) {

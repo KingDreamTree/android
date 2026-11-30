@@ -9,7 +9,7 @@ export { ApiError, NetworkError, StorageError } from './api-error.ts';
 export { SESSION_EXPIRED, type AuthTokens, type SecretStore } from './auth-client.ts';
 export type MobileConfig = { auth_mode: 'demo' | 'bearer'; photo_pipeline: 'storage' | 'pod'; max_upload_bytes: number; inbody_max_files: number; local_demo?: boolean };
 export type PhotoFile = { uri: string; width: number; height: number };
-export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' };
+export type LocalPhoto = PhotoFile & { landmarks: PoseLandmark[]; basis: 'TORSO' | 'HIP_KNEE'; area: number; source: 'CAPTURE' | 'UPLOAD' }; // CAPTURE: older drafts from the removed camera screen
 /** WorkoutLogCreateRequest. month_routine_id is filled by the server from the active version: never sent. */
 export type Completion = { day_order: number; cycle_no: number; feedback_text?: null };
 export type RestoredSession = { status: 'signedIn'; user: User } | { status: 'signedOut' } | { status: 'unverified'; error: unknown }
@@ -23,6 +23,12 @@ export type ClientOptions = {
   tokens: SecretStore<AuthTokens>;
   pendingLogout?: SecretStore<string[]>;
   fetch?: typeof fetch;
+  /**
+   * Builds the multipart value for a local photo. The app injects an expo-file-system File based part (see api.ts):
+   * Expo's fetch (installed by the SDK 58 runtime) encodes only string / Blob / objects with bytes(), and rejects
+   * React Native's {uri, name, type}. The default keeps that RN shape for Node tests.
+   */
+  filePart?: (file: PhotoFile) => unknown;
   uuid?: () => string; now?: () => number; wait?: (ms: number) => Promise<void>;
 };
 export function createApi(options: ClientOptions) {
@@ -31,6 +37,20 @@ const POD_URL = options.podUrl?.replace(/\/$/, '');
 const fetch = options.fetch ?? globalThis.fetch;
 const auth = createAuth({ baseUrl: API_URL, fetch, tokens: options.tokens, pendingLogout: options.pendingLogout, uuid: options.uuid, now: options.now, wait: options.wait });
 // `anonymous` marks public APIs (/health, /body-parts, /pose-criteria, /mobile/config): no Authorization header.
+/** Dev-only diagnostics: the original exception behind a user-facing message (never tokens or bodies). */
+function logApiError(method: string, path: string, error: unknown) {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) return;
+  const e = error as { name?: unknown; message?: unknown } | null;
+  console.warn('[api]', method, path, e?.name, e?.message);
+}
+/**
+ * Only a rejected fetch() (RN: TypeError 'Network request failed') is a network error. Any other JS exception
+ * (building the request, reading the body...) keeps its own message so the real cause stays visible.
+ */
+function unexpectedError(error: unknown): Error {
+  const e = error as { name?: unknown; message?: unknown } | null;
+  return new Error(`요청을 처리하지 못했어요. (${String(e?.name ?? 'Error')}: ${String(e?.message ?? error)})`);
+}
 async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal, anonymous = false): Promise<T> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -43,7 +63,13 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
     for (let attempt = 0; ; attempt++) {
       const headers = new Headers(init.headers);
       if (token) { auth.assertActive(gen); headers.set('Authorization', `Bearer ${token}`); }
-      const response = await fetch(path.startsWith('http') ? path : `${API_URL}${path}`, { ...init, headers, signal: controller.signal });
+      let response: Response;
+      try { response = await fetch(path.startsWith('http') ? path : `${API_URL}${path}`, { ...init, headers, signal: controller.signal }); }
+      catch (error) {
+        logApiError(init.method || 'GET', path, error);
+        if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
+        throw error instanceof TypeError ? new NetworkError(networkMessage) : unexpectedError(error);
+      }
       // 401 on a protected API: refresh once (shared with concurrent requests) and retry the original request once.
       if (response.status === 401 && token && attempt === 0) { token = await auth.renew(token); continue; }
       if (!response.ok) throw await toApiError(response);
@@ -52,13 +78,16 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   } catch (error) {
     if (error instanceof ApiError || error instanceof NetworkError || error instanceof StorageError) throw error;
     if (controller.signal.aborted) throw new Error(signal?.aborted ? '작업이 취소됐어요.' : '연결 시간이 초과됐어요. 다시 확인해주세요.');
-    throw new NetworkError(networkMessage);
+    if (error instanceof Error && error.message.startsWith('요청을 처리하지 못했어요. (')) throw error;
+    logApiError(init.method || 'GET', path, error);
+    throw unexpectedError(error);
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
 }
 const json = (method: string, body?: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+// Local photos are always saved as JPEG (normalizePhoto); never base64 the body photos.
+const filePart = options.filePart ?? ((file: PhotoFile) => ({ uri: file.uri, name: 'photo.jpg', type: 'image/jpeg' }));
 function appendFile(form: FormData, key: string, file: PhotoFile) {
-  // React Native's FormData streams a local URI; never base64 the body photos.
-  form.append(key, { uri: file.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  form.append(key, filePart(file) as Blob);
 }
 
 const me = (signal?: AbortSignal) => request<User>('/users/me', {}, signal);
@@ -105,9 +134,10 @@ const api = {
   // Bearer only. On 204 the server has removed every session of this account.
   async deleteUser() { await request<void>('/users/me', { method: 'DELETE' }); await auth.clear(); },
   criteria: () => request<import('./pose-score').PoseCriteria>('/pose-criteria', {}, undefined, true),
-  async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal) {
+  /** `kinds`: only these photos are (re)posted. Re-posting one makes the server discard its old version and diagnoses. */
+  async photos(id: string, reference: LocalPhoto, user: LocalPhoto, scores: { pose_similarity: number; framing_score: number; facing_delta: number; oks: number }, mode: 'full' | 'quick', config: MobileConfig, signal?: AbortSignal, kinds: ('reference' | 'user')[] = ['reference', 'user']) {
     if (config.photo_pipeline === 'pod' && !POD_URL) throw new Error('사진 처리 서버 주소가 설정되지 않았어요. EXPO_PUBLIC_POD_BASE_URL을 확인해주세요.');
-    for (const [kind, photo] of [['reference', reference], ['user', user]] as const) {
+    for (const [kind, photo] of ([['reference', reference], ['user', user]] as const).filter(([k]) => kinds.includes(k))) {
       const form = new FormData();
       if (config.photo_pipeline === 'storage') appendFile(form, 'file', photo);
       form.append('pose_landmarks', JSON.stringify(photo.landmarks));
@@ -140,7 +170,11 @@ const api = {
       try {
         let response: Response;
         try { response = await fetch(`${POD_URL}/upload`, { method: 'POST', headers: { 'X-Upload-Token': token }, body: form, signal: controller.signal }); }
-        catch { if (signal.aborted) throw new Error('작업이 취소됐어요.'); throw new NetworkError(networkMessage); }
+        catch (error) {
+          logApiError('POST', 'POD /upload', error);
+          if (signal.aborted) throw new Error('작업이 취소됐어요.');
+          throw error instanceof TypeError ? new NetworkError(networkMessage) : unexpectedError(error);
+        }
         const data = await response.json().catch(() => ({}));
         if (response.ok || (response.status === 409 && data.error?.code === 'ANALYSIS_IN_PROGRESS')) return data as PodUploadResponse;
         if (response.status === 401 && attempt === 0) continue;

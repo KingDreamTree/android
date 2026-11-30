@@ -1,8 +1,8 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Body, Card, Empty, ErrorNotice, Header, Row, Screen, Title, colors, s } from '../components/ui';
+import { Body, Button, Card, Empty, ErrorNotice, Header, Row, Screen, Title, colors, s, Text } from '../components/ui';
 import ProgressChart from '../components/ProgressChart';
 import ProgressPhoto from '../components/ProgressPhoto';
 import { useProgressRecords } from '../state/ProgressState';
@@ -38,5 +38,6 @@ export default function ProgressScreen() {
         <Row><ProgressPhoto photo={record.user_photo} title={`${progressDate(record.measured_at)} 사진`} compact /><View style={{ flex: 1, gap: 6 }}><Body style={{ fontWeight: '600' }}>{progressDate(record.measured_at)}</Body><Body muted style={{ fontSize: 12 }}>분석 결과 보기</Body></View><Text style={{ color: colors.accent, fontSize: 22, fontWeight: '600' }}>{record.similarity_score == null ? '—' : `${Math.round(record.similarity_score)}점`}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Row>
       </Pressable>)}
     </>}
+    {nav.getState().routeNames.includes('History') && <Button secondary title="운동·루틴 변경 내역 보기" onPress={() => nav.navigate('History')} />}
   </Screen>;
 }

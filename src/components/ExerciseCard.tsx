@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Body, Card, Row, colors, s } from './ui';
+import { Body, Card, Row, colors, s, Text } from './ui';
 import type { RoutineExercise } from '../../shared/contracts';
 import { exerciseSummary, loadText } from '../lib/exercise-format';
 

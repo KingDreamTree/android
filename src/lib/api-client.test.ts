@@ -518,3 +518,50 @@ test('[23] without a local draft, a quick analysis is restored as quick', async 
   const notUploaded = { session_id: 's', steps: { reference_photo: { uploaded: true }, user_photo: { uploaded: false } } } as never;
   assert.equal((await restoreDraft(noJobs, notUploaded, null)).modeUnknown, undefined, 'photos still to come: the mode is set on upload');
 });
+test('[re-upload] replacing only the current photo posts only photos/user', async () => {
+  const OriginalFormData = globalThis.FormData;
+  class NativeFormData { fields = new Map(); append(key: string, value: unknown) { this.fields.set(key, value); } }
+  globalThis.FormData = NativeFormData as unknown as typeof FormData;
+  try {
+    const paths: string[] = [];
+    const api = client(path => { paths.push(path); return json({ photo_id: 'p' }, 201); });
+    const photo = { uri: 'file:///local.jpg', width: 100, height: 120, landmarks: [], basis: 'TORSO' as const, area: .4, source: 'UPLOAD' as const };
+    await api.photos('s', photo, photo, { pose_similarity: 90, framing_score: 1, facing_delta: 0, oks: .9 }, 'full', { auth_mode: 'bearer', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 }, undefined, ['user']);
+    assert.deepEqual(paths, ['/api/v1/sessions/s/photos/user']);
+  } finally { globalThis.FormData = OriginalFormData; }
+});
+test('only a rejected fetch (TypeError) becomes the network error; other exceptions keep their cause', async () => {
+  const offline = client(() => { throw new TypeError('Network request failed'); });
+  await assert.rejects(offline.me(), (e: unknown) => e instanceof NetworkError);
+  const badBody = client(() => { throw new RangeError('Invalid FormData part'); });
+  await assert.rejects(badBody.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /RangeError: Invalid FormData part/.test(e.message));
+  const notJson = client(() => new Response('<html>proxy</html>', { status: 200 }));
+  await assert.rejects(notJson.me(), (e: unknown) => !(e instanceof NetworkError) && e instanceof Error && /SyntaxError/.test(e.message));
+});
+test('photo parts come from the injected builder in all three uploads (Expo fetch needs name/type/bytes())', async () => {
+  const OriginalFormData = globalThis.FormData;
+  const parts: { key: string; value: unknown }[] = [];
+  class NativeFormData { append(key: string, value: unknown) { parts.push({ key, value }); } }
+  globalThis.FormData = NativeFormData as unknown as typeof FormData;
+  try {
+    const built: string[] = [];
+    // Same shape api.ts builds from expo-file-system File; Expo's convertFormData accepts objects with bytes().
+    const filePart = (file: { uri: string }) => { built.push(file.uri); return { name: 'photo.jpg', type: 'image/jpeg', bytes: async () => new Uint8Array([0xff, 0xd8]) }; };
+    const api = createApi({ baseUrl: 'http://api/api/v1', podUrl: 'http://pod', tokens: memory(signedIn()), now: () => NOW, filePart,
+      fetch: async url => String(url).endsWith('/upload-token') ? json({ token: 't' }) : String(url).endsWith('/upload') ? json({ accepted: true }, 202) : json({ photo_id: 'p', inbody_id: 'i', job_id: 'j' }, 201) });
+    const ref = { uri: 'file:///ref.jpg', width: 1, height: 1, landmarks: [], basis: 'TORSO' as const, area: .4, source: 'UPLOAD' as const };
+    const user = { ...ref, uri: 'file:///user.jpg' };
+    await api.photos('s', ref, user, { pose_similarity: 90, framing_score: 1, facing_delta: 0, oks: .9 }, 'full', { auth_mode: 'bearer', photo_pipeline: 'storage', max_upload_bytes: 1e7, inbody_max_files: 5 });
+    await api.pod('s', ref, user, 'full', new AbortController().signal);
+    await api.uploadInbody('s', [{ uri: 'file:///inbody.jpg', width: 1, height: 1 }]);
+    assert.deepEqual(built, ['file:///ref.jpg', 'file:///user.jpg', 'file:///ref.jpg', 'file:///user.jpg', 'file:///inbody.jpg']);
+    const fileParts = parts.filter(p => ['file', 'reference', 'user', 'files'].includes(p.key));
+    assert.equal(fileParts.length, 5);
+    for (const { value } of fileParts) {
+      const part = value as { name?: unknown; type?: unknown; bytes?: unknown; uri?: unknown };
+      assert.equal(part.name, 'photo.jpg'); assert.equal(part.type, 'image/jpeg');
+      assert.equal(typeof part.bytes, 'function', 'Expo convertFormData path: object with bytes()');
+      assert.equal(part.uri, undefined, 'no React Native {uri} part (rejected by Expo fetch)');
+    }
+  } finally { globalThis.FormData = OriginalFormData; }
+});

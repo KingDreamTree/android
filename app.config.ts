@@ -17,18 +17,22 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
   backgroundColor: '#222222',
+  // Brand assets from scripts/generate-brand-assets.py (wordmark font outlines → SVG → PNG).
+  icon: './assets/brand/icon.png',
   android: {
+    adaptiveIcon: { foregroundImage: './assets/brand/adaptive-foreground.png', backgroundColor: '#222222' },
     package: 'com.kingdreamtree.refit',
     versionCode: 1,
     allowBackup: false,
     softwareKeyboardLayoutMode: 'resize',
-    permissions: ['CAMERA'],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.READ_MEDIA_AUDIO'],
+    // Photo upload only: no camera.
+    permissions: [],
+    blockedPermissions: ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.READ_MEDIA_AUDIO'],
   },
   plugins: [
-    ['expo-camera', { cameraPermission: '자세를 비교할 사진을 촬영합니다.', recordAudioAndroid: false }],
-    ['expo-image-picker', { photosPermission: '비교 사진과 인바디 결과지를 선택합니다.', microphonePermission: false }],
+    ['expo-image-picker', { photosPermission: '비교 사진과 인바디 결과지를 선택합니다.', cameraPermission: false, microphonePermission: false }],
     'expo-secure-store',
+    ['expo-splash-screen', { image: './assets/brand/splash-logo.png', imageWidth: 220, resizeMode: 'contain', backgroundColor: '#222222' }],
     'expo-status-bar',
     'expo-font',
     ['expo-build-properties', { android: {

@@ -1,8 +1,8 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Body, Card, ErrorNotice, Header, Row, Screen, Title, colors, s } from '../components/ui';
+import { Body, Card, ErrorNotice, Header, Row, Screen, Title, colors, s, Text } from '../components/ui';
 import ProgressPhoto from '../components/ProgressPhoto';
 import { useProgressRecords } from '../state/ProgressState';
 import { useProgressData } from '../lib/useProgressData';

@@ -110,6 +110,8 @@ export function parseHex(hex: string | null | undefined, fallback = '#E52F28') {
 export const MASK_OPACITY = 150 / 255;
 
 const cache = new Map<string, Promise<LabelMap>>();
+/** Drop decoded maps (photos were replaced: old overlays must not come back). */
+export function clearLabelMapCache() { cache.clear(); }
 /** Downloads and decodes a map once per URL (signed URLs are unique per issue). */
 export function loadLabelMap(url: string, fetchBytes: (url: string) => Promise<ArrayBuffer>): Promise<LabelMap> {
   let entry = cache.get(url);

@@ -1,13 +1,13 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Body, ErrorNotice, Screen, Wordmark, colors } from '../components/ui';
+import { Body, ErrorNotice, Screen, Wordmark, colors, Text, illustrations, radius } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useTask } from '../lib/useTask';
 import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';
 
 export default function LoginScreen() {
-  const { login, error } = useApp(); const task = useTask();
+  const { login, error, notice } = useApp(); const task = useTask();
   const start = () => void task.run(async () => { if (!kakaoConfigured) throw new Error(KAKAO_NOT_CONFIGURED); await login(); });
   const { height } = useWindowDimensions();
   return <Screen footer={<View style={{ gap: 12 }}>
@@ -21,15 +21,16 @@ export default function LoginScreen() {
       <Text style={styles.headline}>내가 원하는 체형,{ '\n' }나에게 맞는 <Text style={{ color: colors.accent }}>루틴.</Text></Text>
       <Body muted>목표와 현재를 비교하고,{ '\n' }오늘의 운동으로 이어가세요.</Body>
     </View>
-    <Image source={require('../../assets/onboarding-hero-phone.png')} resizeMode="contain" style={{ width: '100%', height: Math.min(250, Math.max(160, height * 0.25)), marginVertical: 4 }} />
+    <Image source={illustrations.onboardingHero} resizeMode="contain" style={{ width: '100%', height: Math.min(250, Math.max(160, height * 0.25)), marginVertical: 4 }} />
     <View style={styles.steps}>{['체형 비교', '맞춤 루틴', '운동 피드백'].map((label, index) => <View key={label} style={{ flex: 1, gap: 8 }}><Text style={{ color: colors.accent, fontSize: 12 }}>0{index + 1}</Text><Text style={{ color: colors.ink, fontSize: 13 }}>{label}</Text></View>)}</View>
+    {notice && !task.error && <View accessibilityRole="alert" style={{ padding: 16, borderRadius: radius.lg, backgroundColor: colors.successSurface, borderWidth: 1, borderColor: colors.success }}><Text style={{ color: colors.success, lineHeight: 22 }}>{notice}</Text></View>}
     <ErrorNotice message={task.error ?? error} />
   </Screen>;
 }
 const styles = StyleSheet.create({
   headline: { fontSize: 30, lineHeight: 42, fontWeight: '700', color: colors.ink, letterSpacing: -1 },
   steps: { flexDirection: 'row', paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
-  kakao: { backgroundColor: '#FEE500', borderRadius: 12, minHeight: 52, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
+  kakao: { backgroundColor: '#FEE500', borderRadius: radius.sm, minHeight: 52, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
   kakaoText: { color: 'rgba(0, 0, 0, 0.85)', fontSize: 15, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 11, textAlign: 'center', lineHeight: 17 },
 });
