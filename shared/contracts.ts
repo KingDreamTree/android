@@ -1,6 +1,6 @@
 // Shared wire contracts. No browser or native runtime dependencies.
 
-/** Read-only monthly snapshots. Scores/summary/strategy are original backend output. */
+/** Read-only monthly snapshots built from on-device data (bundled demo months + the saved live month). There is no backend /progress API. */
 export type ProgressPhoto = { photo_id: string; signed_url: string | null; signed_url_expires_at: string | null };
 export type ProgressRecord = {
   record_id: string; target_session_id: string; analysis_session_id: string; measured_at: string;
