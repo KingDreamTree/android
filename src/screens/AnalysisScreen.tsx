@@ -14,6 +14,7 @@ import type { RootNavigation } from '../navigation';
 import { useTask } from '../lib/useTask';
 import { localizePartKeys, partNameKo } from '../lib/part-names';
 import { alignSegmentation, mediaGeneration } from '../lib/analysis-media';
+import { excludedReasonText, photoSideText } from '../lib/reason-text';
 import { useMeasureOptions, useNewMeasurement, usePhotoReplace, useStartAnalysis } from '../state/useStartAnalysis';
 
 type Size = { width: number; height: number };
@@ -161,7 +162,7 @@ export default function AnalysisScreen() {
       {result.overall?.exercise_strategy && <Card><Label>나에게 맞는 운동 전략</Label><Body>{result.overall.exercise_strategy.mode_reason}</Body>{result.overall.exercise_strategy.focus.map((text, i) => <Body muted key={i}>• {text}</Body>)}{result.overall.exercise_strategy.next_cycle && <Body>{result.overall.exercise_strategy.next_cycle}</Body>}</Card>}
       {result.overall?.silhouette && <Card><Label>전체 균형</Label><Body>{result.overall.silhouette}</Body></Card>}
       {Boolean(result.overall?.strengths.length) && <Card><Label>지금의 좋은 점</Label>{result.overall?.strengths.map((t, i) => <Body key={i}>• {t}</Body>)}</Card>}
-      {Boolean(result.overall?.cautions.length || result.overall?.comparison_limitations?.length || result.excluded.length) && <Card><Label>함께 확인해주세요</Label>{[...(result.overall?.cautions || []), ...(result.overall?.comparison_limitations || []), ...result.excluded.map(p => `${partName(p)}: ${p.reason}`)].map((t, i) => <Body muted key={i}>{t}</Body>)}</Card>}
+      {Boolean(result.overall?.cautions.length || result.overall?.comparison_limitations?.length || result.excluded.length) && <Card><Label>함께 확인해주세요</Label>{[...(result.overall?.cautions || []), ...(result.overall?.comparison_limitations || []), ...result.excluded.map(p => { const side = photoSideText(p.side); return `${partName(p)}${side ? `(${side})` : ''}: ${excludedReasonText(p.reason)}`; })].map((t, i) => <Body muted key={i}>{t}</Body>)}</Card>}
       </Collapsible>
       <Body muted style={{ fontSize: 12 }}>{result.disclaimer}</Body>
     </>}

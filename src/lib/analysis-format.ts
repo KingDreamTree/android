@@ -1,4 +1,5 @@
 // Analysis result wording (web ComparisonAnalysisScreen). Pure.
+import { readableReason } from './reason-text.ts';
 type Part = { class_name: string; name_ko?: string | null; gap_level?: string | null; blocked_reason?: string | null };
 
 export const displayPartName = (name: string | null | undefined) => (name ?? '부위').replaceAll('팔뚝', '전완').replaceAll('위팔', '상완');
@@ -26,7 +27,7 @@ export function priorityHeadline(priority: string[] | null | undefined, parts: P
   return names.length ? `${names.join('·')} 중심 개선 필요` : '개선 포인트 요약';
 }
 /** A part judged from inbody because the photo could not show it: neutral badge, not an error. */
-export const blockedBadge = (part: Part, inbodyId: string | null | undefined) => part.blocked_reason ? `${part.blocked_reason}${inbodyId ? ' · 인바디 기준' : ''}` : null;
+export const blockedBadge = (part: Part, inbodyId: string | null | undefined) => { const reason = readableReason(part.blocked_reason, '사진으로 판단하기 어려워요'); return reason ? `${reason}${inbodyId ? ' · 인바디 기준' : ''}` : null; };
 /** Parts the user can pick (judged ones only, like the web). */
 export const judgedParts = <T extends Part>(parts: T[]) => parts.filter(p => p.gap_level != null);
 /** Quick analysis has no score and no parts: hide the score ring and the part section instead of showing "—". */
