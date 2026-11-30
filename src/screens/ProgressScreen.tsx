@@ -19,8 +19,7 @@ export default function ProgressScreen() {
   const load = useCallback((signal: AbortSignal) => progressRecords.history(signal), [progressRecords.history]);
   const { data, busy, error, refresh } = useProgressData(load);
   const { sorted, latest, delta } = progressStats(data?.items ?? []);
-  return <Screen refreshing={busy} onRefresh={refresh}>
-    <Header title="변화 기록" back={nav.canGoBack() ? () => nav.goBack() : undefined} />
+  return <Screen refreshing={busy} onRefresh={refresh} header={<Header title="변화 기록" back={nav.canGoBack() ? () => nav.goBack() : undefined} />}>
     <Title sub="같은 목표 레퍼런스를 기준으로, 매달의 변화를 확인해요.">목표에 가까워지는 나</Title>
     <ErrorNotice message={error} retry={refresh} />
     <ErrorNotice message={progressRecords.warning} retry={() => void progressRecords.retry()} />

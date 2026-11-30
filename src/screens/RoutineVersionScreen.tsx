@@ -23,8 +23,8 @@ export default function RoutineVersionScreen({ route, navigation }: NativeStackS
     if (!signal.aborted) setDay(data);
   }), [selected, version.month_routine_id, app.routine, run]);
   useEffect(load, [load]);
-  return <Screen refreshing={task.busy} onRefresh={load}>
-    <Header title="루틴 버전 상세" back={() => navigation.goBack()} /><Badge>버전 {version.version} · {version.is_active ? '현재 루틴' : '이전 루틴'}</Badge>
+  return <Screen refreshing={task.busy} onRefresh={load} header={<Header title="루틴 버전 상세" back={() => navigation.goBack()} />}>
+    <Badge>버전 {version.version} · {version.is_active ? '현재 루틴' : '이전 루틴'}</Badge>
     <Title sub={`주 ${version.exercise_days_per_week}일`}>{version.goal || '나의 운동 계획'}</Title>
     {!version.is_active && <Body muted>이전에 구성한 운동을 확인하는 화면이에요. 운동 완료는 현재 루틴에서 기록해주세요.</Body>}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

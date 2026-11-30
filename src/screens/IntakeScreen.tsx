@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '../components/motion';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Progress, Row, Screen, Title, colors, s, Text, illustrations, radius } from '../components/ui';
 import { useApp } from '../state/AppState';
@@ -63,9 +65,7 @@ export default function IntakeScreen() {
     if (signal.aborted) return;
     await app.updateDraft({ uploaded: true, changed: [] }); setPassed(true);
   });
-  return <Screen footer={passed && !isRef ? <Button title="다음" onPress={() => nav.navigate('Inbody')} /> : <Button title={isRef ? '이 사진으로 비교할게요' : '자세 확인하고 다음으로'} disabled={!photo} busy={task.busy} onPress={next} />}>
-    <Header title="내 몸 분석" back={() => isRef ? nav.goBack() : setStep('reference')} right={<Badge>{isRef ? '1' : '2'} / 3</Badge>} />
-    <Progress value={isRef ? 33 : 66} />
+  return <Screen footer={passed && !isRef ? <Button title="다음" onPress={() => nav.navigate('Inbody')} /> : <Button title={isRef ? '이 사진으로 비교할게요' : '자세 확인하고 다음으로'} disabled={!photo} busy={task.busy} onPress={next} />} header={<View style={{ gap: 8, paddingBottom: 8 }}><Header title="내 몸 분석" back={() => isRef ? nav.goBack() : setStep('reference')} right={<Badge>{isRef ? '1' : '2'} / 3</Badge>} /><Progress value={isRef ? 33 : 66} /></View>}>
     {params?.notice && <Card style={{ borderColor: colors.warning }}><Body>{params.notice}</Body></Card>}
     {replacing && <Card style={{ borderColor: colors.info }}><Text style={{ color: colors.ink, fontWeight: '700' }}>사진 바꾸기</Text><Body muted style={{ fontSize: 13 }}>{replacing === 'reference' ? '목표 사진을 고른 뒤, 현재 사진은 그대로 두거나 함께 바꿀 수 있어요.' : '현재 사진만 바꿔요. 목표 사진은 그대로예요.'} 바꾼 사진으로 다시 분석하고, 인바디 정보는 유지돼요.</Body></Card>}
     {app.config?.local_demo && <Body muted style={{ fontSize: 12 }}>로컬 체험에서는 사진을 등록해도 결과는 샘플로 표시됩니다. 실제 AI 분석은 실행하지 않습니다.</Body>}
@@ -74,7 +74,7 @@ export default function IntakeScreen() {
     {isRef && <Card style={{ borderColor: colors.accent }}><Text style={{ color: colors.ink, fontWeight: '700' }}>레퍼런스 주의 사항</Text><Body muted style={{ fontSize: 13 }}>레퍼런스 사진에 나온 부위에 대해서만 루틴을 만들어요. 원하는 부위가 모두 보이는 사진으로 신중하게 골라주세요.</Body>{['배경과 인물이 잘 구분되는 사진을 권장해요.', '저해상도 이미지는 분석 정확도가 낮아질 수 있어요.', '여러 명이 함께 나온 사진은 피해주세요.'].map(text => <Body key={text} muted style={{ fontSize: 12 }}>• {text}</Body>)}</Card>}
     {!isRef && app.draft?.reference && <Row><Image source={{ uri: app.draft.reference.uri }} style={{ width: 52, height: 64, borderRadius: radius.sm }} resizeMode="cover" /><View style={{ flex: 1 }}><Body>이 자세와 비슷하게 맞춰주세요</Body><Body muted style={{ fontSize: 12 }}>레퍼런스에 나온 부위가 잘 보이도록 맞춰주세요</Body></View></Row>}
     <Card style={{ padding: 12 }}>
-      {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.raised }} resizeMode="contain" /> : <View style={{ aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ fontSize: 54, color: colors.muted }}>＋</Text><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted>밝은 곳에서 원하는 부위가 잘 보이도록</Body></View>}
+      {photo ? <Image accessibilityLabel={isRef ? '선택한 레퍼런스' : '선택한 내 사진'} source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.raised }} resizeMode="contain" /> : <PressableScale accessibilityRole="button" accessibilityLabel={`${isRef ? '레퍼런스' : '현재 모습'} 사진 고르기`} disabled={task.busy} onPress={pick} scaleTo={0.985} style={{ height: 200, borderRadius: radius.lg, backgroundColor: colors.raised, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 10 }}><Ionicons name="add-circle-outline" size={40} color={colors.muted} /><Text style={s.subtitle}>{isRef ? '나의 레퍼런스' : '나의 현재 모습'}</Text><Body muted style={{ textAlign: 'center' }}>눌러서 앨범에서 고르기 · 밝은 곳, 원하는 부위가 보이게</Body></PressableScale>}
       <Button secondary title={task.error && photo ? '사진 바꾸기' : photo ? '다른 사진 선택' : '앨범에서 사진 선택'} icon="images-outline" disabled={task.busy} onPress={pick} />
       {/* A rejected pair can be the goal photo's fault (e.g. a different body framing): offer that too. */}
       {!isRef && task.error && !unavailable && <Button secondary title="목표 사진 바꾸기" icon="swap-horizontal-outline" disabled={task.busy} onPress={() => setStep('reference')} />}

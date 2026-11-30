@@ -24,7 +24,7 @@ export default function HistoryScreen() {
     if (!signal.aborted) { setLogs(records); setRevisions(changes); setVersions(history); setLoaded(true); }
   }), [sessionId, run, app.config?.local_demo]);
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
-  return <Screen refreshing={task.busy} onRefresh={refresh}><Header title="나의 운동 기록" back={() => nav.goBack()} /><ErrorNotice message={task.error} retry={refresh} />
+  return <Screen refreshing={task.busy} onRefresh={refresh} header={<Header title="나의 운동 기록" back={() => nav.goBack()} />}><ErrorNotice message={task.error} retry={refresh} />
     {!loaded ? (task.error ? null : <View accessible accessibilityLabel="기록을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>)
     : !sessionId || (!app.analysis && !versions.length && !logs.length) ? <Empty icon="scan-outline" title="아직 기록이 없어요" text="체형 분석으로 시작하면 루틴과 운동 기록이 여기에 쌓여요." action={<Button title="체형 분석 시작하기" busy={task.busy} onPress={() => start()} />} />
     : <><Label>완료 기록</Label>
