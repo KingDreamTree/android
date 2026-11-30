@@ -75,7 +75,7 @@ export function RestTimerSheet({ visible, onClose, exerciseName, control }: { vi
     <View style={styles.sheet}>
       <View style={styles.grabber} />
       <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>세트 사이 휴식</Text>
-      <Text style={[type('caption'), { color: colors.muted }]}>{exerciseName} · 처방 {clock(t.total)}</Text>
+      <Text style={[type('caption'), { color: colors.muted }]}>{exerciseName} · 권장 {clock(t.total)}</Text>
       <View accessible accessibilityRole="timer" accessibilityLabel={done ? '휴식 끝' : `${secondsLeft(t)}초 남음`} accessibilityLiveRegion="polite" style={styles.ringBox}>
         <Ring fraction={fractionLeft(t)} />
         <Text allowFontScaling={false} style={[type('hero', 'bold'), { color: done ? colors.success : colors.ink, fontVariant: ['tabular-nums'] }]}>{done ? '끝' : clock(secondsLeft(t))}</Text>

@@ -73,7 +73,7 @@ export default function WorkoutScreen() {
     void storage.set(WORKOUT_PROGRESS_KEY, { ...identity, checked, step } satisfies SavedWorkout).catch(() => undefined);
   }, [checked, step, identityKey, done]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (done) void storage.remove(WORKOUT_PROGRESS_KEY).catch(() => undefined); }, [done]);
-  useLeaveGuard(checked.length > 0 && !done, '운동을 잠시 멈출까요?', '체크한 운동은 오늘 안에 이 기기에서 이어서 할 수 있어요. 완료 기록은 [오늘 운동 완료]를 눌러야 남아요.');
+  useLeaveGuard(checked.length > 0 && !done, '운동을 잠시 멈출까요?', '체크한 운동은 오늘 이어서 할 수 있어요. 완료 버튼을 눌러야 기록돼요.', '계속 운동');
   const clearPending = async () => { await storage.remove('pendingCompletion'); setPending(null); };
   const complete = () => void task.run(async () => {
     if (!sessionId || !today || !day || !progress || !ready) return;
@@ -82,7 +82,7 @@ export default function WorkoutScreen() {
       const state = await completionState(api, saved);
       if (state !== 'retry') {
         await clearPending(); await app.refresh(); setToday(await api.today(sessionId));
-        throw new Error(state === 'recorded' ? '서버에서 새 운동 기록을 확인했어요. 오늘의 운동을 갱신했으니 기록을 확인해주세요.' : '루틴이 변경되어 오늘의 운동을 갱신했어요. 확인 후 다시 완료해주세요.');
+        throw new Error(state === 'recorded' ? '이미 저장된 운동 기록이 있어 화면을 새로고침했어요.' : '루틴이 변경되어 오늘의 운동을 갱신했어요. 확인 후 다시 완료해주세요.');
       }
     } else {
       const [latest, logs] = await Promise.all([api.today(sessionId), api.logs(sessionId)]);
@@ -105,7 +105,7 @@ export default function WorkoutScreen() {
     setDone(true); await app.refresh();
     haptic.success();
   });
-  const confirm = () => pending || checked.length === day?.exercises.length ? complete() : dialog.alert('오늘 운동을 완료했나요?', '운동 기록에 오늘의 완료를 남겨요.', [{ text: '아직 운동 중', style: 'cancel' }, { text: '완료 기록', onPress: complete }]);
+  const confirm = () => pending || checked.length === day?.exercises.length ? complete() : dialog.alert('여기까지 완료할까요?', '체크하지 않은 운동이 남아 있어요. 지금 상태로 완료 기록을 남겨요.', [{ text: '계속 운동', style: 'cancel' }, { text: '완료하기', onPress: complete }]);
   const exercises = day?.exercises ?? [];
   const current = exercises[Math.min(step, Math.max(0, exercises.length - 1))] ?? null;
   const allChecked = exercises.length > 0 && checked.length === exercises.length;
@@ -128,7 +128,7 @@ export default function WorkoutScreen() {
       <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(12).stiffness(160)}><IllustrationStage source={illustrations.workoutComplete} width={220} height={220} /></Animated.View>
       <FadeIn index={2} style={{ alignItems: 'center', gap: 8 }}>
         <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink, textAlign: 'center' }]}>오늘의 나에게,{'\n'}잘했어요!</Text>
-        <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>작은 실천이 하나 더 쌓였어요. 운동 중 느낀 점을 코치에게 알려주세요.</Text>
+        <Text style={[type('body1'), { color: colors.muted, textAlign: 'center' }]}>작은 실천이 하나 더 쌓였어요.</Text>
       </FadeIn>
       {day && <FadeIn index={3} style={styles.summary}>{[`DAY ${progress ? displayProgress(progress).nextDay : day.day_order}`, `운동 ${day.exercises.length}개`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter((v): v is string => Boolean(v)).map(label => <View key={label} style={styles.summaryChip}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('body2', 'medium'), { color: colors.ink }]}>{label}</Text></View>)}</FadeIn>}
     </View>
@@ -140,12 +140,12 @@ export default function WorkoutScreen() {
     : listView || pending ? <Button title={pending ? '저장 중인 완료 기록 다시 보내기' : '오늘 운동 완료'} busy={task.busy} onPress={confirm} />
     : <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
-        <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flex: 1 }]}>{label.step}{label.next ? <Text style={{ color: colors.ink }}>{`  ·  NEXT  ${label.next}`}</Text> : null}</Text>
+        <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flex: 1 }]}>{label.step}{label.next ? <Text style={{ color: colors.ink }}>{`  ·  다음  ${label.next}`}</Text> : null}</Text>
         {/* Early finish only while more than the current exercise is left (F-18): on the last one it would duplicate the main button. */}
         {!allChecked && exercises.length - checked.length > 1 && step < exercises.length - 1 && <Pressable accessibilityRole="button" accessibilityLabel="여기까지 하고 완료 기록하기" onPress={confirm} style={{ minHeight: 48, minWidth: 48, paddingLeft: 12, justifyContent: 'center' }}><Text style={[type('caption', 'medium'), { color: colors.muted, textDecorationLine: 'underline' }]}>여기까지 완료</Text></Pressable>}
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ flex: 1 }}><Button variant="secondary" title="자세가이드" icon="body-outline" onPress={() => current && setGuide(current)} /></View>
+        <View style={{ flex: 1 }}><Button variant="secondary" title="자세 가이드" icon="body-outline" onPress={() => current && setGuide(current)} /></View>
         <View style={{ flex: 1.3 }}>{allChecked
           ? <Button title="오늘 운동 완료" icon="checkmark-done" busy={task.busy} onPress={confirm} />
           : current && checked.includes(current.order_index)
@@ -158,14 +158,13 @@ export default function WorkoutScreen() {
     {!day && <ErrorNotice message={task.error} retry={load} />}
     {/* Loading or a failed load is not "no routine": show the empty state only when the server said so. */}
     {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? (progress?.is_completed
-      ? <Empty image={illustrations.workoutComplete} title="4주기 루틴을 모두 마쳤어요" text="꾸준히 쌓은 변화를 사진으로 다시 비교해보세요." action={<View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" onPress={reanalyze} /><Button secondary title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} /></View>} />
+      ? <Empty image={illustrations.workoutComplete} title="4주 루틴을 모두 마쳤어요" text="꾸준히 쌓은 변화를 사진으로 다시 비교해보세요." action={<View style={{ gap: 10 }}><Button title="변화된 몸 다시 분석하기" icon="scan-outline" onPress={reanalyze} /><Button secondary title="운동 기록 보기" onPress={() => nav.navigate('History')} /></View>} />
       : <Empty title="오늘의 루틴을 준비해볼까요?" text="먼저 나에게 맞는 운동 루틴을 만들어주세요." action={<Button title="루틴 만들기" onPress={() => nav.navigate('RoutineSetup')} />} />) : <>
       {exercises.length === 0 && !pending ? <Empty icon="barbell-outline" title="오늘 운동 목록이 비어 있어요" text="루틴 정보를 다시 불러와 주세요. 계속 비어 있으면 루틴을 다시 만들어주세요." action={<Button title="다시 불러오기" icon="refresh" busy={task.busy} onPress={load} />} /> : <>
       {/* Title + segments + step card share one 12dp-gap block so the whole step fits a 360×780dp screen. */}
       <View style={{ gap: 12 }}>
         <View style={{ gap: 2 }}>
-          <Text accessibilityRole="header" numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink }]}>오늘 해야하는 루틴이에요</Text>
-          <Text accessibilityLabel={`${[dayFocus(day), `${exercises.length}가지 운동`].filter(Boolean).join(', ')}, ${checked.length}개 완료`} numberOfLines={1} style={[type('caption'), { color: colors.muted }]}>{[dayFocus(day), `${exercises.length}가지 운동`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
+          <Text accessibilityLabel={`${[dayFocus(day), `운동 ${exercises.length}개`].filter(Boolean).join(', ')}, ${checked.length}개 완료`} numberOfLines={1} style={[type('caption'), { color: colors.muted }]}>{[dayFocus(day), `운동 ${exercises.length}개`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
         </View>
         <Segments exercises={exercises} checked={checked} step={listView ? -1 : step} onPick={listView ? undefined : goTo} />
         {rest.finished && !restOpen && <RestDoneNotice onPress={() => setRestOpen(true)} onDismiss={rest.dismissFinished} />}
@@ -208,7 +207,7 @@ function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise:
   const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
   return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 }}>
-      <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>Step {index + 1}</Text></View>
+      <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.onAccent }]}>운동 {index + 1}</Text></View>
       {e.muscle_group ? <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
       <View style={{ flex: 1 }} />
       {restSlot}
@@ -222,21 +221,21 @@ function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise:
   </Card>;
 }
 
-/** 자세가이드 bottom sheet: note, RIR, load basis, external video link. */
+/** 자세 가이드 bottom sheet: note, RIR, load basis, external video link. */
 function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null; onClose: () => void }) {
   const video = e ? exerciseVideo(e) : null;
   return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-    <Pressable accessibilityLabel="자세가이드 닫기" onPress={onClose} style={styles.backdrop} />
+    <Pressable accessibilityLabel="자세 가이드 닫기" onPress={onClose} style={styles.backdrop} />
     {e && <View style={styles.sheet}>
       <View style={styles.grabber} />
       <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
-        <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세가이드</Text>
+        <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세 가이드</Text>
         <ExerciseIllustration exercise={e} height={150} />
         {e.note ? <Body style={type('body2')}>{e.note}</Body> : <Body muted style={type('body2')}>이 운동에는 별도 안내가 없어요. 영상으로 동작을 확인해보세요.</Body>}
-        {e.rir != null && !noteCoversRir(e.note) && <Body muted style={type('body2')}>약 {e.rir}회 더 할 수 있을 때 세트를 멈춰요.</Body>}
+        {e.rir != null && !noteCoversRir(e.note) && <Body muted style={type('body2')}>약 {e.rir}회 여유를 남기고 멈춰요.</Body>}
         {restNote(e) ? <Body muted style={type('body2')}>{restNote(e)}</Body> : null}
         {e.load_guide && <Body muted style={type('body2')}>무게 {loadText(e)} · {localizePartKeys(e.load_guide.basis)}</Body>}
-        {video && <Button variant="outline" title="자세 영상 열기" icon="open-outline" onPress={() => void Linking.openURL(video)} />}
+        {video && <Button variant="outline" title="자세 영상 보기" icon="open-outline" onPress={() => void Linking.openURL(video)} />}
         <Button variant="secondary" title="닫기" onPress={onClose} />
       </ScrollView>
     </View>}

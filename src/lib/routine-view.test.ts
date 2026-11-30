@@ -32,10 +32,10 @@ test('only https media is used', () => {
 });
 test('workout step label and resume position', () => {
   const list = [{ name: '스쿼트' }, { name: '레그 프레스' }, { name: '런지' }];
-  assert.deepEqual(stepLabel(0, list), { step: 'STEP 1/3', next: '레그 프레스' });
-  assert.deepEqual(stepLabel(2, list), { step: 'STEP 3/3', next: null });
-  assert.deepEqual(stepLabel(7, list), { step: 'STEP 3/3', next: null });
-  assert.deepEqual(stepLabel(0, []), { step: 'STEP 0/0', next: null });
+  assert.deepEqual(stepLabel(0, list), { step: '1/3', next: '레그 프레스' });
+  assert.deepEqual(stepLabel(2, list), { step: '3/3', next: null });
+  assert.deepEqual(stepLabel(7, list), { step: '3/3', next: null });
+  assert.deepEqual(stepLabel(0, []), { step: '0/0', next: null });
   assert.equal(firstOpenStep([1, 2, 3], [1]), 1);
   assert.equal(firstOpenStep([1, 2, 3], [1, 2, 3]), 2);
   assert.equal(firstOpenStep([], []), 0);

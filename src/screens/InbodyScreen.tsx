@@ -55,7 +55,7 @@ export default function InbodyScreen() {
   }, [inbodyId, run]);
   // Unsaved edits or an OCR upload in progress: confirm before leaving (hardware back too).
   const edited = detail != null && JSON.stringify([values, segmentValues]) !== loaded;
-  useLeaveGuard(edited || Boolean(status), '입력을 그만할까요?', edited ? '수정한 인바디 수치가 저장되지 않아요.' : '결과지를 읽는 중이에요. 나가면 다시 올려야 할 수 있어요.');
+  useLeaveGuard(edited || Boolean(status), '입력을 그만할까요?', edited ? '수정한 인바디 수치가 저장되지 않아요.' : '결과지를 읽는 중이에요. 나가면 다시 올려야 할 수 있어요.', '계속 입력');
   const upload = () => void uploadTask.run(async signal => {
     if (!app.draft) throw new Error('먼저 사진 두 장을 등록해주세요.');
     const files = await choosePhotos(true, app.config?.inbody_max_files ?? 5); if (!files.length) return;

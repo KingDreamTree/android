@@ -53,11 +53,11 @@ export function exerciseVideo(e: Pick<RoutineExercise, 'video_url'>): string | n
   return e.video_url?.startsWith('https://') ? e.video_url : null;
 }
 
-/** "STEP 2/5 · NEXT 레그 프레스" parts for the workout sheet. */
+/** "2/5 · 다음 레그 프레스" parts for the workout sheet (Korean UI: no STEP/NEXT). */
 export function stepLabel(index: number, exercises: Pick<RoutineExercise, 'name'>[]): { step: string; next: string | null } {
   const total = exercises.length;
   const i = Math.min(Math.max(0, index), Math.max(0, total - 1));
-  return { step: `STEP ${total ? i + 1 : 0}/${total}`, next: exercises[i + 1]?.name ?? null };
+  return { step: `${total ? i + 1 : 0}/${total}`, next: exercises[i + 1]?.name ?? null };
 }
 
 /** Index of the first exercise whose order_index is not checked yet, else the last one. */

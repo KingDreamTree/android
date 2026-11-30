@@ -209,7 +209,7 @@ function CompletedHero({ busy, onReanalyze }: { busy: boolean; onReanalyze: () =
       <IllustrationStage source={illustrations.workoutComplete} width={104} height={110} glow={false} />
     </View>
     <Button title="변화된 몸 다시 분석하기" icon="scan-outline" busy={busy} onPress={onReanalyze} />
-    <Button variant="outline" title="운동 기록 돌아보기" onPress={() => nav.navigate('History')} />
+    <Button variant="outline" title="운동 기록 보기" onPress={() => nav.navigate('History')} />
   </HeroShell>;
 }
 
