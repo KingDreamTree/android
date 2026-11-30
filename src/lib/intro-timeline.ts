@@ -15,15 +15,13 @@ export const CURVE = {
  * the floor under the wordmark. Which variant ships is chosen in src/components/IntroCrack.tsx (one require).
  * The image's impact point (impact.x, impact.y as fractions of the image) sits on the contact point:
  * screen centre + contactOffsetY (just under the glyph baseline, the centre of the contact shadow).
- * Reveal: an elliptical soft mask (rx:ry = 3:1) centred on the impact point grows from 0 to mask.rx/ry; its
- * last `feather` fraction fades out, so the edge of the reveal is soft and the cracks seem to run outward.
+ * Reveal (FULL.crack.reveal): the image scales fromScale → 1 around its impact point (transformOrigin) and its
+ * opacity reaches 1 once reveal passes opaqueAt, so the crack bursts outward from the contact frame on.
  */
 export const CRACK_IMAGE = {
   width: 420, aspect: 576 / 1536,
   impact: { x: 0.5, y: 0.37 },
   contactOffsetY: 22,
-  /** final mask radii (dp): the fully opaque part (1 - feather) covers the whole image from the impact point */
-  mask: { rx: 470, ry: 157, feather: 0.2 },
   /** the floor right around the cracks darkens slightly (revealed with them) */ shade: { rx: 190, ry: 46, opacity: 0.14 },
   /** 4 tiny concrete chips hop out low and vanish */ dust: [
     { x: -9, dx: -30, h: 8, size: 1.6 }, { x: -4, dx: -15, h: 5, size: 1.2 }, { x: 6, dx: 19, h: 7, size: 1.4 }, { x: 11, dx: 33, h: 4.5, size: 1.2 },
@@ -44,15 +42,16 @@ export const FULL = {
   shadow: { buildStart: 300, buildDuration: 320, buildOpacity: 0.35, spikeDuration: 60, spikeOpacity: 0.6, spikeScaleX: 1.15, fadeDuration: 400, restOpacity: 0.25 },
   // screen shake on contact: 3 steps, ≤120ms total, 2.5dp max
   shake: { start: 620, steps: [{ y: 2.5, duration: 30 }, { y: -1.5, duration: 40 }, { y: 0, duration: 50 }] },
-  // crack 620: layer opacity 0 → peakOpacity (instant, with the haptic); 620–820 mask radius 0 → 100%
-  //   (fast start, soft end); 820–940 settles peakOpacity → opacity (a brief brighter moment);
-  //   620–940 dust; 1100–1700 fades to restOpacity (sinks into the texture), then leaves with the intro.
-  crack: { start: 620, reveal: { duration: 200, curve: CURVE.decelerate }, peakOpacity: 1, opacity: 0.9, settleDuration: 120, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
-  // 680–1040 FIT fills with Yellow 500 from the bottom up (1024-unit splash canvas; FIT ink spans y 439–585).
+  // crack 620 (the contact frame, with the haptic): layer opacity 0 → peakOpacity at once; 620–800 the image
+  //   scales 0.35 → 1 around the impact point (decelerate) and is fully opaque once reveal ≥ opaqueAt (first
+  //   ~1–2 frames); 800–920 settles peakOpacity → opacity; 620–940 dust; 1100–1700 fades to restOpacity.
+  crack: { start: 620, reveal: { duration: 180, curve: CURVE.decelerate, fromScale: 0.35, opaqueAt: 0.25 }, peakOpacity: 1, opacity: 0.9, settleDuration: 120, dustDuration: 320, fadeStart: 1100, fadeDuration: 600, restOpacity: 0.35, fadeCurve: CURVE.standard },
+  // 730–1090 FIT fills with Yellow 500 from the bottom up, starting 110ms after the contact (the crack is out
+  //   first) (1024-unit splash canvas; FIT ink spans y 439–585).
   //   A Yellow rect clipped to the FIT glyphs moves its top edge from fromY (below the ink) to toY (above it);
   //   its top `feather` units fade from transparent (≈3dp soft edge). Ends exactly on the brand colours.
   //   highlight: a thin Yellow 100 line riding the fill front, opacity sin(π·progress)·highlightOpacity.
-  fill: { start: 680, duration: 360, fromY: 590, toY: 422, feather: 14, highlightOpacity: 0.6, curve: CURVE.settle },
+  fill: { start: 730, duration: 360, fromY: 590, toY: 422, feather: 14, highlightOpacity: 0.6, curve: CURVE.settle },
   // 1100–1450 tagline (after the fill), held until 1700
   tagline: { start: 1100, duration: 350, translateY: 6, curve: CURVE.decelerate },
 } as const;
