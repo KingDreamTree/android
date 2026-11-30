@@ -16,9 +16,8 @@ export function validProgressScore(value: number | null): value is number {
  * The comparison key is target_session_id only. The monthly demo is built on "the same goal
  * reference": the bundled 9-11월 records and the on-device 12월 record share one target id
  * (completed-progress.ts stores the bundled target on the live record). score_source is NOT
- * compared: it only says which scorer produced a number (bundled 'DEMO' vs live 'RULE' etc.),
- * and the bundled scores will later be replaced with real analysis values, so a source
- * difference must not cut the line. Different real goals still have different target ids and stay split.
+ * compared: it only says which scorer produced a number (e.g. 'RULE' vs 'LOCAL_SAMPLE'),
+ * and bundled scores may be re-measured later, so a source difference must not cut the line. Different real goals still have different target ids and stay split.
  */
 export function sameProgressGoal(a: Pick<ProgressRecord, 'target_session_id'>, b: Pick<ProgressRecord, 'target_session_id'>) {
   return a.target_session_id === b.target_session_id;
