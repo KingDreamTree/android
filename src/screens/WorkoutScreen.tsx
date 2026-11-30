@@ -25,6 +25,8 @@ import ExerciseCard from '../components/ExerciseCard';
 import { displayProgress } from '../lib/routine-progress';
 import { loadView } from '../lib/session-views';
 import { useLeaveGuard } from '../state/useLeaveGuard';
+import { RestDoneNotice, RestPill, RestTimerSheet, useRestTimer } from '../components/RestTimer';
+import { localDate, restoreWorkout, WORKOUT_PROGRESS_KEY, type SavedWorkout } from '../lib/workout-progress';
 import { useReanalyze } from '../state/useStartAnalysis';
 import type { RootNavigation } from '../navigation';
 import { dialog } from '../components/dialog';
@@ -37,6 +39,7 @@ export default function WorkoutScreen() {
   const [step, setStep] = useState(0); const [direction, setDirection] = useState<1 | -1>(1);
   const [listView, setListView] = useState(false); const [guide, setGuide] = useState<RoutineExercise | null>(null);
   const reduced = useReducedMotion();
+  const [restOpen, setRestOpen] = useState(false);
   const sessionId = app.session?.session_id; const { run } = task; const reanalyze = useReanalyze(task.run);
   const progress = today?.progress; const day = today?.day;
   const load = useCallback(() => void run(async signal => {
@@ -49,7 +52,28 @@ export default function WorkoutScreen() {
   }), [sessionId, run]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => { setChecked([]); setDone(false); setStep(0); }, [today?.month_routine_id, today?.cycle_no, day?.day_order]);
-  useLeaveGuard(checked.length > 0 && !done, '운동을 그만할까요?', '체크한 운동은 저장되지 않아요. 완료 기록은 [오늘 운동 완료]를 눌러야 남아요.');
+  // In-progress workout survives leaving or restarting the app (lib/workout-progress.ts). Restore once per workout
+  // identity, then save every change; the saved state is dropped once the completion is recorded.
+  const identity = sessionId && today && day ? { sessionId, routineId: today.month_routine_id, cycleNo: today.cycle_no, dayOrder: day.day_order, date: localDate(new Date()) } : null;
+  const identityKey = identity ? JSON.stringify(identity) : null;
+  const restored = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!identity || !identityKey || restored.current === identityKey) return;
+    let alive = true;
+    void storage.get<SavedWorkout>(WORKOUT_PROGRESS_KEY).then(saved => {
+      if (!alive) return;
+      const back = restoreWorkout(saved, identity, day!.exercises.map(e => e.order_index));
+      if (back) { setChecked(back.checked); setStep(back.step); }
+      restored.current = identityKey;
+    }, () => { restored.current = identityKey; });
+    return () => { alive = false; };
+  }, [identityKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!identity || done || restored.current !== identityKey) return;
+    void storage.set(WORKOUT_PROGRESS_KEY, { ...identity, checked, step } satisfies SavedWorkout).catch(() => undefined);
+  }, [checked, step, identityKey, done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done) void storage.remove(WORKOUT_PROGRESS_KEY).catch(() => undefined); }, [done]);
+  useLeaveGuard(checked.length > 0 && !done, '운동을 잠시 멈출까요?', '체크한 운동은 오늘 안에 이 기기에서 이어서 할 수 있어요. 완료 기록은 [오늘 운동 완료]를 눌러야 남아요.');
   const clearPending = async () => { await storage.remove('pendingCompletion'); setPending(null); };
   const complete = () => void task.run(async () => {
     if (!sessionId || !today || !day || !progress || !ready) return;
@@ -85,6 +109,7 @@ export default function WorkoutScreen() {
   const exercises = day?.exercises ?? [];
   const current = exercises[Math.min(step, Math.max(0, exercises.length - 1))] ?? null;
   const allChecked = exercises.length > 0 && checked.length === exercises.length;
+  const rest = useRestTimer(listView ? null : current?.rest_sec);
   const goTo = (to: number) => {
     if (to === step || to < 0 || to >= exercises.length) return;
     setDirection(to > step ? 1 : -1); setStep(to); haptic.selection();
@@ -142,18 +167,20 @@ export default function WorkoutScreen() {
           <Text accessibilityLabel={`${[dayFocus(day), `${exercises.length}가지 운동`].filter(Boolean).join(', ')}, ${checked.length}개 완료`} numberOfLines={1} style={[type('caption'), { color: colors.muted }]}>{[dayFocus(day), `${exercises.length}가지 운동`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
         </View>
         <Segments exercises={exercises} checked={checked} step={listView ? -1 : step} onPick={listView ? undefined : goTo} />
+        {rest.finished && !restOpen && <RestDoneNotice onPress={() => setRestOpen(true)} onDismiss={rest.dismissFinished} />}
         {pending && <Card><Body>이전에 전송한 기록의 저장 여부를 확인해야 해요. 다시 보내도 한 번만 기록돼요.</Body></Card>}
         <ErrorNotice message={task.error} retry={load} />
         {listView
           ? <View style={{ gap: 12 }}>{exercises.map(e => <ExerciseCard key={e.order_index} exercise={e} checked={checked.includes(e.order_index)} onToggle={() => setChecked(list => list.includes(e.order_index) ? list.filter(id => id !== e.order_index) : [...list, e.order_index])} />)}</View>
           : current && <Animated.View key={current.order_index} entering={reduced ? enterAnimation(true) : (direction > 0 ? SlideInRight : SlideInLeft).duration(280)} exiting={reduced ? undefined : FadeOut.duration(120)}>
-            <StepCard exercise={current} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} />
+            <StepCard exercise={current} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} restSlot={rest.timer ? <RestPill timer={rest.timer} onPress={() => setRestOpen(true)} /> : null} />
           </Animated.View>}
       </View>
       </>}
       <Text style={[type('caption'), { color: colors.subtle }]}>{today?.disclaimer}</Text>
     </>}
     <GuideSheet exercise={guide} onClose={() => setGuide(null)} />
+    {current && <RestTimerSheet visible={restOpen} onClose={() => { setRestOpen(false); rest.dismissFinished(); }} exerciseName={current.name} control={rest} />}
   </Screen>;
 }
 
@@ -176,7 +203,7 @@ function Segments({ exercises, checked, step, onPick }: { exercises: RoutineExer
 
 /** Fixed height of the step illustration (dp): keeps header + title + segments + card + footer on one S23 screen. */
 const STEP_ART_HEIGHT = 180;
-function StepCard({ exercise: e, index, done, onUncheck }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void }) {
+function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void; restSlot?: React.ReactNode }) {
   const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
   return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { backgroundColor: colors.successSurface }]}>
     {done && <AccentBar color={colors.successBase} />}
@@ -184,6 +211,7 @@ function StepCard({ exercise: e, index, done, onUncheck }: { exercise: RoutineEx
       <View style={styles.stepBadge}><Text style={[type('caption', 'bold'), { color: colors.accent }]}>Step {index + 1}</Text></View>
       {e.muscle_group ? <Text numberOfLines={1} style={[type('caption', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{localizePartKeys(e.muscle_group)}</Text> : null}
       <View style={{ flex: 1 }} />
+      {restSlot}
       {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={12} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
     </View>
     <Text numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink }]}>{e.name}</Text>
