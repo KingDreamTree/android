@@ -28,9 +28,9 @@ import { KAKAO_NOT_CONFIGURED, kakaoConfigured } from '../lib/kakao';
 type Slide = { key: string; step: string; title: [string, string, string]; body: string; image: number; cards: 'compare' | 'routine' | 'coach'; artShift: number; /** bust render cut at the edges: show it in a round portrait frame */ portrait?: boolean };
 /** title = [before, highlighted, after] */
 const SLIDES: Slide[] = [
-  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표와 현재 사진 두 장으로 부위별 차이를 알려드려요.', image: illustrations.photoGuide, cards: 'compare', artShift: -0.17 },
-  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동 횟수만 고르면 약한 부위 중심으로 루틴을 짜드려요.', image: illustrations.onboardingHero, cards: 'routine', artShift: 0.12 },
-  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '힘들었던 점을 말하면 루틴을 바꾸고, 변화는 매달 기록해요.', image: illustrations.coachApplied, cards: 'coach', artShift: 0.04, portrait: true },
+  { key: 'compare', step: '체형 비교', title: ['원하는 몸과 지금의 나,\n', '나란히 비교', '해요'], body: '목표와 현재 사진 두 장으로\n부위별 차이를 알려드려요.', image: illustrations.photoGuide, cards: 'compare', artShift: -0.17 },
+  { key: 'routine', step: '맞춤 루틴', title: ['분석 결과로 만든\n나만의 ', '4주 루틴', ''], body: '운동 횟수만 고르면\n약한 부위 중심으로 루틴을 짜드려요.', image: illustrations.onboardingHero, cards: 'routine', artShift: 0.12 },
+  { key: 'coach', step: 'AI 코치 · 변화 기록', title: ['코치와 함께 조정하고,\n', '변화', '는 기록으로'], body: '힘들었던 점을 말하면 루틴을 바꾸고,\n변화는 매달 기록해요.', image: illustrations.coachApplied, cards: 'coach', artShift: 0.04, portrait: true },
 ];
 
 /** pager-view onPageScroll → shared value (README "Reanimated onPageScroll handler"). */

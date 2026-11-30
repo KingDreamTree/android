@@ -9,9 +9,22 @@
  *
  * Joined: Hangul–Hangul and Hangul–ASCII letter/digit ("3회", "DAY1일") boundaries.
  * Untouched: spaces, newlines, punctuation, emoji, and runs without Hangul ("RE:FIT", "70", "4/12").
+ * Widow control: in each line (split by \n) with 3 or more 어절, the last space becomes U+00A0 (no-break space),
+ * so a wrapped sentence never ends with a single 어절 on its own line. Shorter lines (labels, "주 3회") are left.
  * Display only — never apply to stored/compared strings, accessibility labels, inputs or selectable text.
  */
-export const WORD_JOINER = '⁠';
+export const WORD_JOINER = '\u2060';
+export const NO_BREAK_SPACE = '\u00a0';
+
+/** Last two 어절 of each line stick together when the line has at least three. Plain spaces only. */
+export function widont(text: string): string {
+  if (!text.includes(' ')) return text;
+  return text.split('\n').map(line => {
+    const m = /^(.*\S) +(\S+)( *)$/.exec(line);
+    if (!m) return line;
+    return line.trim().split(/ +/).length >= 3 ? `${m[1]}${NO_BREAK_SPACE}${m[2]}${m[3]}` : line;
+  }).join('\n');
+}
 
 const isHangul = (c: number) =>
   (c >= 0xac00 && c <= 0xd7a3) || // syllables
@@ -34,10 +47,11 @@ export function keepAll(text: string): string {
   if (text.length < 2 || !hasHangul(text)) return text;
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
-  let out = text[0];
-  for (let i = 1; i < text.length; i += 1) {
-    if (joins(text.charCodeAt(i - 1), text.charCodeAt(i))) out += WORD_JOINER;
-    out += text[i];
+  const src = widont(text);
+  let out = src[0];
+  for (let i = 1; i < src.length; i += 1) {
+    if (joins(src.charCodeAt(i - 1), src.charCodeAt(i))) out += WORD_JOINER;
+    out += src[i];
   }
   if (cache.size >= CACHE_MAX) cache.clear();
   cache.set(text, out);
@@ -57,4 +71,4 @@ export function joinEdges(text: string, before: boolean, after: boolean): string
 }
 
 /** For tests / logs: the text as typed. */
-export const stripJoiners = (text: string) => text.split(WORD_JOINER).join('');
+export const stripJoiners = (text: string) => text.split(WORD_JOINER).join('').split(NO_BREAK_SPACE).join(' ');
