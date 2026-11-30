@@ -20,6 +20,8 @@ export const haptic = {
   error: () => quiet(android ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Reject) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
   /** attention without failure (rare) */
   warning: () => quiet(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
+  /** a heavy object settling (brand intro landing) — once, never in a flow */
+  land: () => quiet(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
   /** long press that opens something */
   longPress: () => quiet(android ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Long_Press) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
 } as const;
