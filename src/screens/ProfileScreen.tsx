@@ -3,10 +3,12 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Badge, Body, Button, Card, ErrorNotice, Header, Label, Row, Screen, colors, metric, radius, s, Text, type } from '../components/ui';
+import { Badge, Body, Button, Card, ErrorNotice, Field, Header, Label, Row, Screen, colors, metric, radius, s, Text, type } from '../components/ui';
 import { AnimatedNumber } from '../components/motion';
 import { NavigationRow } from '../components/patterns';
 import { KakaoMark } from '../components/brand';
+import { useNickname } from '../state/useNickname';
+import { displayName, NICKNAME_MAX } from '../lib/nickname';
 import { useApp } from '../state/AppState';
 import { api } from '../lib/api';
 import { useTask } from '../lib/useTask';
@@ -28,6 +30,9 @@ export default function ProfileScreen() {
   const [connection, setConnection] = useState('');
   // Rehearsal: 5 taps on the version text within 3s show the onboarding again (device flag reset).
   const onboarding = useOnboarding();
+  const nick = useNickname(); const nickname = nick.nickname;
+  const [editing, setEditing] = useState(false); const [draftName, setDraftName] = useState(''); const [nameError, setNameError] = useState<string | null>(null);
+  const saveName = () => void nick.save(draftName).then(result => { if (result.ok) { setEditing(false); haptic.success(); } else { setNameError(result.error); haptic.error(); } });
   // Hidden demo/dev menu (5 taps on the version within 3s): replay onboarding, or show the connection check.
   // The connection card is hidden by default even in dev builds (it was visible in dev-client demos).
   const [debug, setDebug] = useState(false);
@@ -52,7 +57,16 @@ export default function ProfileScreen() {
   const busy = logoutTask.busy || deleteTask.busy;
   const row = (title: string, icon: React.ComponentProps<typeof Ionicons>['name'], action: () => void) => <NavigationRow key={title} icon={icon} title={title} onPress={action} />;
   return <Screen><Header title="마이페이지" />
-    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><Text style={[type('heading2', 'bold'), { color: colors.ink }]}>카카오 회원</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><KakaoMark size={18} /><Text style={[type('caption', 'medium'), { color: colors.ink }]}>카카오 계정 연결됨</Text></View><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
+    <Row style={{ paddingVertical: 16 }}><View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person-outline" size={27} color={colors.accent} /></View><View style={{ flex: 1, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink, flexShrink: 1 }]}>{displayName(nickname)}</Text><Pressable accessibilityRole="button" accessibilityLabel={nickname ? '닉네임 바꾸기' : '닉네임 정하기'} onPress={() => { setDraftName(nickname ?? ''); setNameError(null); setEditing(true); }} hitSlop={4} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={18} color={colors.muted} /></Pressable></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><KakaoMark size={18} /><Text style={[type('caption', 'medium'), { color: colors.ink }]}>카카오 계정 연결됨</Text></View><Body muted style={{ fontSize: 12 }}>{app.user?.created_at ? `${new Date(app.user.created_at).toLocaleDateString('ko-KR')}부터 함께하는 중` : '나의 운동과 변화를 기록하는 공간'}</Body></View></Row>
+    {editing && <Card style={{ gap: 12 }}>
+      <Field label="닉네임" value={draftName} onChangeText={value => { setDraftName(value); setNameError(null); }} maxLength={24} autoFocus placeholder="홈 인사에 쓸 이름" hint={nameError ?? undefined} returnKeyType="done" onSubmitEditing={saveName} />
+      <Text style={[type('caption'), { color: colors.muted }]}>이 기기에만 저장돼요 · 한글·영문·숫자 1~{NICKNAME_MAX}자 · 로그아웃하면 지워져요</Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Button variant="ghost" title="취소" onPress={() => setEditing(false)} /></View>
+        <View style={{ flex: 1 }}><Button title="저장" onPress={saveName} /></View>
+      </View>
+      {nickname ? <Button variant="ghost" title="닉네임 지우기" onPress={() => void nick.clear().then(() => setEditing(false))} /> : null}
+    </Card>}
     <Card style={{ flexDirection: 'row', paddingVertical: 18, paddingHorizontal: 8 }}>{([
       { icon: 'checkmark-done-outline', value: shown?.completedCount ?? null, suffix: '회', title: '완료한 운동' },
       { icon: 'calendar-outline', value: week ? weekDone(week) : null, suffix: week ? `/${week.length}일` : '일', title: '이번 주 운동' },

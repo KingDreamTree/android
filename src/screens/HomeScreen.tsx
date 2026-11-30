@@ -14,6 +14,8 @@ import { Badge, Button, ErrorNotice, Screen, Text, Wordmark, colors, elevation, 
 import { AnimatedNumber, FadeIn, PressableScale, ProgressFill, Pulse, ScoreRing } from '../components/motion';
 import { IllustrationStage, Portrait, RadialGlow } from '../components/brand';
 import { useApp } from '../state/AppState';
+import { useNickname } from '../state/useNickname';
+import { greeting } from '../lib/nickname';
 import { useProgressRecords } from '../state/ProgressState';
 import { useTask } from '../lib/useTask';
 import { useProgressData } from '../lib/useProgressData';
@@ -29,6 +31,7 @@ export default function HomeScreen() {
   const app = useApp(); const task = useTask(); const nav = useNavigation<RootNavigation>();
   const start = useStartAnalysis(task.run); const reanalyze = useReanalyze(task.run);
   const newMeasurement = useNewMeasurement(task.run); const options = useMeasureOptions();
+  const { nickname } = useNickname();
   const records = useProgressRecords();
   const load = useCallback((signal: AbortSignal) => records.history(signal), [records.history]);
   const history = useProgressData(load);
@@ -46,7 +49,7 @@ export default function HomeScreen() {
           <Wordmark />
           {!loading && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {(stage === 'routine' || (stage === 'analyzing' && phase === 'running')) && <Pulse mode="opacity"><View style={styles.liveDot} /></Pulse>}
-            <Text accessibilityRole="header" style={[type('body2', 'medium'), { color: colors.muted }]}>{homeStatusLine(stage, { phase, progress })}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} style={[type('body2', 'medium'), { color: colors.muted, flexShrink: 1 }]}>{greeting(nickname, homeStatusLine(stage, { phase, progress }))}</Text>
           </View>}
         </View>
         <PressableScale accessibilityRole="button" accessibilityLabel="운동·변경 기록" onPress={() => nav.navigate('History')} hitSlop={6} style={styles.iconButton}><Ionicons name="time-outline" size={22} color={colors.ink} /></PressableScale>

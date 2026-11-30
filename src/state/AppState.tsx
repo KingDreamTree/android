@@ -3,6 +3,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState as NativeAppState } from 'react-native';
 import { api, ApiError, errorMessage, type LocalPhoto, type MobileConfig } from '../lib/api';
 import { storage, removeLegacyGuest } from '../lib/storage';
+// Device-local, per-account UI state: cleared with the other account caches (logout, deletion, expired login).
+import { NICKNAME_KEY } from '../lib/nickname';
+import { WORKOUT_PROGRESS_KEY } from '../lib/workout-progress';
 import { kakaoAccessToken, kakaoLogout, kakaoUnlink } from '../lib/kakao';
 import { logoutOrKeep, startSession } from '../lib/auth-flows';
 import { restoreDraft } from '../lib/workflows';
@@ -55,7 +58,7 @@ export function AppProvider({ children }: React.PropsWithChildren) {
   const clearUserData = useCallback(async () => {
     epoch.current++;
     setSession(null); setDraft(null); draftRef.current = null; setCoach(null); setAnalysis(null); setRoutine(null); setToday(null); setUser(null); setBusy(false);
-    await Promise.allSettled([clearPhotos(), ...['draft', 'coach', 'pendingCompletion', 'pendingCoachApply'].map(storage.remove)]);
+    await Promise.allSettled([clearPhotos(), ...['draft', 'coach', 'pendingCompletion', 'pendingCoachApply', NICKNAME_KEY, WORKOUT_PROGRESS_KEY].map(storage.remove)]);
   }, []);
 
   useEffect(() => { void (async () => {
