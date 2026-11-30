@@ -80,7 +80,7 @@ function DialogCard({ request, onClosed, backRef }: { request: Request; onClosed
     </Animated.View>
     <View pointerEvents="box-none" style={styles.center}>
       <Animated.View accessibilityViewIsModal style={[styles.card, elevation[3], card]}>
-        <RNText ref={title} accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{request.title}</RNText>
+        <Text ref={title} accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{request.title}</Text>
         {request.message ? <Text style={[type('body2'), { color: colors.muted }]}>{request.message}</Text> : null}
         <View style={[styles.buttons, plan.layout === 'row' ? { flexDirection: 'row' } : { flexDirection: 'column' }]}>
           {plan.buttons.map(b => <View key={b.text} style={plan.layout === 'row' ? { flex: 1 } : undefined}>

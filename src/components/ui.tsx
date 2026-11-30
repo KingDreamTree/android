@@ -10,6 +10,7 @@ import { FadeIn, PressableScale, ProgressFill, Rotate } from './motion';
 import type { HapticKind } from './haptics';
 import { isNearEnd } from '../lib/coach-view';
 import { shouldShowError } from '../lib/network-view';
+import { isWordChar, joinEdges, keepAll } from '../lib/keep-all';
 import { useOffline } from '../state/network';
 // ui.tsx stays the single import point for screens: theme tokens are re-exported from here.
 export { colors, radius, spacing, elevation, status, surface, text, border, yellow, gray, semantic, touchTarget } from '../theme/tokens';
@@ -19,13 +20,39 @@ export { fonts, fontAssets, fontFor, typeScale, type, numeric, metric } from '..
  * Type tokens set a Pretendard family with fontWeight 'normal'; a later explicit fontWeight
  * (e.g. `[s.body, { fontWeight: '600' }]`) re-picks the matching Pretendard family.
  */
-export function Text(props: TextProps) {
+export type AppTextProps = TextProps & {
+  ref?: React.Ref<React.ComponentRef<typeof RNText>>;
+  /** false: keep the platform's per-syllable Korean line breaking (default: break only between 어절) */
+  keepAll?: boolean;
+};
+/**
+ * Korean breaks between 어절 only (lib/keep-all.ts): string children get WORD JOINERs between Hangul letters at
+ * render time, so the strings in state, tests and accessibility labels stay as typed. Skipped for selectable
+ * text (a copy would carry the joiners). iOS gets the native equivalent (`hangul-word`) as well.
+ * Line breaking itself is the platform default (highQuality); `balanced` was dropped (stage 9) because it split
+ * a slightly-too-long sentence into two half-width lines.
+ */
+export function Text({ keepAll: keep = true, ...props }: AppTextProps) {
   const flat = StyleSheet.flatten(props.style) as TextStyle | undefined;
   const family = flat?.fontFamily;
   const weight = flat?.fontWeight;
   const remap = !family || (family.startsWith('Pretendard') && weight != null && weight !== 'normal');
-  // Android: balanced line breaking avoids a lone 1–2 character last line ("다.", "요.") in Korean paragraphs (F-22).
-  return <RNText textBreakStrategy="balanced" {...props} style={[props.style, remap ? fontFor(weight) : null]} />;
+  const children = keep && !props.selectable ? joinKorean(props.children) : props.children;
+  const own = { lineBreakStrategyIOS: 'hangul-word' as const, ...props, style: [props.style, remap ? fontFor(weight) : null] };
+  // An array goes back as separate arguments (as the JSX children came in), so static spans need no keys.
+  return Array.isArray(children) ? React.createElement(RNText, own, ...children) : React.createElement(RNText, own, children);
+}
+/** Applies keep-all to string children, and glues a string to a neighbouring span/number inside the same Text. */
+function joinKorean(children: React.ReactNode): React.ReactNode {
+  if (typeof children === 'string') return keepAll(children);
+  if (!Array.isArray(children)) return children;
+  const present = (c: unknown) => c != null && typeof c !== 'boolean';
+  const wordEdge = (c: unknown, end: boolean) => typeof c !== 'string' || (c.length > 0 && isWordChar(c.charCodeAt(end ? c.length - 1 : 0)));
+  return children.map((c: React.ReactNode, i: number) => {
+    if (typeof c !== 'string') return c;
+    const prev: unknown = children[i - 1]; const next: unknown = children[i + 1];
+    return joinEdges(keepAll(c), i > 0 && present(prev) && wordEdge(prev, true), i < children.length - 1 && present(next) && wordEdge(next, false));
+  });
 }
 export function Wordmark({ large = false }: { large?: boolean }) { return <Text accessibilityLabel="RE:FIT" style={{ color: colors.ink, fontFamily: fonts.brand, letterSpacing: large ? -1.4 : -0.8, fontSize: large ? 44 : 25 }}>RE:<Text style={{ color: colors.accent, fontFamily: fonts.brand }}>FIT</Text></Text>; }
 /** In-flow offline notice (top of every Screen). Screen-level "server unreachable" cards hide meanwhile. */
