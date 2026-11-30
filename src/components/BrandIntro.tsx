@@ -125,7 +125,7 @@ export default function BrandIntro({ mode, leaving, onLayout, onFinished, onHidd
               <ClipPath id="introGlyphs">{[...WORDMARK_RE, ...WORDMARK_FIT].map(d => <Path key={d.slice(0, 24)} d={d} />)}</ClipPath>
               <LinearGradient id="introBand" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={yellow[500]} stopOpacity={0} />
-                <Stop offset="0.5" stopColor={yellow[100]} stopOpacity={FULL.sweep.peakOpacity} />
+                <Stop offset="0.5" stopColor={yellow[300]} stopOpacity={FULL.sweep.peakOpacity} />
                 <Stop offset="1" stopColor={yellow[500]} stopOpacity={0} />
               </LinearGradient>
             </Defs>
