@@ -1,5 +1,7 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -12,6 +14,7 @@ import { ProgressProvider } from './src/state/ProgressState';
 import { useFonts } from 'expo-font';
 import { colors, fontAssets, type } from './src/components/ui';
 import { OfflineBanner } from './src/components/OfflineBanner';
+import BootScreen from './src/components/BootScreen';
 import type { MainTabParams, RootStackParams } from './src/navigation';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
@@ -28,6 +31,11 @@ import RoutineVersionScreen from './src/screens/RoutineVersionScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import ProgressScreen from './src/screens/ProgressScreen';
 import ProgressDetailScreen from './src/screens/ProgressDetailScreen';
+
+// Keep the native splash up until the first real frame (fonts + root layout). Called once, at module load.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+/** Never leave the native splash over a stuck font load. */
+const SPLASH_FAILSAFE_MS = 3000;
 
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<MainTabParams>();
@@ -53,12 +61,22 @@ function Navigation() {
   const app = useApp();
   // A font that fails to load falls back to the system font; never block the app on it.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
-  if (!app.ready || (!fontsLoaded && !fontError)) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}><ActivityIndicator color={colors.accent} /></View>;
-  return <><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
+  const hidden = React.useRef(false);
+  const hideSplash = React.useCallback(() => {
+    if (hidden.current) return;
+    hidden.current = true;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+  React.useEffect(() => { const timer = setTimeout(hideSplash, SPLASH_FAILSAFE_MS); return () => clearTimeout(timer); }, [hideSplash]);
+  // Fonts first (local, fast): the native splash stays up meanwhile.
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  // The stored login is checked over the network: hand off to an identical-looking boot view instead of holding the splash.
+  if (!app.ready) return <><StatusBar style="light" /><BootScreen onLayout={hideSplash} /></>;
+  return <Animated.View entering={FadeIn.duration(240)} onLayout={hideSplash} style={{ flex: 1, backgroundColor: colors.bg }}><StatusBar style="light" /><NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.accent, background: colors.bg } }}>
     {!app.signedIn ? <LoginScreen /> : <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={Tabs} /><Stack.Screen name="Intake" component={IntakeScreen} /><Stack.Screen name="Inbody" component={InbodyScreen} /><Stack.Screen name="Analyze" component={AnalyzeScreen} options={fade} /><Stack.Screen name="RoutineSetup" component={RoutineSetupScreen} /><Stack.Screen name="Workout" component={WorkoutScreen} options={fromBottom} /><Stack.Screen name="Coach" component={CoachScreen} options={fromBottom} /><Stack.Screen name="History" component={HistoryScreen} options={record} /><Stack.Screen name="RoutineVersion" component={RoutineVersionScreen} options={record} />
       <Stack.Screen name="Progress" component={ProgressScreen} options={record} /><Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} options={record} />
     </Stack.Navigator>}
-  </NavigationContainer><OfflineBanner /></>;
+  </NavigationContainer><OfflineBanner /></Animated.View>;
 }
 export default function App() { return <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}><SafeAreaProvider><AppProvider><ProgressProvider><Navigation /></ProgressProvider></AppProvider></SafeAreaProvider></GestureHandlerRootView>; }
