@@ -19,7 +19,7 @@ export default function ProgressDetailScreen({ route, navigation }: NativeStackS
   const { data, busy, error, refresh } = useProgressData(load);
   const result = data?.analysis; const overall = result?.overall;
   const score = overall?.similarity_score ?? null;
-  return <Screen refreshing={busy} onRefresh={refresh} header={<Header title={data ? `${progressMonth(data.measured_at)} 분석 결과` : '월별 분석 결과'} back={() => navigation.goBack()} />}>
+  return <Screen refreshing={busy} onRefresh={refresh} header={<Header title={data ? `${progressMonth(data.measured_at)} 분석 결과` : '월별 분석 결과'} back={() => navigation.goBack()} right={data?.is_demo ? <Badge tone="neutral" style={{ alignSelf: 'center' }}>예시</Badge> : undefined} />}>
     <ErrorNotice message={error} retry={refresh} />
     {busy && !data && <ActivityIndicator color={colors.accent} accessibilityLabel="분석 결과를 불러오는 중" />}
     {data && result && <>
@@ -27,13 +27,13 @@ export default function ProgressDetailScreen({ route, navigation }: NativeStackS
       <Card style={{ alignItems: 'center' }}>
         <Body muted>체형 유사도</Body>
         {validProgressScore(score)
-          ? <ScoreRing score={score} size={188} stroke={10} accessibilityLabel={`체형 유사도 ${score}점, 100점 만점`}>
+          ? <ScoreRing score={score} size={188} stroke={10} accessibilityLabel={`체형 유사도${data.is_demo ? ' 예시' : ''} ${score}점, 100점 만점`}>
             <AnimatedNumber value={Math.round(score)} style={[metric.xl, { color: colors.ink }]} delay={200} />
             <Text style={{ fontSize: 13, color: colors.muted }}>/ 100</Text>
           </ScoreRing>
           : <ScoreRing score={null} size={188} stroke={10} accessibilityLabel="비교 가능한 유사도 점수가 없어요"><Text style={[metric.xl, { color: colors.muted }]}>—</Text></ScoreRing>}
         {/* User wording in the hero; the scorer's formula text lives in the folded detail below. */}
-        <Body muted style={{ fontSize: 13, textAlign: 'center' }}>{scoreBasisText(judgedParts(result.parts).length)}</Body>
+        <Body muted style={{ fontSize: 13, textAlign: 'center' }}>{data.is_demo ? '시연용 예시 점수예요.' : scoreBasisText(judgedParts(result.parts).length)}</Body>
       </Card>
       <Card><Row style={{ alignItems: 'flex-start' }}><ProgressPhoto photo={data.reference_photo} title="목표 사진" /><ProgressPhoto photo={data.user_photo} title={`${progressMonth(data.measured_at)} 사진`} /></Row></Card>
       <Card><Text accessibilityRole="header" style={[s.subtitle, { color: colors.accent }]}>AI 분석 총평</Text><Body>{overall?.summary || '이 기록에는 저장된 총평이 없어요.'}</Body></Card>

@@ -17,7 +17,7 @@ export default function ProgressChart({ items }: { items: ProgressRecord[] }) {
   const [width, setWidth] = React.useState(0);
   const model = width ? progressChartModel(items, width, HEIGHT) : null;
   const labels = progressLabelIndexes(model?.points.length ?? 0);
-  const description = (model?.points ?? []).map(({ item, score }) => `${progressMonth(item.measured_at)} ${score == null ? '점수 없음' : `${score}점`}`).join(', ');
+  const description = (model?.points ?? []).map(({ item, score }) => `${progressMonth(item.measured_at)}${item.is_demo ? ' 예시' : ''} ${score == null ? '점수 없음' : `${score}점`}`).join(', ');
   const axisFull = model ? model.range.lo === 0 && model.range.hi === 100 : true;
   return <View style={{ gap: 6 }}>
     <View onLayout={(e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width))} accessible accessibilityLabel={`월별 체형 유사도. ${description}`} style={{ height: HEIGHT }}>

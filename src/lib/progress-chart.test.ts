@@ -9,7 +9,7 @@ const record = (month: string, score: number | null, target = 't1'): ProgressRec
 });
 
 test('dynamic Y axis: scores ± margin snapped to 5, inside 0..100', () => {
-  assert.deepEqual(scoreRange([45, 55, 55]), { lo: 40, hi: 60 });
+  assert.deepEqual(scoreRange([30, 35, 40]), { lo: 25, hi: 45 });
   assert.deepEqual(scoreRange([10, 90]), { lo: 0, hi: 100 });
   assert.deepEqual(scoreRange([97]), { lo: 90, hi: 100 });
   assert.deepEqual(scoreRange([50]), { lo: 45, hi: 55 });
@@ -25,16 +25,30 @@ test('smooth path passes through every point', () => {
   assert.ok(d.endsWith('100 20'));
 });
 test('chart model: same-goal runs become lines and areas; the latest valid node is marked', () => {
-  const m = progressChartModel([record('2026-09', 45), record('2026-10', 55), record('2026-11', 55), record('2026-12', null)], 320, 180);
+  const m = progressChartModel([record('2026-09', 30), record('2026-10', 35), record('2026-11', 40), record('2026-12', null)], 320, 180);
   assert.equal(m.lines.length, 1);
   assert.equal(m.areas.length, 1);
   assert.ok(m.areas[0].endsWith('Z'));
-  assert.equal(m.latest?.score, 55);
+  assert.equal(m.latest?.score, 40);
   assert.equal(m.latest?.item.record_id, '2026-11');
-  assert.deepEqual(m.grid.map(g => g.value), [60, 50, 40]);
+  assert.deepEqual(m.grid.map(g => g.value), [45, 35, 25]);
   // hi at the top of the plot, lo at the bottom
   assert.ok(m.grid[0].y < m.grid[2].y);
   assert.equal(m.points[3].y, null);
+});
+test('chart model fits the example series and December scores from 30 through 100', () => {
+  for (let score = 30; score <= 100; score++) {
+    const model = progressChartModel([
+      record('2026-09', 30), record('2026-10', 35), record('2026-11', 40), record('2026-12', score),
+    ], 282, 190);
+
+    assert.equal(model.latest?.score, score);
+    assert.equal(model.lines.length, 1);
+    const [top, , bottom] = model.grid;
+    for (const point of model.points) {
+      assert.ok(point.y != null && point.y >= top.y && point.y <= bottom.y, `December score: ${score}`);
+    }
+  }
 });
 test('chart model: a different goal breaks the line', () => {
   const m = progressChartModel([record('2026-09', 40, 'a'), record('2026-10', 50, 'a'), record('2026-11', 60, 'b'), record('2026-12', 70, 'b')], 320, 180);

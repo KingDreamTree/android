@@ -28,7 +28,7 @@ test('DONE backend result becomes December; exact score, total and strategy surv
   capture.analysis.overall!.summary = 'caller mutation';
   const restored = createCompletedProgress(disk.deps);
   const history = await restored.history('account-a');
-  assert.deepEqual(history.items.map(row => row.similarity_score), [45, 55, 55, 81]);
+  assert.deepEqual(history.items.map(row => row.similarity_score), [30, 35, 40, 81]);
   assert.equal(history.items.at(-1)?.measured_at, '2026-12-01');
   const detail = await restored.detail('account-a', '2026-12');
   assert.equal(detail.analysis.overall!.summary, '백엔드가 반환한 총평');
@@ -47,7 +47,7 @@ test('repeated completion is idempotent and a fresh analysis replaces only Decem
   const next = await input('account-a', 'new-session'); next.analysis.overall!.similarity_score = 86;
   await store.save(next);
   assert.equal((await store.history('account-a')).items.length, 4);
-  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55, 86]);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [30, 35, 40, 86]);
   assert.equal(disk.files.size, 2);
   assert.equal((await store.detail('account-a', '2026-12')).analysis_session_id, 'new-session');
 });
@@ -109,7 +109,7 @@ test('live December joins the bundled months as one goal series, so line and del
   const [nov, dec] = items.slice(-2);
   assert.equal(nov.is_demo, true); assert.equal(dec.is_demo, false);
   assert.equal(sameProgressGoal(nov, dec), true);
-  assert.equal(progressStats(items).delta, 81 - 45);
+  assert.equal(progressStats(items).delta, 81 - 30);
 });
 
 test('a draft restored from the server (no local photos) saves December from the server photos', async () => {
@@ -121,7 +121,7 @@ test('a draft restored from the server (no local photos) saves December from the
   assert.equal(await withServer.save(capture), true);
   assert.deepEqual(fetched, ['reference', 'user']);
   assert.deepEqual(copiedFrom, ['file:///cache/server-reference.jpg', 'file:///cache/server-user.jpg']);
-  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55, 81]);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [30, 35, 40, 81]);
   // The next launch recognises the same analysis before downloading anything.
   assert.equal(await withServer.save(capture), false);
   assert.deepEqual(fetched, ['reference', 'user']);
@@ -140,7 +140,7 @@ test('no photo on the device or the server: nothing is saved, no partial copies,
   const capture = { ...(await input()), referenceUri: '', userUri: '', fetchPhoto: async () => null };
   await assert.rejects(store.save(capture), ProgressPhotoUnavailableError);
   assert.equal(disk.files.size, 0);
-  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [45, 55, 55]);
+  assert.deepEqual((await store.history('account-a')).items.map(row => row.similarity_score), [30, 35, 40]);
 });
 
 test('a background (auto) save failure shows no notice; the user flow keeps the retryable notice', () => {

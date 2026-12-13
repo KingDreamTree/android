@@ -97,7 +97,9 @@ export function Body({ children, muted = false, style }: React.PropsWithChildren
 export function Label({ children }: React.PropsWithChildren) { return <Text style={s.label}>{children}</Text>; }
 export function Card({ children, style, accessibilityLabel }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) { return <View accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel} style={[s.card, style]}>{children}</View>; }
 export function Row({ children, style }: React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) { return <View style={[s.row, style]}>{children}</View>; }
-export function Badge({ children, dark = false, style }: React.PropsWithChildren<{ dark?: boolean; style?: StyleProp<ViewStyle> }>) { return <View style={[s.badge, dark && { backgroundColor: colors.raised }, style]}><Text style={[typeStyle('caption', 'bold'), { color: colors.accent }]}>{children}</Text></View>; }
+export function Badge({ children, dark = false, tone = 'accent', style }: React.PropsWithChildren<{ dark?: boolean; tone?: 'accent' | 'neutral'; style?: StyleProp<ViewStyle> }>) {
+  return <View style={[s.badge, dark && { backgroundColor: colors.raised }, style]}><Text style={[typeStyle('caption', 'bold'), { color: tone === 'neutral' ? colors.muted : colors.accent }]}>{children}</Text></View>;
+}
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
 const buttonTone: Record<ButtonVariant, { container: ViewStyle; text: string }> = {
   /** Figma next_button / start_button: Yellow 500 fill */ primary: { container: { backgroundColor: colors.accent }, text: colors.onAccent },
