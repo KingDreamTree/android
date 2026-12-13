@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ActivityIndicator, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, gray, illustrations, radius, type, yellow } from '../components/ui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeOut, SlideInLeft, SlideInRight, ZoomIn } from 'react-native-reanimated';
@@ -225,9 +226,11 @@ function StepCard({ exercise: e, index, done, onUncheck, restSlot, tile, covered
 /** 자세 가이드 bottom sheet: note, RIR, load basis and inline motion. */
 function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null; onClose: () => void }) {
   const media = useExerciseVideoVisibility(e?.order_index);
-  return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} onShow={media.measure} statusBarTranslucent>
+  // Read from the activity's provider before entering the modal window.
+  const { bottom } = useSafeAreaInsets();
+  return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} onShow={media.measure} statusBarTranslucent navigationBarTranslucent>
     <Pressable accessibilityLabel="자세 가이드 닫기" onPress={onClose} style={styles.backdrop} />
-    {e && <View style={styles.sheet}>
+    {e && <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom) }]}>
       <View style={styles.grabber} />
       <ScrollView ref={media.scrollRef} onScroll={media.measure} scrollEventThrottle={64} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
         <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세 가이드</Text>
