@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ActivityIndicator, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Body, Button, Card, Empty, ErrorNotice, Header, Screen, Text, colors, gray, illustrations, radius, type, yellow } from '../components/ui';
@@ -8,9 +8,9 @@ import Animated, { FadeOut, SlideInLeft, SlideInRight, ZoomIn } from 'react-nati
 import { FadeIn, PressableScale, enterAnimation, useReducedMotion } from '../components/motion';
 import { haptic } from '../components/haptics';
 import { IllustrationStage } from '../components/brand';
-import { ExerciseIllustration, StatChips } from '../components/exercise';
+import { ExerciseMotion, StatChips, useExerciseVideoVisibility } from '../components/exercise';
 import { loadText } from '../lib/exercise-format';
-import { exerciseVideo, firstOpenStep, noteCoversRir, restNote, stepLabel } from '../lib/routine-view';
+import { firstOpenStep, noteCoversRir, restNote, stepLabel } from '../lib/routine-view';
 import { dayFocus } from '../lib/home-state';
 import { localizePartKeys } from '../lib/part-names';
 import type { RoutineExercise } from '../../shared/contracts';
@@ -108,6 +108,7 @@ export default function WorkoutScreen() {
   const confirm = () => pending || checked.length === day?.exercises.length ? complete() : dialog.alert('여기까지 완료할까요?', '체크하지 않은 운동이 남아 있어요. 지금 상태로 완료 기록을 남겨요.', [{ text: '계속 운동', style: 'cancel' }, { text: '완료하기', onPress: complete }]);
   const exercises = day?.exercises ?? [];
   const current = exercises[Math.min(step, Math.max(0, exercises.length - 1))] ?? null;
+  const media = useExerciseVideoVisibility(listView ? undefined : current?.order_index);
   const allChecked = exercises.length > 0 && checked.length === exercises.length;
   const rest = useRestTimer(listView ? null : current?.rest_sec);
   const goTo = (to: number) => {
@@ -154,7 +155,7 @@ export default function WorkoutScreen() {
       </View>
     </View>;
 
-  return <Screen refreshing={task.busy} onRefresh={load} footer={footer} header={<Header title={day ? `DAY ${progress ? displayProgress(progress).nextDay : day.day_order} 루틴` : '오늘의 운동'} back={() => nav.goBack()} right={showWorkout ? <PressableScale accessibilityRole="button" accessibilityLabel={listView ? '한 운동씩 보기' : '전체 목록 보기'} onPress={() => { setListView(v => !v); haptic.selection(); }} hitSlop={8} style={styles.toggle}><Ionicons name={listView ? 'albums-outline' : 'list-outline'} size={20} color={colors.ink} /></PressableScale> : undefined} />}>
+  return <Screen scrollRef={media.scrollRef} onScroll={media.measure} refreshing={task.busy} onRefresh={load} footer={footer} header={<Header title={day ? `DAY ${progress ? displayProgress(progress).nextDay : day.day_order} 루틴` : '오늘의 운동'} back={() => nav.goBack()} right={showWorkout ? <PressableScale accessibilityRole="button" accessibilityLabel={listView ? '한 운동씩 보기' : '전체 목록 보기'} onPress={() => { setListView(v => !v); haptic.selection(); }} hitSlop={8} style={styles.toggle}><Ionicons name={listView ? 'albums-outline' : 'list-outline'} size={20} color={colors.ink} /></PressableScale> : undefined} />}>
     {!day && <ErrorNotice message={task.error} retry={load} />}
     {/* Loading or a failed load is not "no routine": show the empty state only when the server said so. */}
     {!ready && !today ? (task.error ? null : <View accessible accessibilityLabel="오늘의 운동을 불러오는 중" style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={colors.accent} /></View>) : !day || (progress?.is_completed && !pending) ? (progress?.is_completed
@@ -173,7 +174,7 @@ export default function WorkoutScreen() {
         {listView
           ? <View style={{ gap: 12 }}>{exercises.map(e => <ExerciseCard key={e.order_index} exercise={e} checked={checked.includes(e.order_index)} onToggle={() => setChecked(list => list.includes(e.order_index) ? list.filter(id => id !== e.order_index) : [...list, e.order_index])} />)}</View>
           : current && <Animated.View key={current.order_index} entering={reduced ? enterAnimation(true) : (direction > 0 ? SlideInRight : SlideInLeft).duration(280)} exiting={reduced ? undefined : FadeOut.duration(120)}>
-            <StepCard exercise={current} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} restSlot={rest.timer ? <RestPill timer={rest.timer} onPress={() => setRestOpen(true)} /> : null} />
+            <StepCard exercise={current} tile={media.tile} covered={Boolean(guide) || restOpen} index={step} done={checked.includes(current.order_index)} onUncheck={() => setChecked(list => list.filter(id => id !== current.order_index))} restSlot={rest.timer ? <RestPill timer={rest.timer} onPress={() => setRestOpen(true)} /> : null} />
           </Animated.View>}
       </View>
       </>}
@@ -203,7 +204,7 @@ function Segments({ exercises, checked, step, onPick }: { exercises: RoutineExer
 
 /** Fixed height of the step illustration (dp): keeps header + title + segments + card + footer on one S23 screen. */
 const STEP_ART_HEIGHT = 168;
-function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise: RoutineExercise; index: number; done: boolean; onUncheck: () => void; restSlot?: React.ReactNode }) {
+function StepCard({ exercise: e, index, done, onUncheck, restSlot, tile, covered }: { exercise: RoutineExercise; tile: ReturnType<typeof useExerciseVideoVisibility>["tile"]; covered: boolean; index: number; done: boolean; onUncheck: () => void; restSlot?: React.ReactNode }) {
   const notes = [e.rir != null ? `약 ${e.rir}회 여유를 남기고 멈춰요` : null, restNote(e)].filter(Boolean).join(' · ');
   return <Card style={[{ gap: 10, padding: 16, borderRadius: radius.dayCard }, done && { borderColor: colors.successBase }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 }}>
@@ -214,28 +215,27 @@ function StepCard({ exercise: e, index, done, onUncheck, restSlot }: { exercise:
       {done && <Pressable accessibilityRole="button" accessibilityLabel={`${e.name} 완료 취소`} onPress={onUncheck} hitSlop={12} style={styles.donePill}><Ionicons name="checkmark-circle" size={14} color={colors.successBase} /><Text style={[type('caption', 'bold'), { color: colors.success }]}>완료</Text></Pressable>}
     </View>
     <Text numberOfLines={1} style={[type('heading2', 'bold'), { color: colors.ink }]}>{e.name}</Text>
-    <ExerciseIllustration exercise={e} height={STEP_ART_HEIGHT} />
+    <ExerciseMotion exercise={e} height={STEP_ART_HEIGHT} tile={tile} covered={covered} />
     {/* The chips carry sets/reps/weight (no separate summary line); rest that did not fit stays in the note. */}
     <StatChips exercise={e} />
     {notes ? <Text numberOfLines={2} style={[type('caption'), { color: colors.muted }]}>{notes}</Text> : null}
   </Card>;
 }
 
-/** 자세 가이드 bottom sheet: note, RIR, load basis, external video link. */
+/** 자세 가이드 bottom sheet: note, RIR, load basis and inline motion. */
 function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null; onClose: () => void }) {
-  const video = e ? exerciseVideo(e) : null;
-  return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+  const media = useExerciseVideoVisibility(e?.order_index);
+  return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} onShow={media.measure} statusBarTranslucent>
     <Pressable accessibilityLabel="자세 가이드 닫기" onPress={onClose} style={styles.backdrop} />
     {e && <View style={styles.sheet}>
       <View style={styles.grabber} />
-      <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
+      <ScrollView ref={media.scrollRef} onScroll={media.measure} scrollEventThrottle={64} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
         <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세 가이드</Text>
-        <ExerciseIllustration exercise={e} height={150} />
-        {e.note ? <Body style={type('body2')}>{e.note}</Body> : <Body muted style={type('body2')}>이 운동에는 별도 안내가 없어요. 영상으로 동작을 확인해보세요.</Body>}
+        <ExerciseMotion exercise={e} height={150} tile={media.tile} />
+        {e.note ? <Body style={type('body2')}>{e.note}</Body> : <Body muted style={type('body2')}>이 운동에는 별도 안내가 없어요. 위에서 동작을 확인해보세요.</Body>}
         {e.rir != null && !noteCoversRir(e.note) && <Body muted style={type('body2')}>약 {e.rir}회 여유를 남기고 멈춰요.</Body>}
         {restNote(e) ? <Body muted style={type('body2')}>{restNote(e)}</Body> : null}
         {e.load_guide && <Body muted style={type('body2')}>무게 {loadText(e)} · {localizePartKeys(e.load_guide.basis)}</Body>}
-        {video && <Button variant="outline" title="자세 영상 보기" icon="open-outline" onPress={() => void Linking.openURL(video)} />}
         <Button variant="secondary" title="닫기" onPress={onClose} />
       </ScrollView>
     </View>}
