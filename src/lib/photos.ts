@@ -47,7 +47,14 @@ export async function inspectPhoto(photo: PhotoFile, source: LocalPhoto['source'
     const xs = landmarks.map(p => p.x); const ys = landmarks.map(p => p.y);
     const area = Math.min(1, Math.max(0, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))));
     return { ...photo, landmarks, basis: visible([11, 12, 23, 24]) ? 'TORSO' : 'HIP_KNEE', area, source };
-  } catch (error) { await removePhoto(photo.uri); throw error; }
+  } catch (error) {
+    try {
+      await removePhoto(photo.uri);
+    } catch (cleanupError) {
+      if (__DEV__) console.warn('[photos] could not remove rejected photo', cleanupError);
+    }
+    throw error;
+  }
 }
 export async function removePhoto(uri?: string) {
   if (Platform.OS === 'web') return;

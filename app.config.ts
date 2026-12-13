@@ -37,6 +37,10 @@ const config: ExpoConfig = {
     'expo-font',
     ['expo-build-properties', { android: {
       usesCleartextTraffic: process.env.REFIT_ALLOW_HTTP === 'true',
+      // MediaPipe's protobuf-lite looks up fields by name. R8 renames them and breaks pose detection.
+      // Resource shrinking requires minification, so disable both for release builds.
+      enableMinifyInReleaseBuilds: false,
+      enableShrinkResourcesInReleaseBuilds: false,
       // Kakao Android SDK is published only to Kakao's Maven repository. Needed even without a key (autolinked module).
       extraMavenRepos: ['https://devrepo.kakao.com/nexus/content/groups/public/'],
     } }],
