@@ -4,15 +4,15 @@
  * horizontal cards. Data: the current routine in AppState; nothing is fetched or changed here.
  */
 import React from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
 import { Body, Button, Card, Empty, Header, Screen, Text, colors, radius, type } from '../components/ui';
-import { ExerciseIllustration, ExerciseMiniCard, StatChips } from '../components/exercise';
+import { ExerciseMotion, ExerciseMiniCard, StatChips, useExerciseVideoVisibility } from '../components/exercise';
 import { enterAnimation, useReducedMotion } from '../components/motion';
 import { useApp } from '../state/AppState';
 import { dayFocus } from '../lib/home-state';
-import { dayState, exerciseVideo, noteCoversRir, restNote } from '../lib/routine-view';
+import { dayState, noteCoversRir, restNote } from '../lib/routine-view';
 import { loadText } from '../lib/exercise-format';
 import { localizePartKeys } from '../lib/part-names';
 import type { RootNavigation, RootStackParams } from '../navigation';
@@ -24,11 +24,11 @@ export default function RoutineDayScreen() {
   const day = routine?.days.find(d => d.day_order === route.params.dayOrder) ?? null;
   const [index, setIndex] = React.useState(0);
   const exercise = day?.exercises[index] ?? null;
+  const media = useExerciseVideoVisibility(exercise?.order_index);
   const state = routine && day ? dayState(day.day_order, routine.progress) : 'upcoming';
   if (!routine || !day || !exercise) return <Screen><Header title="DAY 상세" back={() => nav.goBack()} /><Empty icon="barbell-outline" title="DAY 정보를 찾지 못했어요" text="루틴이 바뀌었을 수 있어요. 루틴 화면에서 다시 열어주세요." /></Screen>;
-  const video = exerciseVideo(exercise);
   const footer = state === 'current' && !routine.progress.is_completed ? <Button title="오늘의 운동 시작" icon="play" onPress={() => nav.navigate('Workout')} /> : undefined;
-  return <Screen footer={footer} header={<Header title={`DAY ${day.day_order} 상세`} back={() => nav.goBack()} />}>
+  return <Screen scrollRef={media.scrollRef} onScroll={media.measure} footer={footer} header={<Header title={`DAY ${day.day_order} 상세`} back={() => nav.goBack()} />}>
     <View style={{ gap: 4 }}>
       <Text accessibilityRole="header" style={[type('heading1', 'bold'), { color: colors.ink }]}>DAY {day.day_order}</Text>
       <Text style={[type('body2'), { color: colors.muted }]}>{[dayFocus(day), `운동 ${day.exercises.length}개`, day.estimated_duration_min ? `약 ${day.estimated_duration_min}분` : null].filter(Boolean).join(' · ')}</Text>
@@ -42,14 +42,13 @@ export default function RoutineDayScreen() {
           <Text style={[type('heading2', 'bold'), { color: colors.ink }]}>{exercise.name}</Text>
           {exercise.muscle_group ? <Text style={[type('body2'), { color: colors.muted }]}>{localizePartKeys(exercise.muscle_group)}</Text> : null}
         </View>
-        <ExerciseIllustration exercise={exercise} height={160} />
+        <ExerciseMotion exercise={exercise} height={160} tile={media.tile} />
         {exercise.rir != null && !noteCoversRir(exercise.note) && <Body style={type('body2')}>약 {exercise.rir}회 여유를 남기고 멈춰요.</Body>}
         {exercise.load_guide && <View style={{ backgroundColor: colors.raised, padding: 12, borderRadius: radius.control, gap: 4 }}>
           <Text style={[type('body2', 'bold'), { color: colors.accent }]}>무게 {loadText(exercise)}</Text>
           <Text style={[type('caption'), { color: colors.muted }]}>{localizePartKeys(exercise.load_guide.basis)}</Text>
         </View>}
         {exercise.note ? <Body muted style={type('body2')}>{exercise.note}</Body> : null}
-        {video && <Button variant="outline" title="자세 영상 보기" icon="play-circle-outline" onPress={() => void Linking.openURL(video)} />}
       </Card>
     </Animated.View>
     {day.exercises.length > 1 && <View style={{ gap: 10 }}>

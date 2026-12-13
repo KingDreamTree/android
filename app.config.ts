@@ -35,6 +35,7 @@ const config: ExpoConfig = {
     ['expo-splash-screen', { image: './assets/brand/splash-logo.png', imageWidth: 220, resizeMode: 'contain', backgroundColor: '#222222' }],
     'expo-status-bar',
     'expo-font',
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     ['expo-build-properties', { android: {
       usesCleartextTraffic: process.env.REFIT_ALLOW_HTTP === 'true',
       // MediaPipe's protobuf-lite looks up fields by name. R8 renames them and breaks pose detection.

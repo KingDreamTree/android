@@ -66,18 +66,22 @@ export function OfflineNotice() {
 }
 /** Auto-follow distance for chat-like screens (dp from the bottom). */
 export const FOLLOW_SLACK = 80;
-export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false, scrollRef }: React.PropsWithChildren<{ /** lets a screen scroll to a section (e.g. the coach summary) */ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean }>) {
+export function Screen({ children, header, footer, dark = false, refreshing, onRefresh, followContent = false, scrollRef, onScroll: onViewportScroll }: React.PropsWithChildren<{ /** lets a screen scroll to a section (e.g. the coach summary) */ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; /** fixed above the scroll area (stays visible while content scrolls) */ header?: React.ReactNode; footer?: React.ReactNode; dark?: boolean; refreshing?: boolean; onRefresh?: () => void; /** keep the end in view as content grows (chat) */ followContent?: boolean; onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void }>) {
   const insets = useSafeAreaInsets(); const ownScroll = React.useRef<React.ComponentRef<typeof ScrollView> | null>(null); const scroll = scrollRef ?? ownScroll;
   // followContent: only follow new content while the reader is already near the end (within FOLLOW_SLACK dp);
   // someone scrolled up to reread is never yanked down. A ref, not state: no re-render per scroll event.
   const nearEnd = React.useRef(true);
-  const onScroll = followContent ? (e: NativeSyntheticEvent<NativeScrollEvent>) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; nearEnd.current = isNearEnd(contentSize.height, contentOffset.y, layoutMeasurement.height, FOLLOW_SLACK); } : undefined;
+  const onScroll = followContent ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    nearEnd.current = isNearEnd(contentSize.height, contentOffset.y, layoutMeasurement.height, FOLLOW_SLACK);
+    onViewportScroll?.(e);
+  } : onViewportScroll;
   return <SafeAreaView style={{ flex: 1, backgroundColor: dark ? colors.dark : colors.bg }} edges={['top', 'left', 'right']}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* Offline notice sits in the layout flow above the header: it pushes content down, never covers the back button. */}
       <OfflineNotice />
       {header && <View style={s.fixedHeader}>{header}</View>}
-      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={followContent ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}>
+      <ScrollView ref={scroll as never} onScroll={onScroll} scrollEventThrottle={onScroll ? 64 : undefined} onContentSizeChange={followContent ? () => { if (nearEnd.current) scroll.current?.scrollToEnd({ animated: true }); } : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.screen, header ? { paddingTop: 8 } : null, { paddingBottom: footer ? 16 : 24 + insets.bottom }]} refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}>
         {children}
       </ScrollView>
       {footer && <SafeAreaView edges={['bottom']} style={s.footer}><View style={s.footerInner}>{footer}</View></SafeAreaView>}

@@ -7,6 +7,7 @@
 import React from 'react';
 import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -67,12 +68,13 @@ function Ring({ fraction, size = 168, stroke = 10 }: { fraction: number; size?: 
 
 /** Bottom sheet with the circular countdown and start/pause, skip, reset. */
 export function RestTimerSheet({ visible, onClose, exerciseName, control }: { visible: boolean; onClose: () => void; exerciseName: string; control: ReturnType<typeof useRestTimer> }) {
+  const { bottom } = useSafeAreaInsets();
   const t = control.timer;
   if (!t) return null;
   const done = t.status === 'done';
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
     <Pressable accessibilityLabel="휴식 타이머 닫기" onPress={onClose} style={styles.backdrop} />
-    <View style={styles.sheet}>
+    <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom + 12) }]}>
       <View style={styles.grabber} />
       <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>세트 사이 휴식</Text>
       <Text style={[type('caption'), { color: colors.muted }]}>{exerciseName} · 권장 {clock(t.total)}</Text>
