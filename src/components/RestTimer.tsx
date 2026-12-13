@@ -74,7 +74,7 @@ export function RestTimerSheet({ visible, onClose, exerciseName, control }: { vi
   const done = t.status === 'done';
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
     <Pressable accessibilityLabel="휴식 타이머 닫기" onPress={onClose} style={styles.backdrop} />
-    <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom) }]}>
+    <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom + 12) }]}>
       <View style={styles.grabber} />
       <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>세트 사이 휴식</Text>
       <Text style={[type('caption'), { color: colors.muted }]}>{exerciseName} · 권장 {clock(t.total)}</Text>

@@ -230,7 +230,7 @@ function GuideSheet({ exercise: e, onClose }: { exercise: RoutineExercise | null
   const { bottom } = useSafeAreaInsets();
   return <Modal visible={Boolean(e)} transparent animationType="slide" onRequestClose={onClose} onShow={media.measure} statusBarTranslucent navigationBarTranslucent>
     <Pressable accessibilityLabel="자세 가이드 닫기" onPress={onClose} style={styles.backdrop} />
-    {e && <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom) }]}>
+    {e && <View style={[styles.sheet, { paddingBottom: Math.max(20, bottom + 12) }]}>
       <View style={styles.grabber} />
       <ScrollView ref={media.scrollRef} onScroll={media.measure} scrollEventThrottle={64} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
         <Text accessibilityRole="header" style={[type('subheading', 'bold'), { color: colors.ink }]}>{e.name} 자세 가이드</Text>
